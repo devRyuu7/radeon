@@ -13,7 +13,7 @@ Instalar: Edit > Preferences > Add-ons > (seta no canto) > Install from Disk... 
 bl_info = {
     "name": "RADEON (conector)",
     "author": "RADEON",
-    "version": (1, 0, 0),
+    "version": (1, 1, 0),
     "blender": (3, 0, 0),
     "location": "Vista 3D > barra lateral (N) > aba RADEON",
     "description": "Avisa o app RADEON quando um render termina, quando algo é exportado "
@@ -47,6 +47,8 @@ class C3D_Preferences(bpy.types.AddonPreferences):
         subtype="DIR_PATH", default="")
     no_render: BoolProperty(name="Avisar quando o render terminar", default=True)
     no_export: BoolProperty(name="Avisar quando exportar", default=True)
+    abrir_app: BoolProperty(name="Abrir o RADEON junto com o Blender", default=True,
+                            description="Quando o Blender abre, o RADEON abre (ou aparece na frente) sozinho")
 
     def draw(self, context):
         col = self.layout.column()
@@ -54,6 +56,8 @@ class C3D_Preferences(bpy.types.AddonPreferences):
         col.label(text="Pasta em uso: " + events_dir())
         col.prop(self, "no_render")
         col.prop(self, "no_export")
+        col.prop(self, "abrir_app")
+        col.operator("comissoes.abrir_app", icon="WINDOW")
         col.operator("comissoes.testar", icon="PLUGIN")
 
 
@@ -302,6 +306,90 @@ class COMISSOES_OT_testar(bpy.types.Operator):
         return {"FINISHED"}
 
 
+# ------------------------------------------------------------------ abrir o app junto com o Blender
+MUTEX_APP = "Local\\Comissoes3D_single_instance"
+
+
+def _pasta_app():
+    base = os.environ.get("APPDATA") or os.path.expanduser("~")
+    return os.path.join(base, "Comissoes3D")
+
+
+def radeon_aberto():
+    if os.name != "nt":
+        return False
+    import ctypes
+    k = ctypes.windll.kernel32
+    h = k.OpenMutexW(0x00100000, False, MUTEX_APP)        # SYNCHRONIZE
+    if h:
+        k.CloseHandle(h)
+        return True
+    return False
+
+
+def _como_abrir():
+    """Comando gravado pelo proprio app (radeon_app.json); se nao houver, tenta o lugar do instalador."""
+    try:
+        with open(os.path.join(_pasta_app(), "radeon_app.json"), encoding="utf-8") as f:
+            info = json.load(f)
+        cmd = info.get("cmd")
+        if cmd and os.path.exists(cmd[0]):
+            return cmd, info.get("pasta") or os.path.dirname(cmd[0])
+    except (OSError, ValueError, AttributeError):
+        pass
+    exe = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "RADEON", "RADEON.exe")
+    if os.path.exists(exe):
+        return [exe], os.path.dirname(exe)
+    return None, None
+
+
+def abrir_radeon():
+    """Abre o RADEON (ou traz a janela pra frente se ja estiver aberto). Devolve uma mensagem."""
+    if radeon_aberto():
+        try:
+            os.makedirs(_pasta_app(), exist_ok=True)
+            with open(os.path.join(_pasta_app(), "mostrar.sinal"), "w", encoding="utf-8") as f:
+                f.write(str(time.time()))
+        except OSError:
+            pass
+        return "O RADEON já está aberto: trouxe pra frente."
+    cmd, pasta = _como_abrir()
+    if not cmd:
+        return "Não achei o RADEON neste PC. Abra o app uma vez para ele se registrar."
+    import subprocess
+    flags = 0
+    if os.name == "nt":
+        flags = 0x00000008 | 0x00000200 | 0x08000000     # DETACHED | NEW_PROCESS_GROUP | NO_WINDOW
+    subprocess.Popen(cmd, cwd=pasta, creationflags=flags, close_fds=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return "Abrindo o RADEON…"
+
+
+def _abrir_ao_iniciar():
+    try:
+        p = prefs()
+        if not bpy.app.background and (p is None or p.abrir_app):
+            abrir_radeon()
+    except Exception as e:
+        print("[RADEON] não consegui abrir o app:", e)
+    return None                                            # roda uma vez so
+
+
+class COMISSOES_OT_abrir_app(bpy.types.Operator):
+    bl_idname = "comissoes.abrir_app"
+    bl_label = "Abrir o RADEON"
+    bl_description = "Abre o app RADEON (ou traz a janela pra frente)"
+
+    def execute(self, context):
+        try:
+            msg = abrir_radeon()
+        except Exception as e:
+            self.report({"ERROR"}, f"Erro: {e}")
+            return {"CANCELLED"}
+        self.report({"INFO"}, msg)
+        return {"FINISHED"}
+
+
 class COMISSOES_PT_painel(bpy.types.Panel):
     bl_label = "RADEON"
     bl_space_type = "VIEW_3D"
@@ -314,13 +402,15 @@ class COMISSOES_PT_painel(bpy.types.Panel):
         lay.label(text=nome, icon="FILE_BLEND")
         lay.operator("comissoes.entregue", icon="CHECKMARK")
         lay.operator("comissoes.testar", icon="PLUGIN")
+        lay.operator("comissoes.abrir_app", icon="WINDOW")
         p = prefs()
         if p:
             lay.prop(p, "no_render", text="Avisar ao renderizar")
             lay.prop(p, "no_export", text="Avisar ao exportar")
 
 
-classes = (C3D_Preferences, COMISSOES_OT_entregue, COMISSOES_OT_testar, COMISSOES_PT_painel)
+classes = (C3D_Preferences, COMISSOES_OT_entregue, COMISSOES_OT_testar, COMISSOES_OT_abrir_app,
+           COMISSOES_PT_painel)
 
 
 def register():
@@ -335,11 +425,14 @@ def register():
     snapshot_c_exports()
     if not bpy.app.timers.is_registered(_timer):
         bpy.app.timers.register(_timer, first_interval=2.0, persistent=True)
+    if not bpy.app.timers.is_registered(_abrir_ao_iniciar):
+        bpy.app.timers.register(_abrir_ao_iniciar, first_interval=3.0)
 
 
 def unregister():
-    if bpy.app.timers.is_registered(_timer):
-        bpy.app.timers.unregister(_timer)
+    for t in (_timer, _abrir_ao_iniciar):
+        if bpy.app.timers.is_registered(t):
+            bpy.app.timers.unregister(t)
     for lst, fn in ((bpy.app.handlers.render_complete, on_render_complete),
                     (bpy.app.handlers.load_post, on_load_post)):
         if fn in lst:

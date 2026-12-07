@@ -28,6 +28,7 @@ import popup
 import voz
 import rank_cliente
 import rank_ui
+import amigos_ui
 import sons
 import winapi
 
@@ -55,6 +56,30 @@ GOLD = "#ffcc33"
 TXT = "#f2f2f2"
 MUTED = "#8a8a93"
 FONT = "Segoe UI"
+
+
+def _cor_do_tema():
+    """Cor de destaque escolhida em Ajustes > Aparencia (vale ao abrir o app)."""
+    try:
+        import json as _j
+        with open(CONFIG_FILE, encoding="utf-8") as f:
+            c = str(_j.load(f).get("tema_cor") or "").strip().lower()
+        return c if re.fullmatch(r"#[0-9a-f]{6}", c) else ""
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
+def _misturar(c1, c2, a):
+    p = [int(c1[i:i + 2], 16) for i in (1, 3, 5)]
+    q = [int(c2[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{int(x + (y - x) * a):02x}" for x, y in zip(p, q))
+
+
+TEMA = _cor_do_tema()
+if TEMA:
+    RED = TEMA
+    RED_DARK = _misturar(TEMA, "#000000", 0.4)
+    RED_HOVER = _misturar(TEMA, "#ffffff", 0.18)
 
 DIAS_SEMANA = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
 MODO_TXT = {"perguntar": "perguntar", "auto": "concluir sozinho", "ignorar": "ignorar"}
@@ -154,11 +179,12 @@ class Bar(tk.Canvas):
 
 NUM_FONT = "Bahnschrift"           # numeros de cronometro (tabular, estilo DIN)
 TITLE_FONT = "Segoe UI Semibold"
-ACCENT_TXT = "#ff4d5e"             # vermelho claro p/ texto pequeno (contraste AA no fundo escuro)
+ACCENT_TXT = _misturar(RED, "#ffffff", 0.3) if TEMA else "#ff4d5e"   # destaque claro p/ texto pequeno
 BORDER = "#24242a"
 SURFACE = "#101013"
 TINT = {"ativo": ("#0e2616", GREEN), "ocioso": ("#2b1d08", ORANGE), "fora": ("#1d1d21", MUTED),
-        "sem_comissao": ("#1d1d21", MUTED), "alerta": ("#2a0d12", ACCENT_TXT)}
+        "sem_comissao": ("#1d1d21", MUTED), "alerta": ("#2a0d12", ACCENT_TXT),
+        "distraido": ("#2a0d12", "#ff4d5e")}
 AVATAR_COLORS = ["#e0182d", "#ff7a1a", "#c2185b", "#7c4dff", "#00a88f", "#2979ff", "#b8860b"]
 
 
@@ -915,15 +941,18 @@ class Overlay:
     # ---- atualizar
     def update(self, info):
         st = info["estado"]
-        if st == "ativo":
-            self.status.configure(text="● CONTANDO  ·  Blender" + ("  ·  pelo arquivo" if info["pelo_arquivo"] else ""),
-                                  fg=GREEN)
+        if st == "distraido":
+            self.status.configure(text=f"📵 PROCRASTINANDO  ·  {info['onde']}  ·  {core.fmt_dur(info['proc_seg'])}",
+                                  fg="#ff4d5e")
+        elif st == "ativo":
+            self.status.configure(text=f"● {info['verbo'].upper()}  ·  {info['app']}"
+                                  + ("  ·  pelo arquivo" if info["pelo_arquivo"] else ""), fg=GREEN)
         elif st == "ocioso":
             self.status.configure(text="⏸ PAUSADO  ·  ócio", fg=ORANGE)
         elif st == "sem_comissao":
-            self.status.configure(text="● Blender aberto  ·  fila vazia", fg=MUTED)
+            self.status.configure(text=f"● {info['app']} aberto  ·  fila vazia", fg=MUTED)
         else:
-            self.status.configure(text="○ FORA DO BLENDER  ·  pausado", fg=MUTED)
+            self.status.configure(text="○ FORA DO TRABALHO  ·  pausado", fg=MUTED)
 
         c = info["c"]
         self.cur_title.configure(text="TRABALHANDO EM" if st == "ativo" else "ATUAL")
@@ -1078,6 +1107,7 @@ class App:
         self.cfg = core.load_cfg(CONFIG_FILE)
         self.store = core.Store(DATA_FILE)
         self.tracker = core.Tracker(self.store, self.cfg)
+        self.vigia = core.Vigia(self.cfg)
         self.watcher = core.FolderWatcher()
         self.ui_q = queue.Queue()
         self.metas = None
@@ -1100,7 +1130,10 @@ class App:
                 pass
         self.conta = rank_cliente.Conta(DATA_DIR)          # conta do ranking (conta.json)
         self.rank = rank_ui.Sincronizador(self)            # manda foco/entregas/faturamento pro servidor
+        self.presenca = amigos_ui.Presenca(self)          # online/ausente + amigos (a cada 30 s)
+        self.presenca.ouvintes.append(lambda: self.pintar_presenca())
         self.rank_panel = None                             # aba Ranking (montada na 1a vez que abre)
+        self.amigos_panel = None                           # aba Amigos (idem)
         self.servidor_dir = os.path.join(BASE_DIR, "servidor")
         self.gate = None                                   # tela de login (cobre o app ate entrar)
         self.popups = popup.Popups(self, sys.modules[__name__])   # avisos no canto da tela
@@ -1130,6 +1163,7 @@ class App:
             self.root.after(1500, self.loop_events)
             self.root.after(2500, self.loop_folder)
             self.rank.iniciar()
+            self.presenca.iniciar()
             if self.conta.logado and self.gate is None:
                 self.root.after(3500, self.ola_dono)
             self.root.after(5 * 60000, self.checar_atualizacao)
@@ -1227,6 +1261,47 @@ class App:
     def _rank_wheel(self, e):
         if self.tab == "rank" and self.rank_panel is not None:
             self.rank_panel.rodinha(e)
+        elif self.tab == "amigos" and self.amigos_panel is not None:
+            self.amigos_panel.rodinha(e)
+
+    def abrir_amigos(self, e=None):
+        self.show_main()
+        self.show_tab("amigos")
+        return "break"
+
+    def pintar_presenca(self):
+        """Bolinha de status no cabecalho (clique = escolher online/ausente/ocupado/invisivel)."""
+        if not hasattr(self, "pres_lbl"):
+            return
+        st = self.presenca.status_atual()
+        modo = self.cfg.get("presenca_modo", "auto")
+        on = sum(1 for x in self.presenca.dados["amigos"] if x.get("status") != "offline")
+        txt = "● " + amigos_ui.STATUS_TXT.get(st, st) + (f"  ·  {on} amigo{'s' if on != 1 else ''} on" if on else "")
+        if not self.conta.logado:
+            txt, st = "● offline", "offline"
+        self.pres_lbl.configure(text=txt, fg=amigos_ui.STATUS_COR.get(st, MUTED))
+        self.pres_lbl._modo = modo
+
+    def menu_presenca(self, e=None):
+        m = tk.Menu(self.root, tearoff=0, bg=CARD, fg=TXT, activebackground=RED, activeforeground="white", bd=0)
+        atual = self.cfg.get("presenca_modo", "auto")
+        for k in amigos_ui.MODOS:
+            m.add_command(label=("✓ " if k == atual else "   ") + amigos_ui.MODO_TXT[k],
+                          command=lambda k=k: self._set_presenca(k))
+        m.add_separator()
+        m.add_command(label="   Ver amigos", command=self.abrir_amigos)
+        try:
+            m.tk_popup(e.x_root if e else self.pres_lbl.winfo_rootx(), e.y_root if e else self.pres_lbl.winfo_rooty())
+        finally:
+            m.grab_release()
+
+    def _set_presenca(self, k):
+        self.cfg["presenca_modo"] = k
+        self.save_cfg()
+        self.presenca.agora()
+        self.pintar_presenca()
+        if self.amigos_panel is not None:
+            self.amigos_panel.pintar_meu()
 
     # ---------------- estilo ttk
     def _style(self):
@@ -1242,6 +1317,9 @@ class App:
         s.configure("Vertical.TScrollbar", background=CARD2, troughcolor=CARD, bordercolor=CARD,
                     arrowcolor=MUTED, lightcolor=CARD2, darkcolor=CARD2, gripcount=0)
         s.map("Vertical.TScrollbar", background=[("active", LINE)])
+        s.configure("Tema.Horizontal.TScale", background=RED, troughcolor=CARD2, bordercolor=CARD, lightcolor=RED,
+                    darkcolor=RED_DARK, sliderthickness=14, gripcount=0)
+        s.map("Tema.Horizontal.TScale", background=[("active", RED_HOVER)])
 
     # ---------------- janela principal
     def build_main(self):
@@ -1254,8 +1332,13 @@ class App:
         root.protocol("WM_DELETE_WINDOW", self.on_close_main)
         winapi.dark_titlebar(root)
 
+        self.banner = tk.Canvas(root, height=0, bg=BG, highlightthickness=0, bd=0)   # imagem do tema (opcional)
+        self._banner_key = None
+        self._banner_job = None
         head = tk.Frame(root, bg=BG, padx=18, pady=12)
         head.pack(fill="x")
+        self.head = head
+        root.bind("<Configure>", self._ao_redimensionar, add="+")
         logo = tk.Canvas(head, width=30, height=30, bg=BG, highlightthickness=0)
         logo.create_oval(2, 2, 28, 28, outline=RED, width=3)
         logo.create_line(15, 15, 15, 7, fill=TXT, width=2, capstyle="round")
@@ -1271,6 +1354,9 @@ class App:
                    outer=BG).pack(side="right", padx=(0, 8))
         self.dot = LiveBadge(head, outer=BG)
         self.dot.pack(side="right", padx=(0, 10))
+        self.pres_lbl = tk.Label(head, text="", bg=BG, fg=MUTED, font=(FONT, 9, "bold"), cursor="hand2")
+        self.pres_lbl.pack(side="right", padx=(0, 14))
+        self.pres_lbl.bind("<Button-1>", self.menu_presenca)
 
         tabs = tk.Frame(root, bg=BG, padx=18)
         tabs.pack(fill="x")
@@ -1278,7 +1364,8 @@ class App:
         self.tab_btns = {}
         self.tab_frames = {}
         for i, (key, label) in enumerate((("foco", "Foco"), ("fila", "Fila"), ("hoje", "Hoje e metas"),
-                                          ("hist", "Histórico"), ("ajustes", "Ajustes"), ("rank", "Ranking"))):
+                                          ("hist", "Histórico"), ("ajustes", "Ajustes"), ("rank", "Ranking"),
+                                          ("amigos", "Amigos"))):
             lbl = tk.Label(tabs, text=label, bg=BG, fg=MUTED, font=(FONT, 10, "bold"), cursor="hand2")
             lbl.pack(side="left", padx=(0, 24), pady=(0, 9))
             lbl.bind("<Button-1>", lambda e, k=key: self.show_tab(k))
@@ -1286,7 +1373,7 @@ class App:
             lbl.bind("<Leave>", lambda e, k=key, l=lbl: l.configure(fg=TXT if self.tab == k else MUTED))
             self.tab_btns[key] = lbl
             self.tab_frames[key] = tk.Frame(root, bg=BG)
-        tk.Label(tabs, text="Ctrl+1…6", bg=BG, fg="#4a4a52", font=(MONO, 8)).pack(side="right", pady=(0, 9))
+        tk.Label(tabs, text="Ctrl+1…7", bg=BG, fg="#4a4a52", font=(MONO, 8)).pack(side="right", pady=(0, 9))
         self.tab_ind = tk.Frame(tabs, bg=RED, height=3)
         self._ind = None
         self._ind_target = None
@@ -1311,7 +1398,7 @@ class App:
         root.bind("<Control-Return>", lambda e: self.concluir_atual("atalho"))
         root.bind("<Control-r>", self.open_ranking)
         root.bind("<Control-R>", self.open_ranking)
-        for i, k in enumerate(("foco", "fila", "hoje", "hist", "ajustes", "rank")):
+        for i, k in enumerate(("foco", "fila", "hoje", "hist", "ajustes", "rank", "amigos")):
             root.bind(f"<Control-Key-{i + 1}>", lambda e, k=k: self.show_tab(k))
         root.bind("<MouseWheel>", self._rank_wheel, add="+")
 
@@ -1321,6 +1408,64 @@ class App:
         self.build_hist(self.tab_frames["hist"])
         self.build_ajustes(self.tab_frames["ajustes"])
         self.show_tab("foco")
+        root.after(50, self.aplicar_aparencia)
+
+    # ---------------- aparencia: imagem no topo + janela translucida
+    def _ao_redimensionar(self, e):
+        if e.widget is not self.root or not self.cfg.get("fundo_imagem"):
+            return
+        if self._banner_job:
+            self.root.after_cancel(self._banner_job)
+        self._banner_job = self.root.after(180, self.desenhar_banner)
+
+    def aplicar_aparencia(self):
+        try:
+            op = max(60, min(100, int(self.cfg.get("janela_opacidade", 100) or 100)))
+            self.root.attributes("-alpha", op / 100)
+        except (tk.TclError, ValueError, TypeError):
+            pass
+        self.desenhar_banner()
+
+    def desenhar_banner(self):
+        self._banner_job = None
+        cv = self.banner
+        path = self.cfg.get("fundo_imagem") or ""
+        if not path or not os.path.exists(path) or not amigos_ui.tem_pillow():
+            if cv.winfo_ismapped():
+                cv.pack_forget()
+            self._banner_key = None
+            return
+        w = max(self.root.winfo_width(), 400)
+        h = 96
+        inten = max(5, min(100, int(self.cfg.get("fundo_intensidade", 35) or 35)))
+        try:
+            chave = (path, w, inten, os.path.getmtime(path))
+        except OSError:
+            return
+        if chave == self._banner_key and cv.winfo_ismapped():
+            return
+        try:
+            from PIL import Image, ImageTk
+            img = Image.open(path).convert("RGB")
+            esc = max(w / img.width, h / img.height)
+            img = img.resize((max(w, int(img.width * esc + 1)), max(h, int(img.height * esc + 1))), Image.LANCZOS)
+            x0, y0 = (img.width - w) // 2, (img.height - h) // 2
+            img = img.crop((x0, y0, x0 + w, y0 + h))
+            fundo = Image.new("RGB", (w, h), BG)
+            img = Image.blend(fundo, img, inten / 100)
+            # some no fundo da janela embaixo (degrade)
+            masc = Image.linear_gradient("L").resize((w, h)).point(lambda v: max(0, v - 90) * 255 // 165)
+            img = Image.composite(fundo, img, masc)
+            self._banner_img = ImageTk.PhotoImage(img, master=self.root)
+        except Exception as e:
+            self.log("não consegui abrir a imagem do tema:", e)
+            return
+        self._banner_key = chave
+        cv.configure(height=h)
+        cv.delete("all")
+        cv.create_image(0, 0, image=self._banner_img, anchor="nw")
+        if not cv.winfo_ismapped():
+            cv.pack(fill="x", before=self.head)
 
     def show_tab(self, key):
         if self.tab and self.tab != key:
@@ -1338,6 +1483,11 @@ class App:
                 self.rank_panel = rank_ui.RankPanel(self, sys.modules[__name__], self.tab_frames["rank"])
             else:
                 self.rank_panel.ao_mostrar()
+        elif key == "amigos":
+            if self.amigos_panel is None:
+                self.amigos_panel = amigos_ui.AmigosPanel(self, sys.modules[__name__], self.tab_frames["amigos"])
+            else:
+                self.amigos_panel.ao_mostrar()
 
     def slide_tab_indicator(self):
         lbl = self.tab_btns[self.tab]
@@ -1377,16 +1527,20 @@ class App:
 
     def set_head_state(self, st):
         bg, fg = TINT.get(st, TINT["fora"])
-        txt = {"ativo": "AO VIVO · CONTANDO", "ocioso": "PAUSADO · ÓCIO", "sem_comissao": "BLENDER · FILA VAZIA"}.get(
-            st, "FORA DO BLENDER")
+        app_ = self.tracker.app_nome.upper()
+        txt = {"ativo": f"AO VIVO · {self.tracker.verbo.upper()}", "ocioso": "PAUSADO · ÓCIO",
+               "sem_comissao": f"{app_} · FILA VAZIA",
+               "distraido": f"PROCRASTINANDO · {self.vigia.onde.upper()[:18]}"}.get(st, "FORA DO TRABALHO")
         self.dot.set(txt, fg, bg, pulse=st == "ativo")
 
     def refresh_statusbar(self, info):
         t = self.tracker
         st = info["estado"]
         foco = st in ("ativo", "ocioso", "sem_comissao")
-        self.sb["blender"].configure(text=("● BLENDER EM FOCO" if foco else "○ blender fora de foco"),
-                                     fg=GREEN if st == "ativo" else (ORANGE if st == "ocioso" else MUTED))
+        self.sb["blender"].configure(text=(f"● {info['app'].upper()} EM FOCO" if foco else
+                                           f"📵 {info['onde']}" if st == "distraido" else "○ fora do trabalho"),
+                                     fg=GREEN if st == "ativo" else (ORANGE if st == "ocioso" else
+                                                                     "#ff4d5e" if st == "distraido" else MUTED))
         m = re.search(r"([^\\/\[\]*]+\.blend)", t.titulo or "") if foco else None
         arq = m.group(1).strip() if m else ("não salvo" if foco else "—")
         c = info["c"]
@@ -1624,9 +1778,11 @@ class App:
         info = info or self.live_info()
         st, c = info["estado"], info["c"]
         bg, fg = TINT.get(st, TINT["fora"])
-        self.f_state.set({"ativo": "CONTANDO" + (" · PELO ARQUIVO" if info["pelo_arquivo"] else ""),
+        self.f_state.set({"ativo": f"{info['verbo'].upper()} · {info['app'].upper()}"
+                                   + (" · PELO ARQUIVO" if info["pelo_arquivo"] else ""),
                           "ocioso": "PAUSADO · ÓCIO",
-                          "sem_comissao": "BLENDER ABERTO"}.get(st, "PAUSADO · FORA DO BLENDER"), fg, bg,
+                          "distraido": f"PROCRASTINANDO · {info['onde'].upper()[:16]}",
+                          "sem_comissao": f"{info['app'].upper()} ABERTO"}.get(st, "PAUSADO · FORA DO TRABALHO"), fg, bg,
                          pulse=st == "ativo")
         if c:
             self.f_avatar.set(c.get("cliente") or c.get("descricao"))
@@ -1695,10 +1851,13 @@ class App:
             self._coach(info["alert"].split("\n")[0], "alerta")
         elif not c:
             self._coach("✨  Fila vazia. Bom momento pra prospectar o próximo cliente.", "fora")
+        elif st == "distraido":
+            self._coach(f"📵  {core.fmt_dur(info['proc_seg'])} no {info['onde']}. Volta pro {info['app']} que o prazo "
+                        "não espera!", "alerta")
         elif st == "ocioso":
-            self._coach("⏸  Pausado por ócio — mexa no Blender pra voltar a contar.", "ocioso")
+            self._coach(f"⏸  Pausado por ócio — mexa no {info['app']} pra voltar a contar.", "ocioso")
         elif st != "ativo":
-            self._coach("▶  Abra o Blender no arquivo dessa comissão: o tempo começa a contar sozinho.", "fora")
+            self._coach("▶  Abra o Blender (ou Substance, ZBrush…) nessa comissão: o tempo conta sozinho.", "fora")
         elif meta and hoje >= meta:
             self._coach("🔥  Meta de hoje batida! O que vier agora é adiantamento.", "ativo")
         elif meta:
@@ -2277,6 +2436,32 @@ class App:
         ctl = setting_row(c, "Só contar no blender.exe", "abas do navegador com \"Blender\" no título não contam")
         Toggle(ctl, cfg["exigir_processo_blender"], lambda v: self.set_cfg("exigir_processo_blender", v)).pack()
 
+        c = sec(left, "FOCO · PROCRASTINAÇÃO")
+        ctl = setting_row(c, "Vigiar procrastinação", "bronca quando você sai do trabalho no meio da sessão",
+                          first=True)
+        Toggle(ctl, cfg.get("vigiar_procrastinacao", True),
+               lambda v: self.set_cfg("vigiar_procrastinacao", v)).pack()
+        ctl = setting_row(c, "Primeira bronca depois de", "fora do Blender/Substance/ZBrush…")
+        self.e_proc = entry(ctl, f"{float(cfg.get('procrastinacao_min', 3)):g}", 5, justify="center")
+        unit(ctl, self.e_proc, "min")
+
+        def lista(title, desc, key, dica):
+            setting_row(c, title, desc)
+            e = entry(c, cfg.get(key, ""), 30)
+            e.pack(fill="x", pady=(6, 0), ipady=3)
+            tk.Label(c, text=dica, bg=CARD, fg="#6a6a73", font=(FONT, 8), wraplength=380,
+                     justify="left").pack(anchor="w", pady=(3, 0))
+            for ev in ("<FocusOut>", "<Return>"):
+                e.bind(ev, lambda _e: self.save_numbers())
+            return e
+
+        self.e_liberados = lista("Apps liberados", "não contam como procrastinação", "apps_liberados",
+                                 "Separe por vírgula: nome do programa ou do site (ex.: discord, spotify).")
+        self.e_trab_extra = lista("Contar como trabalho", "além dos apps 3D que o RADEON já conhece",
+                                  "apps_trabalho_extra", "Ex.: krita, unreal, gimp")
+        for ev in ("<FocusOut>", "<Return>"):
+            self.e_proc.bind(ev, lambda _e: self.save_numbers())
+
         c = sec(left, "METAS DIÁRIAS")
         ctl = setting_row(c, "Meta mínima", "por dia de trabalho", first=True)
         self.e_meta_min = entry(ctl, f"{float(cfg['meta_minima_h']):g}", 5, justify="center")
@@ -2301,6 +2486,8 @@ class App:
         ctl = setting_row(c, "Overlay no canto da tela", "sempre no topo; arraste para mover", first=True)
         self.tg_overlay = Toggle(ctl, cfg["overlay_visivel"], self.set_overlay_visible)
         self.tg_overlay.pack()
+        ctl = setting_row(c, "Botão X só minimiza", "desligado = o X fecha o app de verdade")
+        Toggle(ctl, cfg.get("x_minimiza", False), lambda v: self.set_cfg("x_minimiza", v)).pack()
         ctl = setting_row(c, "Pop-up de aviso", "no canto da tela: entregas, confirmações, ranking")
         Toggle(ctl, cfg["notificacao_windows"], lambda v: self.set_cfg("notificacao_windows", v)).pack()
         ctl = setting_row(c, "Sons", "entregar, meta, pausa, voltou…")
@@ -2376,7 +2563,7 @@ class App:
         self.e_fish = entry(r, vc.get("fish_key", ""), 20, show="•")
         self.e_fish.pack(side="left", fill="x", expand=True, ipady=3)
         pill(r, "SALVAR", self.save_fish_key, "primary", size=8, padx=10).pack(side="left", padx=(8, 0))
-        tk.Label(c, text="IA NA CONVERSA (opcional · chave da API do Claude)", bg=CARD, fg=MUTED,
+        tk.Label(c, text="IA NA CONVERSA (opcional · chave do Claude ou do Vercel AI Gateway)", bg=CARD, fg=MUTED,
                  font=(MONO, 7, "bold")).pack(anchor="w", pady=(12, 3))
         r = tk.Frame(c, bg=CARD)
         r.pack(fill="x")
@@ -2420,6 +2607,51 @@ class App:
                  wraplength=380, justify="left").pack(anchor="w", pady=(6, 0))
         self.paint_n8n_status()
 
+        c = sec(right, "APARÊNCIA")
+        setting_row(c, "Cor de destaque", "botões, abas e barras · vale ao reabrir o app", first=True)
+        cores = tk.Frame(c, bg=CARD)
+        cores.pack(fill="x", pady=(8, 0))
+        self.cor_canvases = []
+        for cor in ("#e0182d", "#ff7a1a", "#e91e8c", "#7c4dff", "#2979ff", "#00b8d4", "#00c26e", "#ffcc33"):
+            sw = tk.Canvas(cores, width=26, height=26, bg=CARD, highlightthickness=0, cursor="hand2")
+            sw.pack(side="left", padx=(0, 6))
+            sw.bind("<Button-1>", lambda e, cor=cor: self.set_tema_cor(cor))
+            self.cor_canvases.append((sw, cor))
+        pill(cores, "Outra…", self.escolher_tema_cor, size=8, padx=8, pady=3).pack(side="left", padx=(4, 0))
+        self.tema_msg = tk.Label(c, text="", bg=CARD, fg=MUTED, font=(FONT, 8), anchor="w")
+        self.tema_msg.pack(fill="x", pady=(6, 0))
+        self.paint_tema()
+        ctl = setting_row(c, "Imagem no topo", "PNG/JPG · aparece atrás do cabeçalho")
+        pill(ctl, "Remover", self.remover_fundo, size=8, padx=8, pady=3).pack(side="right")
+        pill(ctl, "Escolher…", self.escolher_fundo, size=8, padx=8, pady=3).pack(side="right", padx=(0, 6))
+
+        def escala(titulo, desc, chave, ini, fim, ao_mudar):
+            ctl = setting_row(c, titulo, desc)
+            val = tk.Label(ctl, text="", bg=CARD, fg=MUTED, font=(MONO, 8), width=4, anchor="e")
+
+            def mudou(v):
+                v = int(float(v))
+                val.configure(text=f"{v}%")
+                ao_mudar(v)
+            sc = ttk.Scale(ctl, from_=ini, to=fim, orient="horizontal", length=140, style="Tema.Horizontal.TScale",
+                           command=mudou)
+            sc.set(int(cfg.get(chave, fim) or fim))
+            val.configure(text=f"{int(sc.get())}%")
+            sc.pack(side="left")
+            val.pack(side="left", padx=(6, 0))
+            sc.bind("<ButtonRelease-1>", lambda e: self.save_cfg())
+            return sc
+
+        def mudar_inten(v):
+            self.cfg["fundo_intensidade"] = v
+            self.desenhar_banner()
+
+        def mudar_opac(v):
+            self.cfg["janela_opacidade"] = v
+            self.aplicar_aparencia()
+        escala("Força da imagem", "quanto a imagem aparece", "fundo_intensidade", 10, 100, mudar_inten)
+        escala("Opacidade da janela", "menos = janela translúcida", "janela_opacidade", 60, 100, mudar_opac)
+
         c = sec(right, "ADD-ON DO BLENDER")
         r = tk.Frame(c, bg=CARD)
         r.pack(fill="x", pady=(10, 0))
@@ -2431,6 +2663,44 @@ class App:
                                      anchor="w")
         self.addon_status.pack(fill="x", pady=(8, 0))
         self.paint_addon_status()
+
+    def paint_tema(self):
+        atual = (self.cfg.get("tema_cor") or "#e0182d").lower()
+        for sw, cor in self.cor_canvases:
+            sw.delete("all")
+            if cor == atual:
+                sw.create_oval(1, 1, 25, 25, outline=TXT, width=2)
+            sw.create_oval(5, 5, 21, 21, fill=cor, outline="")
+        if atual != (TEMA or "#e0182d"):
+            self.tema_msg.configure(text="Cor nova salva: reabra o RADEON para aplicar em tudo.", fg=GOLD)
+
+    def set_tema_cor(self, cor):
+        self.cfg["tema_cor"] = "" if cor.lower() == "#e0182d" else cor.lower()
+        self.save_cfg()
+        self.paint_tema()
+
+    def escolher_tema_cor(self):
+        from tkinter import colorchooser
+        r = colorchooser.askcolor(color=self.cfg.get("tema_cor") or RED, parent=self.root, title="Cor de destaque")
+        if r and r[1]:
+            self.set_tema_cor(r[1])
+
+    def escolher_fundo(self):
+        if not amigos_ui.tem_pillow():
+            messagebox.showinfo("Imagem", "Falta o Pillow: python -m pip install pillow", parent=self.root)
+            return
+        p = filedialog.askopenfilename(parent=self.root, title="Imagem do topo",
+                                       filetypes=[("Imagens", "*.png *.jpg *.jpeg *.webp *.bmp *.gif"),
+                                                  ("Todos", "*.*")])
+        if p:
+            self.cfg["fundo_imagem"] = os.path.normpath(p)
+            self.save_cfg()
+            self.desenhar_banner()
+
+    def remover_fundo(self):
+        self.cfg["fundo_imagem"] = ""
+        self.save_cfg()
+        self.desenhar_banner()
 
     def _aj_wheel(self, e):
         if self.tab != "ajustes" or not self.aj_sb.winfo_ismapped():
@@ -2490,6 +2760,10 @@ class App:
         num(self.e_ocio, "ocio_seg", int, 15, 3600)
         num(self.e_meta_min, "meta_minima_h", float, 0, 24)
         num(self.e_max, "horas_max_dia", float, 1, 24)
+        if hasattr(self, "e_proc"):
+            num(self.e_proc, "procrastinacao_min", float, 0.5, 120)
+            self.cfg["apps_liberados"] = self.e_liberados.get().strip()
+            self.cfg["apps_trabalho_extra"] = self.e_trab_extra.get().strip()
         self.cfg["pasta_eventos"] = self.e_eventos.get().strip()
         self.cfg["pasta_entregas"] = self.e_entregas.get().strip()
         try:
@@ -2564,8 +2838,8 @@ class App:
 
     def save_ia_key(self):
         k = self.e_ia.get().strip()
-        if k and not k.startswith("sk-ant-"):
-            self.paint_voz("isso não parece uma chave da API do Claude (começa com sk-ant-)")
+        if k and not k.startswith(("sk-ant-", "vck_")):
+            self.paint_voz("isso não parece uma chave do Claude (sk-ant-…) nem do Vercel AI Gateway (vck_…)")
             return
         self.voz.cfg["ia_key"] = k
         self.voz.cfg["ia_ligada"] = bool(k)
@@ -2596,7 +2870,7 @@ class App:
         self.voz_btn.set_text(f"{gtxt} · {nome_voz}")
         self.freq_btn.set_text(f"{vc.get('frequencia', 'normal')}")
         motor = "Fish Audio" if vc.get("fish_key") else "voz do Windows"
-        txt = f"{motor}  ·  {'IA ligada' if vc.get('ia_ligada') and vc.get('ia_key') else 'conversa offline'}"
+        txt = f"{motor}  ·  {('IA ligada · Vercel AI Gateway' if companheiro.eh_gateway(vc.get('ia_key')) else 'IA ligada') if vc.get('ia_ligada') and vc.get('ia_key') else 'conversa offline'}"
         if self.voz.ultimo_erro:
             txt += f"  ·  último erro: {self.voz.ultimo_erro}"
         self.voz_status.configure(text=txt + (f"  ·  {extra}" if extra else ""), fg=MUTED)
@@ -2904,7 +3178,25 @@ class App:
         title, exe = self.fg_fn()
         idle = self.idle_fn()
         self.last_idle = idle
-        self.tracker.tick(time.monotonic() if now is None else now, title, exe, idle)
+        agora_ = time.monotonic() if now is None else now
+        self.tracker.tick(agora_, title, exe, idle)
+        antes = self.vigia.last
+        ev = self.vigia.tick(agora_, self.tracker.classe, idle, bool(self.store.atual()))
+        if self.vigia.distraido and antes is not None:
+            r_ = self.store.dia(create=True)
+            r_["procrastinacao"] = r_.get("procrastinacao", 0) + min(5.0, agora_ - antes)
+            self.store.dirty = True
+        if ev and ev[0] == "procrastinando":
+            self.log(f"📵 Procrastinando: {ev[1]} há {core.fmt_dur(ev[2])}")
+            self.comp.ao_procrastinar(ev[1], ev[2], ev[3])
+            self.n8n("procrastinando", {"onde": ev[1], "minutos": round(ev[2] / 60, 1), "aviso": ev[3]})
+        elif ev and ev[0] == "voltou":
+            self.comp.ao_voltar(ev[1], ev[2], self.tracker.app_nome)
+        fase = self.tracker.fase if self.tracker.estado == "ativo" else ""
+        if fase and fase != getattr(self, "_fase_antes", "") and self.tracker.cid:
+            self.comp.ao_mudar_fase(self.tracker.classe, self.store.get(self.tracker.cid))
+        if fase:
+            self._fase_antes = fase
         self.metas = core.calc_metas(self.store, self.cfg)
         rec = self.store.dia(create=True)
         if abs(rec.get("meta", 0) - self.metas["meta"]) > 1:
@@ -2952,6 +3244,21 @@ class App:
             self.root.after(80, self.loop_keys)
 
     def loop_events(self):
+        if os.path.exists(SINAL_MOSTRAR):                  # outra abertura (ou o Blender) pediu a janela
+            try:
+                os.remove(SINAL_MOSTRAR)
+            except OSError:
+                pass
+            if self.gate is None:
+                self.show_main()
+            else:
+                self.root.deiconify()
+                self.root.lift()
+            try:
+                self.root.attributes("-topmost", True)
+                self.root.after(600, lambda: self.root.attributes("-topmost", False))
+            except tk.TclError:
+                pass
         try:
             for ev in core.read_events(core.events_dir(self.cfg)):
                 self.handle_event(ev)
@@ -2984,7 +3291,8 @@ class App:
         if m["risco"]:
             alerts.append(f"⚠ risco de atraso: precisa {core.fmt_hm(m['necessario'])}/dia")
         return {
-            "estado": t.estado, "pelo_arquivo": t.pelo_arquivo, "c": c,
+            "estado": "distraido" if self.vigia.distraido else t.estado, "pelo_arquivo": t.pelo_arquivo, "c": c,
+            "app": t.app_nome, "verbo": t.verbo, "onde": self.vigia.onde, "proc_seg": self.vigia.seg,
             "c_sec": (c.get("segundos", 0) + t.pending_for(c["id"])) if c else 0,
             "hoje": self.store.dia()["total"] + sum(t.pending.values()),
             "meta": m["meta"], "folga": m["folga"], "streak": self.streak,
@@ -3039,7 +3347,10 @@ class App:
 
     def on_close_main(self):
         self.save_window_pos()
-        self.root.iconify()     # fechar = minimizar; o overlay continua. Use "Sair" para encerrar.
+        if self.cfg.get("x_minimiza"):
+            self.root.iconify()     # opcao em Ajustes: o X so minimiza e o overlay continua
+        else:
+            self.quit()
 
     def save_window_pos(self):
         if self.root.state() == "normal":
@@ -3047,29 +3358,63 @@ class App:
             self.save_cfg()
 
     def quit(self):
+        if self._quitting:
+            return
         self._quitting = True
         try:
             self.tracker.commit()
             self.store.save()
             self.save_window_pos()
+            self.voz.calar()
+            self.presenca.ficar_offline()
+        except Exception:
+            pass
         finally:
-            self.root.destroy()
+            try:
+                self.root.destroy()
+            except tk.TclError:
+                pass
 
     def run(self):
         self.root.mainloop()
+        os._exit(0)             # garante que fecha mesmo com alguma thread (voz, rede) ainda rodando
+
+
+SINAL_MOSTRAR = os.path.join(os.path.dirname(core.default_events_dir()), "mostrar.sinal")
+APP_INFO = os.path.join(os.path.dirname(core.default_events_dir()), "radeon_app.json")
+
+
+def pedir_para_mostrar():
+    try:
+        os.makedirs(os.path.dirname(SINAL_MOSTRAR), exist_ok=True)
+        with open(SINAL_MOSTRAR, "w", encoding="utf-8") as f:
+            f.write(str(time.time()))
+    except OSError:
+        pass
+
+
+def registrar_como_abrir():
+    """Grava como abrir o RADEON (o add-on do Blender le isso para abrir o app junto)."""
+    if getattr(sys, "frozen", False):
+        cmd = [sys.executable]
+    else:
+        exe = sys.executable
+        w = os.path.join(os.path.dirname(exe), "pythonw.exe")
+        cmd = [w if os.path.exists(w) else exe, os.path.join(BASE_DIR, "RADEON.pyw")]
+    try:
+        os.makedirs(os.path.dirname(APP_INFO), exist_ok=True)
+        core.atomic_write_json(APP_INFO, {"cmd": cmd, "pasta": BASE_DIR, "mutex": "Local\\Comissoes3D_single_instance"})
+    except OSError:
+        pass
 
 
 def main():
     winapi.set_dpi_aware()
+    winapi.set_app_id()
     if winapi.already_running("Comissoes3D"):
-        try:
-            r = tk.Tk()
-            r.withdraw()
-            messagebox.showinfo("RADEON", "O RADEON já está aberto (veja o overlay no canto da tela).")
-            r.destroy()
-        except Exception:
-            pass
+        pedir_para_mostrar()    # ja aberto: so traz a janela pra frente
         return
+    registrar_como_abrir()
     try:
         App().run()
     except Exception:

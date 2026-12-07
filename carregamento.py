@@ -169,17 +169,20 @@ class Carregamento:
         # 2) servidor + 3) conta
         try:
             import rank_cliente as rc
-            try:
-                with open(os.path.join(DATA_DIR, "conta.json"), encoding="utf-8") as f:
-                    conta = json.load(f)
-            except (OSError, ValueError):
-                conta = {}
-            serv = conta.get("servidor") or rc.SERVIDOR_PADRAO
+            c = rc.Conta(DATA_DIR)          # ja troca pro servidor online quando ele existir
+            conta = {"token": c.token}
+            serv = c.servidor
             q.put(("etapa", 1, "rodando", ""))
-            texto("Conectando ao servidor do ranking…")
             if rc.servidor_local(serv):
+                texto("Ligando o servidor do ranking…")
                 rc.garantir_servidor(serv, os.path.join(PASTA, "servidor"))
-            ok = rc.servidor_responde(serv, 3)
+                ok = rc.servidor_responde(serv, 3)
+            else:
+                texto("Conectando ao ranking online…")
+                ok = rc.servidor_responde(serv, 6)
+                if not ok:       # servidor gratis dormindo: acorda em ~1 min
+                    texto("Acordando o servidor online (até 1 min na 1ª vez do dia)…")
+                    ok = rc.servidor_responde(serv, 50)
             q.put(("etapa", 1, "ok" if ok else "aviso", "conectado" if ok else "fora do ar, abro mesmo assim"))
 
             q.put(("etapa", 2, "rodando", ""))
@@ -222,6 +225,10 @@ def rodar(argv=None):
             time.sleep(0.2)
     if app_aberto() or "--sem-carregamento" in argv:
         return {}
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("RADEON.App")
+    except Exception:
+        pass
     try:
         return Carregamento().rodar()
     except Exception:

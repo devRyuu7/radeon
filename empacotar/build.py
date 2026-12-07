@@ -6,7 +6,7 @@
 3. RADEON-Instalador.exe (um arquivo so) com a interface do instalador e o payload dentro.
 
 No GitHub isso roda sozinho (.github/workflows/build.yml) e publica o instalador em Releases.
-Precisa: pip install pyinstaller numpy  (anthropic opcional, para a IA vir junto)
+Precisa: pip install pyinstaller numpy pillow  (anthropic opcional, para a IA vir junto)
 """
 
 import importlib.util
@@ -93,6 +93,11 @@ def main():
         print("SDK do Claude vai junto (IA funciona na versão instalada)")
     else:
         print("AVISO: anthropic não instalado; a versão instalada fica sem IA (pip install anthropic)")
+    if importlib.util.find_spec("PIL") is not None:
+        cmd += ["--collect-submodules", "PIL"]
+        print("Pillow vai junto (imagem do tema e prévia da tela pros amigos)")
+    else:
+        print("AVISO: Pillow não instalado; sem imagem de tema e sem prévia da tela (pip install pillow)")
     rodar(cmd + [os.path.join(AQUI, "radeon_exe.py")])
     exe_dir = os.path.join(TRAB, "dist", "RADEON")
 

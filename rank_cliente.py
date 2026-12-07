@@ -15,7 +15,22 @@ import urllib.request
 
 import core
 
-SERVIDOR_PADRAO = "http://127.0.0.1:8765"
+SERVIDOR_LOCAL = "http://127.0.0.1:8765"
+
+
+def _servidor_padrao():
+    """Servidor online oficial (campo "servidor" do atualizacao.json, que vem pelo GitHub); senao, o deste PC."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "atualizacao.json"), encoding="utf-8") as f:
+            url = (json.load(f).get("servidor") or "").strip().rstrip("/")
+        if servidor_valido(url):
+            return url
+    except (OSError, ValueError, AttributeError):
+        pass
+    return SERVIDOR_LOCAL
+
+
+SERVIDOR_PADRAO = SERVIDOR_LOCAL      # trocado logo abaixo (precisa de servidor_valido)
 
 
 class ErroApi(Exception):
@@ -31,6 +46,9 @@ def servidor_valido(url):
 
 def servidor_local(url):
     return (urllib.parse.urlparse(url or "").hostname or "") in ("127.0.0.1", "localhost", "::1")
+
+
+SERVIDOR_PADRAO = _servidor_padrao()
 
 
 def servidor_responde(url, timeout=1.5):
@@ -73,7 +91,8 @@ class Api:
         self.base = (base or SERVIDOR_PADRAO).strip().rstrip("/")
         self.token = token or ""
 
-    def _req(self, metodo, caminho, body=None, raw=None, ctype="application/json", timeout=12, binario=False):
+    def _req(self, metodo, caminho, body=None, raw=None, ctype="application/json", timeout=12, binario=False,
+             rapido=False):
         data = raw if raw is not None else (json.dumps(body).encode("utf-8") if body is not None else None)
         h = {"Accept": "application/json", "User-Agent": "RADEON-App/1.0"}
         if data is not None:
@@ -81,6 +100,8 @@ class Api:
         if self.token:
             h["Authorization"] = "Bearer " + self.token
         req = urllib.request.Request(self.base + caminho, data=data, method=metodo, headers=h)
+        if not servidor_local(self.base) and not rapido:
+            timeout = max(timeout, 40)       # servidor gratis na internet pode estar "acordando" (~1 min)
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 dados = r.read()
@@ -165,6 +186,35 @@ class Api:
     def moedas(self):
         return self._req("GET", "/api/v1/moedas")["taxas_brl"]
 
+    # ---- presenca e amigos
+    def presenca(self, status="online", atividade=None):
+        """Sinal de vida (a cada ~30 s). Devolve a lista de amigos com status e atividade."""
+        return self._req("PUT", "/api/v1/eu/presenca", {"status": status, "atividade": atividade or {}})
+
+    def ficar_offline(self, timeout=3):
+        return self._req("DELETE", "/api/v1/eu/presenca", timeout=timeout, rapido=True)
+
+    def amigos(self):
+        return self._req("GET", "/api/v1/eu/amigos")
+
+    def adicionar_amigo(self, usuario):
+        return self._req("POST", "/api/v1/eu/amigos", {"usuario": usuario})
+
+    def aceitar_amigo(self, usuario):
+        return self._req("POST", f"/api/v1/eu/amigos/{urllib.parse.quote(usuario)}/aceitar")
+
+    def remover_amigo(self, usuario):
+        return self._req("DELETE", f"/api/v1/eu/amigos/{urllib.parse.quote(usuario)}")
+
+    def enviar_tela(self, jpeg):
+        return self._req("PUT", "/api/v1/eu/tela", raw=jpeg, ctype="image/jpeg", timeout=20)
+
+    def apagar_tela(self):
+        return self._req("DELETE", "/api/v1/eu/tela", timeout=5)
+
+    def tela_amigo(self, usuario):
+        return self._req("GET", f"/api/v1/eu/amigos/{urllib.parse.quote(usuario)}/tela", binario=True, timeout=15)
+
     def imagem(self, caminho):
         """Baixa a foto de perfil (caminho relativo vindo da API). None se nao tiver."""
         if not caminho or not caminho.startswith("/api/v1/usuarios/"):
@@ -185,6 +235,10 @@ class Conta:
         except (OSError, ValueError):
             d = {}
         self.servidor = d.get("servidor") or SERVIDOR_PADRAO
+        self.servidor_escolhido = bool(d.get("servidor_escolhido"))
+        # o RADEON ganhou servidor online: quem estava no servidor deste PC (sem ter escolhido) passa pra ele
+        if (not self.servidor_escolhido and servidor_local(self.servidor) and not servidor_local(SERVIDOR_PADRAO)):
+            self.servidor = SERVIDOR_PADRAO
         self.usuario = d.get("usuario") or ""
         self.token = d.get("token") or ""
         self.ultimo_envio = d.get("ultimo_envio") or ""
@@ -198,7 +252,8 @@ class Conta:
         return Api(self.servidor, self.token)
 
     def salvar(self):
-        core.atomic_write_json(self.path, {"servidor": self.servidor, "usuario": self.usuario, "token": self.token,
+        core.atomic_write_json(self.path, {"servidor": self.servidor, "servidor_escolhido": self.servidor_escolhido,
+                                           "usuario": self.usuario, "token": self.token,
                                            "ultimo_envio": self.ultimo_envio, "posicoes": self.posicoes})
 
     def entrou(self, usuario, token):

@@ -18,6 +18,15 @@ user32.GetWindowLongW.argtypes = [wt.HWND, ctypes.c_int]
 user32.SetWindowLongW.argtypes = [wt.HWND, ctypes.c_int, ctypes.c_long]
 
 
+def set_app_id(app_id="RADEON.App"):
+    """Barra de tarefas mostra o icone do RADEON (e nao o do Python) e agrupa as janelas dele."""
+    if os.name == "nt":
+        try:
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(app_id)
+        except Exception:
+            pass
+
+
 def set_dpi_aware():
     try:
         ctypes.WinDLL("shcore").SetProcessDpiAwareness(2)

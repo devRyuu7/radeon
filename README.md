@@ -34,3 +34,7 @@ python empacotar/build.py         # gera empacotar/saida/RADEON-Instalador.exe (
 
 Guia completo em [LEIA-ME.md](LEIA-ME.md) · API do ranking em [servidor/API.md](servidor/API.md) ·
 n8n em [N8N.md](N8N.md).
+
+## Ranking online e amigos
+
+Para todo mundo se ver no ranking, adicionar amigos e ver quem está online, coloque o servidor na internet (grátis, Render + Turso): veja [DEPLOY.md](DEPLOY.md).

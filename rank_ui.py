@@ -831,7 +831,12 @@ class RankPanel:
         if meu:
             U.chip(nl, "VOCÊ", fg="white", bg=U.RED, outer=U.CARD, size=7, padx=6, pady=1).pack(side="left",
                                                                                               padx=(10, 0))
-        tk.Label(info, text="@" + p["usuario"], bg=U.CARD, fg=U.MUTED, font=(U.FONT, 11), anchor="w").pack(fill="x")
+        st = p.get("status")
+        arroba = "@" + p["usuario"]
+        if st:
+            import amigos_ui
+            arroba += "   ●  " + amigos_ui.STATUS_TXT.get(st, st)
+        tk.Label(info, text=arroba, bg=U.CARD, fg=U.MUTED, font=(U.FONT, 11), anchor="w").pack(fill="x")
         if p.get("bio"):
             tk.Label(info, text=p["bio"], bg=U.CARD, fg=U.TXT, font=(U.FONT, 10), anchor="w", justify="left",
                      wraplength=560).pack(fill="x", pady=(8, 0))
@@ -1368,6 +1373,7 @@ class LoginGate:
                                      parent=self.root)
                 return
             self.conta.servidor = novo
+            self.conta.servidor_escolhido = True
             self.conta.salvar()
             self.mostrar(modo)
         trocar.bind("<Button-1>", mudar)

@@ -19,6 +19,13 @@ import unicodedata
 import core
 
 MODELO_IA = "claude-opus-5-5"
+# Vercel AI Gateway: chaves "vck_..." falam a mesma API de mensagens do Claude, so muda o endereco e o nome do modelo
+GATEWAY_URL = "https://ai-gateway.vercel.sh"
+MODELO_GATEWAY = "anthropic/claude-opus-5.5"
+
+
+def eh_gateway(chave):
+    return (chave or "").strip().startswith("vck_")
 INTERVALO = {"pouco": 50 * 60, "normal": 25 * 60, "bastante": 10 * 60}   # entre falas espontaneas
 
 PERGUNTAS = [
@@ -266,6 +273,74 @@ class Companheiro:
         partes = [f"{v['agora']}º em {nomes.get(k, k)}" for k, v in (subiu or {}).items()]
         if partes:
             self.dizer(f"Você subiu no ranking! Agora tá {', '.join(partes)}. Continua assim.", popup=False)
+
+    # ---- procrastinacao e fases do trabalho
+    def ao_procrastinar(self, onde, seg, vez):
+        """Bronca quando abre outra coisa no meio do trabalho (Discord e liberado)."""
+        nome = self.nome
+        c = self.app.store.atual()
+        oque = _oque(c) if c else "a comissão"
+        mins = max(1, int(seg // 60))
+        frases = [
+            [f"Ei{', ' + nome if nome else ''}, {mins} minutos no {onde}? Bora voltar pro {oque}.",
+             f"Opa, {onde} de novo? O {oque} não vai se modelar sozinho."],
+            [f"Já são {mins} minutos no {onde}. Você tá procrastinando, {self.g('mano', 'moça')}. Volta pro trabalho!",
+             f"{onde} não paga boleto. O {oque} paga. Volta lá!"],
+            [f"Sério, {mins} minutos no {onde}. Fecha isso agora e volta pro {oque}, depois você descansa de verdade.",
+             "Última chamada: fecha a distração e volta. Eu tô contando, hein."],
+        ][min(vez, 3) - 1]
+        texto = self.rnd.choice(frases)
+        chave = (self.voz.cfg.get("ia_key") or "").strip()
+        if self.voz.cfg.get("ia_ligada") and chave and not self._ia_ocupada:
+            self._ia_ocupada = True
+            sistema = ("Você é o RADEON, parceiro de trabalho de um artista 3D. Fale português do Brasil, informal, "
+                       "em no máximo 2 frases curtas faladas em voz alta, sem emojis. A pessoa saiu do trabalho para "
+                       "procrastinar: dê uma bronca bem-humorada e firme para ela voltar. Concorde com o gênero "
+                       f"{'feminino' if self.genero == 'F' else 'masculino'}.")
+            msg = [{"role": "user", "content": f"Nome: {nome or 'sem nome'}. Está há {mins} min em: {onde}. "
+                                               f"Devia estar fazendo: {oque}. Esta é a bronca número {vez}."}]
+
+            def ok(r):
+                self._ia_ocupada = False
+                self._bronca(r.strip() if r else texto)
+
+            def erro(e):
+                self._ia_ocupada = False
+                self._bronca(texto)
+            self.app.rank.asy.run(lambda: perguntar_ia(chave, sistema, msg), ok, erro)
+            return
+        self._bronca(texto)
+
+    def _bronca(self, texto):
+        self._conversa("radeon", texto)
+        self.voz.falar(texto, forcar=True)
+        if hasattr(self.app, "popups"):
+            self.app.popups.mostrar("📵 " + texto, "", "aviso", [("Voltei!", None, True)], 12, tag="procrastinacao")
+        self._marcou("fala")
+        self.mem.salvar()
+
+    def ao_voltar(self, onde, seg, app_nome):
+        if hasattr(self.app, "popups"):
+            self.app.popups.fechar("procrastinacao")
+        self.dizer(self.rnd.choice([f"Boa, voltou pro {app_nome}! Foco total agora.",
+                                    "Isso aí, de volta ao trabalho.", f"Valeu por voltar. Bora terminar isso!"]),
+                   popup=False)
+
+    def ao_mudar_fase(self, classe, c):
+        """Ex.: exportou do Blender e abriu o Substance -> 'partiu pintura'."""
+        if not c or not self._pode("fase:" + classe.get("fase", ""), 40 * 60):
+            return
+        self._marcou("fase:" + classe.get("fase", ""))
+        fase = classe.get("fase")
+        frases = {
+            "pintura": f"Partiu pintura no {classe['nome']}! O {_oque(c)} vai ganhar cor agora.",
+            "escultura": f"Hora do high poly no {classe['nome']}. Capricha nos detalhes do {_oque(c)}.",
+            "render": "Render no Marmoset? Já tá na reta final, hein!",
+            "uv": "Abrindo as UVs. Paciência que essa parte compensa na textura.",
+            "teste": "Testando no Roblox Studio. Vê se ficou daora em jogo!",
+        }
+        if fase in frases and self.voz.cfg.get("ligada", True):
+            self.dizer(frases[fase], popup=False)
 
     def comentar_ranking(self, forcar=False):
         conta = self.app.conta
@@ -575,17 +650,34 @@ def perguntar_ia(chave, sistema, msgs):
         import anthropic
     except ImportError as e:
         raise RuntimeError("falta instalar o SDK: pip install anthropic") from e
-    cli = anthropic.Anthropic(api_key=chave, timeout=45.0) if chave else anthropic.Anthropic(timeout=45.0)
-    kw = dict(model=MODELO_IA, max_tokens=1024, system=sistema, messages=msgs, output_config={"effort": "low"})
+    gateway = eh_gateway(chave)
+    if gateway:      # chave do Vercel AI Gateway (nunca manda uma chave da Anthropic do ambiente pra la)
+        cli = anthropic.Anthropic(auth_token=chave, base_url=GATEWAY_URL, timeout=60.0)
+    else:
+        cli = anthropic.Anthropic(api_key=chave, timeout=45.0) if chave else anthropic.Anthropic(timeout=45.0)
+    kw = dict(model=MODELO_GATEWAY if gateway else MODELO_IA, max_tokens=1024, system=sistema, messages=msgs,
+              output_config={"effort": "low"})
     try:
-        try:
-            r = cli.beta.messages.create(betas=["server-side-fallback-2026-07-01"], fallbacks="default", **kw)
-        except TypeError:                    # SDK antigo sem 'fallbacks'
-            r = cli.messages.create(**kw)
+        if gateway:
+            try:
+                r = cli.messages.create(**kw)
+            except anthropic.BadRequestError:      # gateway sem suporte a 'effort': manda sem
+                kw.pop("output_config")
+                r = cli.messages.create(**kw)
+        else:
+            try:
+                r = cli.beta.messages.create(betas=["server-side-fallback-2026-07-01"], fallbacks="default", **kw)
+            except TypeError:                    # SDK antigo sem 'fallbacks'
+                r = cli.messages.create(**kw)
     except anthropic.AuthenticationError as e:
         raise RuntimeError("chave da IA inválida") from e
     except anthropic.RateLimitError as e:
         raise RuntimeError("IA ocupada (limite de uso), tenta daqui a pouco") from e
+    except anthropic.PermissionDeniedError as e:
+        if gateway and "credit card" in str(e).lower():
+            raise RuntimeError("a Vercel pede um cartão cadastrado para liberar o crédito do AI Gateway "
+                               "(vercel.com › AI Gateway)") from e
+        raise RuntimeError("a IA recusou a chave (sem permissão)") from e
     except anthropic.APIConnectionError as e:
         raise RuntimeError("sem conexão com a IA") from e
     except anthropic.APIStatusError as e:

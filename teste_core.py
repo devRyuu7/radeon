@@ -302,5 +302,61 @@ class TestN8n(unittest.TestCase):
         self.assertIsNone(core.comissao_json(None))
 
 
+class TestAppsEProcrastinacao(unittest.TestCase):
+    CFG = {"apps_liberados": "discord", "ocio_seg": 120, "vigiar_procrastinacao": True, "procrastinacao_min": 3}
+
+    def cl(self, titulo, exe):
+        return core.classificar(titulo, exe, self.CFG)
+
+    def test_apps_de_trabalho_e_fase(self):
+        self.assertEqual(self.cl("dragao.blend - Blender 4.2", r"C:\B\blender.exe")["fase"], "modelagem")
+        sp = self.cl("dragao - Adobe Substance 3D Painter", r"C:\P\Adobe Substance 3D Painter.exe")
+        self.assertEqual((sp["tipo"], sp["fase"], sp["verbo"]), ("trabalho", "pintura", "pintando"))
+        zb = self.cl("ZBrush 2024", r"C:\Z\ZBrush.exe")
+        self.assertEqual((zb["nome"], zb["fase"]), ("ZBrush", "escultura"))
+
+    def test_discord_liberado_e_navegador_distracao(self):
+        self.assertEqual(self.cl("#geral - Discord", r"C:\D\Discord.exe")["tipo"], "liberado")
+        yt = self.cl("gatinhos - YouTube - Brave", r"C:\B\brave.exe")
+        self.assertEqual((yt["tipo"], yt["nome"]), ("distracao", "YouTube"))
+        self.assertEqual(self.cl("Nova guia - Brave", r"C:\B\brave.exe")["nome"], "Brave")
+        self.assertEqual(self.cl("WhatsApp", r"C:\W\WhatsApp.exe")["nome"], "WhatsApp")
+        self.assertEqual(self.cl("Explorador de Arquivos", r"C:\Windows\explorer.exe")["tipo"], "sistema")
+        cfg = dict(self.CFG, apps_liberados="discord, pinterest")
+        self.assertEqual(core.classificar("refs - Pinterest - Brave", "brave.exe", cfg)["tipo"], "liberado")
+
+    def test_tracker_conta_substance_com_fase(self):
+        with tempfile.TemporaryDirectory() as d:
+            st = core.Store(os.path.join(d, "dados.json"))
+            c = st.add(cliente="Ana", descricao="dragao", apelido="dragao")
+            tr = core.Tracker(st, dict(self.CFG))
+            for i in range(4):
+                tr.tick(i, "dragao - Adobe Substance 3D Painter", "Adobe Substance 3D Painter.exe", 0)
+            self.assertEqual(tr.estado, "ativo")
+            self.assertEqual(st.get(c["id"])["segundos"], 3)
+            self.assertEqual(st.dia()["fases"]["pintura"], 3)
+
+    def test_vigia_bronca_so_em_sessao_e_discord_tolerado(self):
+        v = core.Vigia(dict(self.CFG))
+        bl = {"tipo": "trabalho", "nome": "Blender"}
+        yt = {"tipo": "distracao", "nome": "YouTube"}
+        dc = {"tipo": "liberado", "nome": "Discord"}
+        self.assertIsNone(v.tick(0, yt, 0, True))                 # nem comecou a trabalhar: nada
+        v.tick(10, bl, 0, True)
+        evs = [v.tick(10 + i, dc, 0, True) for i in range(1, 400)]  # discord nao conta
+        self.assertFalse(any(evs))
+        evs = []
+        t = 500
+        for i in range(0, 200):
+            evs.append(v.tick(t + i, yt, 0, True))
+        self.assertTrue(v.distraido)
+        bronca = [e for e in evs if e]
+        self.assertEqual(len(bronca), 1)
+        self.assertEqual(bronca[0][0], "procrastinando")
+        self.assertEqual(bronca[0][1], "YouTube")
+        self.assertEqual(v.tick(t + 201, bl, 0, True)[0], "voltou")
+        self.assertIsNone(v.tick(t + 202, yt, 500, True))         # ocioso (saiu do PC): nao conta
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

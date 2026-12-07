@@ -3,9 +3,11 @@
     python teste_servidor.py
 """
 
+import base64
 import json
 import os
 import shutil
+import sqlite3
 import sys
 import tempfile
 import threading
@@ -19,6 +21,10 @@ import rank_server as rs  # noqa: E402
 PNG_1PX = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
                         "1f15c4890000000d49444154789c6360f8cfc0f01f0005000201e2b1a96b0000000049454e44ae426082")
 MES = rs.mes_atual()
+# JPEG minimo valido (1x1) para a previa da tela
+JPEG_1PX = base64.b64decode(
+    "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////"
+    "////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=")
 
 
 class Servidor(unittest.TestCase):
@@ -211,6 +217,176 @@ class Servidor(unittest.TestCase):
                          token=api)
         self.assertEqual((st, d["removidos"]), (200, 2))
         self.assertEqual(len(self.req("GET", "/api/v1/eu/comissoes/entrada", token=tok)[1]["itens"]), 1)
+
+    def test_09_amigos_presenca_e_tela(self):
+        a = self.conta("lia_3d")
+        b = self.conta("rui_3d")
+        c = self.conta("teo_3d")
+        st, d = self.req("POST", "/api/v1/eu/amigos", {"usuario": "ninguem_aqui"}, token=a)
+        self.assertEqual(st, 404)
+        self.assertEqual(self.req("POST", "/api/v1/eu/amigos", {"usuario": "lia_3d"}, token=a)[0], 400)
+        st, d = self.req("POST", "/api/v1/eu/amigos", {"usuario": "@RUI_3D"}, token=a)
+        self.assertEqual((st, d["estado"]), (200, "pendente"))
+        st, d = self.req("GET", "/api/v1/eu/amigos", token=b)
+        self.assertEqual([x["usuario"] for x in d["recebidos"]], ["lia_3d"])
+        self.assertEqual(d["amigos"], [])
+        # aceitar; ainda offline (sem presenca)
+        self.assertEqual(self.req("POST", "/api/v1/eu/amigos/lia_3d/aceitar", token=b)[0], 200)
+        d = self.req("GET", "/api/v1/eu/amigos", token=a)[1]
+        self.assertEqual([(x["usuario"], x["status"]) for x in d["amigos"]], [("rui_3d", "offline")])
+        # b fica online pintando no Substance e manda a tela
+        ativ = {"estado": "trabalhando", "app": "Substance Painter", "verbo": "pintando", "tela": True,
+                "lixo": "x" * 999}
+        st, d = self.req("PUT", "/api/v1/eu/presenca", {"status": "online", "atividade": ativ}, token=b)
+        self.assertEqual((st, d["eu"]["status"], d["amigos"][0]["usuario"]), (200, "online", "lia_3d"))
+        self.assertEqual(self.req("PUT", "/api/v1/eu/presenca", {"status": "dormindo"}, token=b)[0], 400)
+        self.assertEqual(self.req("PUT", "/api/v1/eu/tela", raw=b"nao e imagem", token=b,
+                                  ctype="image/jpeg")[0], 415)
+        self.assertEqual(self.req("PUT", "/api/v1/eu/tela", raw=JPEG_1PX, token=b, ctype="image/jpeg")[0], 200)
+        amigo = self.req("GET", "/api/v1/eu/amigos", token=a)[1]["amigos"][0]
+        self.assertEqual((amigo["status"], amigo["atividade"]["app"], amigo["atividade"]["verbo"], amigo["tela"]),
+                         ("online", "Substance Painter", "pintando", True))
+        self.assertNotIn("lixo", amigo["atividade"])
+        st, img = self.req("GET", "/api/v1/eu/amigos/rui_3d/tela", token=a)
+        self.assertEqual((st, img[:3]), (200, b"\xff\xd8\xff"))
+        self.assertEqual(self.req("GET", "/api/v1/eu/amigos/rui_3d/tela", token=c)[0], 403)    # nao e amigo
+        # perfil publico mostra o status, mas nao a atividade
+        pub = self.req("GET", "/api/v1/usuarios/rui_3d")[1]
+        self.assertEqual(pub["status"], "online")
+        self.assertNotIn("atividade", pub)
+        # ausente / invisivel / offline
+        self.req("PUT", "/api/v1/eu/presenca", {"status": "ausente", "atividade": {"tela": True}}, token=b)
+        self.assertEqual(self.req("GET", "/api/v1/eu/amigos", token=a)[1]["amigos"][0]["status"], "ausente")
+        self.req("PUT", "/api/v1/eu/presenca", {"status": "invisivel", "atividade": {"app": "Blender"}}, token=b)
+        amigo = self.req("GET", "/api/v1/eu/amigos", token=a)[1]["amigos"][0]
+        self.assertEqual((amigo["status"], amigo["atividade"], amigo["tela"]), ("offline", {}, False))
+        self.assertEqual(self.req("GET", "/api/v1/eu/amigos/rui_3d/tela", token=a)[0], 404)
+        self.req("PUT", "/api/v1/eu/presenca", {"status": "online"}, token=b)
+        self.assertEqual(self.req("DELETE", "/api/v1/eu/presenca", token=b)[0], 200)
+        self.assertEqual(self.req("GET", "/api/v1/usuarios/rui_3d")[1]["status"], "offline")
+        # pedido cruzado vira amizade; remover desfaz
+        self.req("POST", "/api/v1/eu/amigos", {"usuario": "lia_3d"}, token=c)
+        st, d = self.req("POST", "/api/v1/eu/amigos", {"usuario": "teo_3d"}, token=a)
+        self.assertEqual(d["estado"], "aceita")
+        self.assertEqual(len(self.req("GET", "/api/v1/eu/amigos", token=a)[1]["amigos"]), 2)
+        self.assertEqual(self.req("DELETE", "/api/v1/eu/amigos/teo_3d", token=a)[0], 200)
+        self.assertEqual(len(self.req("GET", "/api/v1/eu/amigos", token=c)[1]["amigos"]), 0)
+        # token de API nao mexe em amigos
+        api = self.req("POST", "/api/v1/eu/tokens", {"nome": "bot"}, token=a)[1]["token"]
+        self.assertEqual(self.req("GET", "/api/v1/eu/amigos", token=api)[0], 403)
+        # excluir conta apaga as amizades
+        self.assertEqual(self.req("DELETE", "/api/v1/eu", {"senha": "segredo1"}, token=b)[0], 200)
+        self.assertEqual(self.req("GET", "/api/v1/eu/amigos", token=a)[1]["amigos"], [])
+
+
+class TursoFalsa:
+    """Imita a API HTTP /v2/pipeline da Turso usando um SQLite local (para testar o backend Turso sem internet)."""
+
+    def __init__(self, arquivo):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        self.db = sqlite3.connect(arquivo, check_same_thread=False, isolation_level=None)
+        self.lock = threading.Lock()
+        self.pedidos = 0
+        falsa = self
+
+        def val(v):
+            t = v["type"]
+            if t == "null":
+                return None
+            if t == "integer":
+                return int(v["value"])
+            if t == "float":
+                return float(v["value"])
+            if t == "blob":
+                return base64.b64decode(v["base64"])
+            return v["value"]
+
+        def enc(x):
+            if x is None:
+                return {"type": "null"}
+            if isinstance(x, int):
+                return {"type": "integer", "value": str(x)}
+            if isinstance(x, float):
+                return {"type": "float", "value": x}
+            if isinstance(x, bytes):
+                return {"type": "blob", "base64": base64.b64encode(x).decode().rstrip("=")}
+            return {"type": "text", "value": x}
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                if self.path != "/v2/pipeline" or self.headers.get("Authorization") != "Bearer tok-teste":
+                    self.send_response(401)
+                    self.end_headers()
+                    return
+                corpo = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                falsa.pedidos += 1
+                res = []
+                with falsa.lock:
+                    for r in corpo["requests"]:
+                        if r["type"] == "close":
+                            res.append({"type": "ok", "response": {"type": "close"}})
+                            continue
+                        st = r["stmt"]
+                        try:
+                            cur = falsa.db.execute(st["sql"], [val(a) for a in st.get("args", [])])
+                            rows = cur.fetchall()
+                            res.append({"type": "ok", "response": {"type": "execute", "result": {
+                                "cols": [{"name": d[0]} for d in (cur.description or [])],
+                                "rows": [[enc(x) for x in row] for row in rows],
+                                "affected_row_count": max(cur.rowcount, 0),
+                                "last_insert_rowid": str(cur.lastrowid) if cur.lastrowid is not None else None}}})
+                        except sqlite3.Error as e:
+                            res.append({"type": "error", "error": {"message": f"SQLite error: {e}"}})
+                dados = json.dumps({"baton": None, "base_url": None, "results": res}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(dados)))
+                self.end_headers()
+                self.wfile.write(dados)
+
+        self.srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.url = f"http://127.0.0.1:{self.srv.server_address[1]}"
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+
+    def fechar(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+        self.db.close()
+
+
+class ServidorNaTurso(Servidor):
+    """Os mesmos testes, mas com o banco na 'Turso' (falsa)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp_turso = tempfile.mkdtemp()
+        cls.turso = TursoFalsa(os.path.join(cls.tmp_turso, "turso.db"))
+        os.environ["TURSO_URL"], os.environ["TURSO_TOKEN"] = cls.turso.url, "tok-teste"
+        try:
+            super().setUpClass()
+        finally:
+            os.environ.pop("TURSO_URL", None)
+            os.environ.pop("TURSO_TOKEN", None)
+        assert isinstance(cls.serv.db, rs.banco.TursoDB)
+
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        cls.turso.fechar()
+        shutil.rmtree(cls.tmp_turso, ignore_errors=True)
+
+    def test_10_lote_numa_requisicao_so(self):
+        tok = self.conta("lote_3d")
+        antes = self.turso.pedidos
+        import datetime as dt
+        dias = {(dt.date.today() - dt.timedelta(days=i)).isoformat(): 3600 for i in range(10)}
+        st, d = self.req("PUT", "/api/v1/eu/stats", {"meses": {MES: {"foco_seg": 36000}}, "dias": dias}, token=tok)
+        self.assertEqual(st, 200, d)
+        self.assertLess(self.turso.pedidos - antes, 30)       # 11 escritas viajaram juntas
+        self.assertEqual(len(self.req("GET", "/api/v1/usuarios/lote_3d")[1]["dias"]), 10)
 
 
 if __name__ == "__main__":

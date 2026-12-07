@@ -27,8 +27,11 @@ import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import banco  # noqa: E402  (SQLite local ou Turso)
+
 PASTA = os.path.dirname(os.path.abspath(__file__))
-VERSAO = "1.0"
+VERSAO = "1.1"
 MOEDAS = ("BRL", "USD", "ROBUX")
 # quanto vale 1 unidade em reais (edite no config_servidor.json). Robux = taxa DevEx (US$ 0,0035) x dolar.
 TAXAS_PADRAO = {"BRL": 1.0, "USD": 5.40, "ROBUX": 0.0189}
@@ -36,6 +39,11 @@ METRICAS = ("foco", "entregas", "faturamento")
 MAX_BODY = 2 * 1024 * 1024
 MAX_FOTO = 1024 * 1024
 MAX_LADO_FOTO = 2048
+MAX_TELA = 400 * 1024
+TELA_VALIDADE = 180          # segundos: previa da tela mais velha que isso nao aparece
+ONLINE_ATE = 90              # segundos sem sinal = offline
+STATUS = ("online", "ausente", "ocupado", "invisivel")
+MAX_AMIGOS = 200
 PBKDF2_ITER = 240_000
 RE_USUARIO = re.compile(r"[A-Za-z0-9_.]{3,20}")
 RE_MES = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
@@ -75,6 +83,15 @@ CREATE TABLE IF NOT EXISTS dias(
   dia TEXT NOT NULL,
   foco_seg INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY(usuario_id, dia));
+CREATE TABLE IF NOT EXISTS presenca(
+  usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'online', atividade TEXT NOT NULL DEFAULT '{}', visto REAL NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS amizades(
+  de_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  para_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  estado TEXT NOT NULL DEFAULT 'pendente', criado TEXT NOT NULL,
+  PRIMARY KEY(de_id, para_id));
+CREATE INDEX IF NOT EXISTS amizades_para ON amizades(para_id);
 """
 
 
@@ -110,8 +127,28 @@ def hash_senha(senha, sal):
     return hashlib.pbkdf2_hmac("sha256", senha.encode(), sal, PBKDF2_ITER)
 
 
-def tipo_imagem(dados):
-    """So PNG e GIF (o app em tkinter mostra os dois sem bibliotecas extras). Retorna (mime, largura, altura)."""
+def _tam_jpeg(d):
+    i = 2
+    while i + 9 < len(d):
+        if d[i] != 0xFF:
+            return 0, 0
+        marca = d[i + 1]
+        if marca in (0xD8, 0x01) or 0xD0 <= marca <= 0xD7:
+            i += 2
+            continue
+        tam = int.from_bytes(d[i + 2:i + 4], "big")
+        if marca in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+            return int.from_bytes(d[i + 7:i + 9], "big"), int.from_bytes(d[i + 5:i + 7], "big")
+        i += 2 + tam
+    return 0, 0
+
+
+def tipo_imagem(dados, jpeg=False):
+    """PNG e GIF (o app em tkinter mostra os dois sem bibliotecas extras); JPEG so quando jpeg=True (previa da tela).
+    Retorna (mime, largura, altura)."""
+    if jpeg and dados[:3] == b"\xff\xd8\xff":
+        w, h = _tam_jpeg(dados)
+        return ("image/jpeg", w, h) if w and h else (None, 0, 0)
     if dados[:8] == b"\x89PNG\r\n\x1a\n" and dados[12:16] == b"IHDR":
         return "image/png", int.from_bytes(dados[16:20], "big"), int.from_bytes(dados[20:24], "big")
     if dados[:6] in (b"GIF87a", b"GIF89a"):
@@ -174,12 +211,10 @@ class Servico:
         self.discord = discord_fn or discord_postar
         self.discord_async = discord_async
         self.lock = threading.RLock()
-        self.db = sqlite3.connect(arquivo_db, check_same_thread=False, timeout=10)
-        self.db.row_factory = sqlite3.Row
-        self.db.execute("PRAGMA foreign_keys=ON")
-        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db = banco.abrir(arquivo_db)
         self.db.executescript(SCHEMA)
         self.falhas = {}          # ip -> [tempos de login errado]
+        self.telas = {}           # usuario_id -> (bytes, mime, quando)  (so na memoria: e uma previa ao vivo)
 
     # ---- utilidades
     def _q(self, sql, args=(), um=False):
@@ -369,7 +404,15 @@ class Servico:
     def excluir_conta(self, u, body):
         if not hmac.compare_digest(hash_senha(str(body.get("senha") or ""), u["sal"]), u["senha_hash"]):
             raise ApiErro(401, "Senha errada.")
-        self._q("DELETE FROM usuarios WHERE id=?", (u["id"],))
+        uid = u["id"]
+        with self.lock:      # na Turso nao ha ON DELETE CASCADE garantido: apaga tudo na mao
+            for sql in ("DELETE FROM tokens WHERE usuario_id=?", "DELETE FROM stats WHERE usuario_id=?",
+                        "DELETE FROM entrada WHERE usuario_id=?", "DELETE FROM dias WHERE usuario_id=?",
+                        "DELETE FROM presenca WHERE usuario_id=?",
+                        "DELETE FROM amizades WHERE de_id=? OR para_id=?", "DELETE FROM usuarios WHERE id=?"):
+                self.db.execute(sql, (uid,) * sql.count("?"))
+            self.db.commit()
+        self.telas.pop(uid, None)
         return {"ok": True}
 
     # ---- tokens de API (para bots, sites, planilhas...)
@@ -437,6 +480,155 @@ class Servico:
             self._q(f"DELETE FROM entrada WHERE usuario_id=? AND id IN ({','.join('?' * len(ids))})",
                     (u["id"], *ids))
         return {"ok": True, "removidos": len(ids)}
+
+    # ---- presenca (online / ausente / ocupado / offline) e o que a pessoa esta fazendo
+    def _status_de(self, row):
+        if row is None or row["visto"] is None or time.time() - float(row["visto"] or 0) > ONLINE_ATE:
+            return "offline"
+        st = row["status"]
+        return "offline" if st == "invisivel" else (st if st in STATUS else "online")
+
+    def status_publico(self, uid):
+        return self._status_de(self._q("SELECT status, visto FROM presenca WHERE usuario_id=?", (uid,), um=True))
+
+    @staticmethod
+    def _limpar_atividade(a):
+        if not isinstance(a, dict):
+            return {}
+        out = {}
+        for k, lim in (("estado", 20), ("app", 40), ("verbo", 40), ("fase", 20), ("onde", 40)):
+            v = a.get(k)
+            if isinstance(v, str) and v.strip():
+                out[k] = v.strip()[:lim]
+        for k in ("desde", "foco_hoje_seg"):
+            v = a.get(k)
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                out[k] = int(max(0, min(v, 10 ** 10)))
+        out["tela"] = bool(a.get("tela"))
+        return out
+
+    def presenca(self, u, body):
+        st = str(body.get("status") or "online").lower()
+        if st not in STATUS:
+            raise ApiErro(400, "status = online, ausente, ocupado ou invisivel")
+        ativ = self._limpar_atividade(body.get("atividade"))
+        self._q("INSERT INTO presenca(usuario_id, status, atividade, visto) VALUES(?,?,?,?) "
+                "ON CONFLICT(usuario_id) DO UPDATE SET status=excluded.status, atividade=excluded.atividade, "
+                "visto=excluded.visto", (u["id"], st, json.dumps(ativ, ensure_ascii=False), time.time()))
+        if st == "invisivel" or not ativ.get("tela"):
+            self.telas.pop(u["id"], None)
+        d = self.amigos(u)
+        d["eu"] = {"status": st}
+        return d
+
+    def ficar_offline(self, u):
+        self._q("UPDATE presenca SET visto=0 WHERE usuario_id=?", (u["id"],))
+        self.telas.pop(u["id"], None)
+        return {"ok": True}
+
+    # ---- amigos
+    def _amizade(self, a, b):
+        return self._q("SELECT * FROM amizades WHERE (de_id=? AND para_id=?) OR (de_id=? AND para_id=?)",
+                       (a, b, b, a), um=True)
+
+    def _sao_amigos(self, a, b):
+        r = self._amizade(a, b)
+        return bool(r and r["estado"] == "aceita")
+
+    def amigos(self, u):
+        uid = u["id"]
+        rows = self._q(
+            "SELECT a.de_id, a.para_id, a.estado, a.criado, x.id, x.usuario, x.nome, x.cor, x.foto IS NOT NULL tem_foto, "
+            "x.foto_ver, x.roblox_id, p.status, p.atividade, p.visto "
+            "FROM amizades a JOIN usuarios x ON x.id = CASE WHEN a.de_id=? THEN a.para_id ELSE a.de_id END "
+            "LEFT JOIN presenca p ON p.usuario_id=x.id WHERE a.de_id=? OR a.para_id=? ORDER BY x.usuario",
+            (uid, uid, uid))
+        amigos, recebidos, enviados = [], [], []
+        agora_t = time.time()
+        for r in rows:
+            base = {"usuario": r["usuario"], "nome": r["nome"] or r["usuario"], "cor": r["cor"],
+                    "avatar": self.avatar_url(r)}
+            if r["estado"] != "aceita":
+                (enviados if r["de_id"] == uid else recebidos).append({**base, "desde": r["criado"][:10]})
+                continue
+            st = self._status_de(r if r["visto"] is not None else None)
+            try:
+                ativ = json.loads(r["atividade"] or "{}") if st != "offline" else {}
+            except ValueError:
+                ativ = {}
+            t = self.telas.get(r["id"])
+            tem_tela = bool(st != "offline" and ativ.get("tela") and t and agora_t - t[2] <= TELA_VALIDADE)
+            ativ.pop("tela", None)
+            visto = float(r["visto"] or 0)
+            amigos.append({**base, "status": st, "atividade": ativ, "tela": tem_tela,
+                           "visto_ha_seg": int(agora_t - visto) if visto else None})
+        ordem = {"online": 0, "ocupado": 1, "ausente": 2, "offline": 3}
+        amigos.sort(key=lambda a: (ordem.get(a["status"], 9), a["nome"].lower()))
+        return {"amigos": amigos, "recebidos": recebidos, "enviados": enviados}
+
+    def adicionar_amigo(self, u, body):
+        nome = str(body.get("usuario") or "").strip().lstrip("@")
+        if not RE_USUARIO.fullmatch(nome):
+            raise ApiErro(400, "Digite o nome de usuário da pessoa (3 a 20 letras, números, _ ou .).")
+        x = self._usuario_por_nome(nome)
+        if not x:
+            raise ApiErro(404, f"Não achei ninguém chamado \"{nome}\" no ranking.")
+        if x["id"] == u["id"]:
+            raise ApiErro(400, "Esse é você. :)")
+        r = self._amizade(u["id"], x["id"])
+        if r and r["estado"] == "aceita":
+            return {"ok": True, "estado": "aceita", "msg": f"Você e {x['usuario']} já são amigos."}
+        if r and r["de_id"] == x["id"]:          # ele ja tinha pedido: aceita
+            self._q("UPDATE amizades SET estado='aceita' WHERE de_id=? AND para_id=?", (x["id"], u["id"]))
+            return {"ok": True, "estado": "aceita", "msg": f"Agora você e {x['usuario']} são amigos!"}
+        if r:
+            return {"ok": True, "estado": "pendente", "msg": "Pedido já enviado. Espere a pessoa aceitar."}
+        n = self._q("SELECT COUNT(*) n FROM amizades WHERE de_id=? OR para_id=?", (u["id"], u["id"]), um=True)["n"]
+        if n >= MAX_AMIGOS:
+            raise ApiErro(400, f"Limite de {MAX_AMIGOS} amigos e pedidos.")
+        self._q("INSERT INTO amizades(de_id, para_id, estado, criado) VALUES(?,?, 'pendente', ?)",
+                (u["id"], x["id"], agora()))
+        return {"ok": True, "estado": "pendente", "msg": f"Pedido enviado para {x['usuario']}."}
+
+    def aceitar_amigo(self, u, nome):
+        x = self._usuario_por_nome(nome)
+        r = self._q("SELECT * FROM amizades WHERE de_id=? AND para_id=?", (x["id"], u["id"]), um=True) if x else None
+        if not r:
+            raise ApiErro(404, "Não há pedido de amizade dessa pessoa.")
+        self._q("UPDATE amizades SET estado='aceita' WHERE de_id=? AND para_id=?", (x["id"], u["id"]))
+        return {"ok": True, "estado": "aceita"}
+
+    def remover_amigo(self, u, nome):
+        x = self._usuario_por_nome(nome)
+        if x:
+            self._q("DELETE FROM amizades WHERE (de_id=? AND para_id=?) OR (de_id=? AND para_id=?)",
+                    (u["id"], x["id"], x["id"], u["id"]))
+        return {"ok": True}
+
+    # ---- previa da tela (so amigos veem; o app so manda com a opcao ligada e com app de trabalho na frente)
+    def salvar_tela(self, u, dados):
+        if not dados:
+            raise ApiErro(400, "Mande a imagem no corpo da requisição.")
+        if len(dados) > MAX_TELA:
+            raise ApiErro(413, "Prévia grande demais (máximo 400 KB).")
+        mime, w, h = tipo_imagem(dados, jpeg=True)
+        if not mime or not (1 <= w <= 1920 and 1 <= h <= 1920):
+            raise ApiErro(415, "A prévia precisa ser JPEG/PNG de até 1920 px.")
+        self.telas[u["id"]] = (bytes(dados), mime, time.time())
+        return {"ok": True}
+
+    def apagar_tela(self, u):
+        self.telas.pop(u["id"], None)
+        return {"ok": True}
+
+    def tela_de(self, u, nome):
+        x = self._usuario_por_nome(nome)
+        if not x or not self._sao_amigos(u["id"], x["id"]):
+            raise ApiErro(403, "Só amigos podem ver a tela.")
+        t = self.telas.get(x["id"])
+        if not t or time.time() - t[2] > TELA_VALIDADE or self.status_publico(x["id"]) == "offline":
+            raise ApiErro(404, "Essa pessoa não está compartilhando a tela agora.")
+        return t[0], t[1], int(time.time() - t[2])
 
     # ---- estatisticas e ranking
     def salvar_stats(self, u, body):
@@ -601,6 +793,7 @@ class Servico:
         if not u:
             raise ApiErro(404, "Usuário não encontrado.")
         d = self.publico(u)
+        d["status"] = self.status_publico(u["id"])
         periodo = periodo or mes_atual()
         d["posicoes"] = {"periodo": periodo, **self.posicoes(u["id"], periodo)}
         tot = self._q("SELECT SUM(foco_seg) foco, SUM(entregas) entregas, SUM(fat_brl) brl, SUM(fat_usd) usd, "
@@ -729,6 +922,52 @@ def r_token_del(s, h, m, u):
     return s.apagar_token(u, int(m.group(1)))
 
 
+@rota("PUT", "/api/v1/eu/presenca", auth="sessao")
+def r_presenca(s, h, m, u):
+    return s.presenca(u, h.json())
+
+
+@rota("DELETE", "/api/v1/eu/presenca", auth="sessao")
+def r_presenca_off(s, h, m, u):
+    return s.ficar_offline(u)
+
+
+@rota("GET", "/api/v1/eu/amigos", auth="sessao")
+def r_amigos(s, h, m, u):
+    return s.amigos(u)
+
+
+@rota("POST", "/api/v1/eu/amigos", auth="sessao")
+def r_amigo_add(s, h, m, u):
+    return s.adicionar_amigo(u, h.json())
+
+
+@rota("POST", r"/api/v1/eu/amigos/([A-Za-z0-9_.]{3,20})/aceitar", auth="sessao")
+def r_amigo_ok(s, h, m, u):
+    return s.aceitar_amigo(u, m.group(1))
+
+
+@rota("DELETE", r"/api/v1/eu/amigos/([A-Za-z0-9_.]{3,20})", auth="sessao")
+def r_amigo_del(s, h, m, u):
+    return s.remover_amigo(u, m.group(1))
+
+
+@rota("GET", r"/api/v1/eu/amigos/([A-Za-z0-9_.]{3,20})/tela", auth="sessao")
+def r_amigo_tela(s, h, m, u):
+    dados, mime, idade = s.tela_de(u, m.group(1))
+    return ("raw", dados, mime)
+
+
+@rota("PUT", "/api/v1/eu/tela", auth="sessao")
+def r_tela(s, h, m, u):
+    return s.salvar_tela(u, h.corpo)
+
+
+@rota("DELETE", "/api/v1/eu/tela", auth="sessao")
+def r_tela_del(s, h, m, u):
+    return s.apagar_tela(u)
+
+
 @rota("GET", "/api/v1/ranking", auth="opcional")
 def r_ranking(s, h, m, u):
     q = h.query()
@@ -763,6 +1002,11 @@ class Handler(BaseHTTPRequestHandler):
             sys.stderr.write(f"{self.log_date_time_string()} {self.address_string()} {fmt % args}\n")
 
     def ip(self):
+        # atras do proxy do Render (ou outro com CONFIAR_PROXY=1) o IP real vem no X-Forwarded-For
+        if os.environ.get("RENDER") or os.environ.get("CONFIAR_PROXY"):
+            xf = self.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+            if xf:
+                return xf
         return self.client_address[0]
 
     def token(self):
@@ -791,7 +1035,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(dados)))
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("X-Content-Type-Options", "nosniff")
-        if mime.startswith("image/"):
+        if mime.startswith("image/") and "/tela" not in self.path:
             self.send_header("Cache-Control", "public, max-age=3600")
         else:
             self.send_header("Cache-Control", "no-store")
@@ -879,8 +1123,10 @@ def main():
     porta = a.porta or int(os.environ.get("PORT") or cfg["porta"])   # PORT: Render/Railway definem sozinhos
     servico = Servico(os.path.join(a.dados, "ranking.db"), cfg.get("taxas_brl"))
     srv = criar_servidor(host, porta, servico)
-    print(f"Servidor do RADEON rodando em http://{'127.0.0.1' if host in ('0.0.0.0', '') else host}:{porta}")
-    print(f"Dados em {a.dados}  ·  Ctrl+C para parar")
+    print(f"Servidor do RADEON rodando em http://{'127.0.0.1' if host in ('0.0.0.0', '') else host}:{porta}",
+          flush=True)
+    print(f"Banco: {banco.descrever()}" + ("" if banco.turso_configurado() else f" em {a.dados}")
+          + "  ·  Ctrl+C para parar", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

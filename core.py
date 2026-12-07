@@ -50,6 +50,20 @@ DEFAULT_CFG = {
     "n8n_url": "",                # webhook do n8n que recebe os eventos do app
     "n8n_segredo": "",            # vai no cabecalho X-RADEON-Segredo (o n8n confere)
     "taxas_brl": dict(TAXAS_BRL),
+    "vigiar_procrastinacao": True,     # bronca quando abre outra coisa no meio do trabalho
+    "procrastinacao_min": 3,           # minutos fora do trabalho ate a primeira bronca
+    "apps_liberados": "discord",       # separados por virgula (exe ou titulo da janela/site)
+    "apps_trabalho_extra": "",         # outros programas que contam como trabalho
+    "x_minimiza": False,
+    "avisar_amigo_online": True,       # pop-up quando um amigo fica online               # True = o X da janela so minimiza (padrao: fecha de verdade)
+    "presenca_modo": "auto",           # auto | online | ausente | ocupado | invisivel
+    "mostrar_atividade": True,         # amigos veem "Modelando no Blender"
+    "compartilhar_tela": False,        # previa da tela pros amigos (so em app de trabalho)
+    "tema_cor": "",                    # cor de destaque (#rrggbb); vazio = vermelho RADEON
+    "fundo_imagem": "",                # imagem de fundo/banner
+    "fundo_modo": "banner",            # banner | fundo | os_dois
+    "fundo_intensidade": 35,           # 0-100 (fundo: % de opacidade da imagem por cima)
+    "janela_opacidade": 100,           # 60-100
 }
 
 
@@ -227,6 +241,130 @@ def match_commission(text, comissoes):
         if len(ap) >= 2 and ap in t and (best is None or len(ap) > len(norm(best["apelido"]))):
             best = c
     return best
+
+
+# ------------------------------------------------------------------ qual app esta em foco
+# (trechos do nome do .exe, nome bonito, fase do trabalho, o que a pessoa esta fazendo)
+APPS_TRABALHO = (
+    (("blender",), "Blender", "modelagem", "modelando"),
+    (("substance 3d painter", "substance painter", "substancepainter"), "Substance Painter", "pintura", "pintando"),
+    (("substance 3d designer", "substance designer"), "Substance Designer", "materiais", "criando materiais"),
+    (("substance 3d sampler", "substance sampler"), "Substance Sampler", "materiais", "criando materiais"),
+    (("zbrush",), "ZBrush", "escultura", "esculpindo o high poly"),
+    (("mudbox",), "Mudbox", "escultura", "esculpindo"),
+    (("toolbag", "marmoset"), "Marmoset Toolbag", "render", "renderizando"),
+    (("rizomuv",), "RizomUV", "uv", "abrindo as UVs"),
+    (("pureref",), "PureRef", "referencias", "olhando as referências"),
+    (("robloxstudio",), "Roblox Studio", "teste", "testando no Roblox Studio"),
+    (("maya",), "Maya", "modelagem", "modelando"),
+    (("3dsmax",), "3ds Max", "modelagem", "modelando"),
+    (("houdini", "houdinifx"), "Houdini", "modelagem", "modelando"),
+    (("photoshop",), "Photoshop", "textura", "editando as texturas"),
+)
+FASES = {"modelagem": "Modelagem", "pintura": "Pintura", "materiais": "Materiais", "escultura": "Escultura",
+         "render": "Render", "uv": "UV", "referencias": "Referências", "teste": "Teste", "textura": "Textura",
+         "outro": "Outro"}
+APPS_SISTEMA = {"explorer", "applicationframehost", "shellexperiencehost", "searchhost", "searchapp",
+                "startmenuexperiencehost", "lockapp", "taskmgr", "textinputhost", "systemsettings", "openwith",
+                "rundll32", "dllhost", "consent", "pickerhost", "snippingtool", "screenclippinghost",
+                "shellhost", "radeon", "desinstalar radeon", "radeon-instalador", "python", "pythonw"}
+NAVEGADORES = {"brave": "Brave", "chrome": "Chrome", "msedge": "Edge", "firefox": "Firefox", "opera": "Opera",
+               "opera_gx": "Opera GX", "vivaldi": "Vivaldi", "arc": "Arc", "iexplore": "Internet Explorer"}
+SITES = (("youtube", "YouTube"), ("tiktok", "TikTok"), ("instagram", "Instagram"), ("twitter", "X (Twitter)"),
+         ("netflix", "Netflix"), ("twitch", "Twitch"), ("reddit", "Reddit"), ("facebook", "Facebook"),
+         ("whatsapp", "WhatsApp"), ("kwai", "Kwai"), ("prime video", "Prime Video"), ("disney+", "Disney+"),
+         ("shopee", "Shopee"), ("mercado livre", "Mercado Livre"), ("roblox", "Roblox"))
+APPS_CONHECIDOS = {"whatsapp": "WhatsApp", "tiktok": "TikTok", "instagram": "Instagram", "spotify": "Spotify",
+                   "steam": "Steam", "steamwebhelper": "Steam", "telegram": "Telegram", "netflix": "Netflix",
+                   "epicgameslauncher": "Epic Games", "robloxplayerbeta": "Roblox", "valorant": "Valorant",
+                   "leagueclient": "League of Legends", "fortniteclient-win64-shipping": "Fortnite",
+                   "minecraft": "Minecraft", "javaw": "Minecraft"}
+
+
+def _lista(txt):
+    return [x.strip().lower() for x in re.split(r"[,;\n]", txt or "") if x.strip()]
+
+
+def classificar(titulo, exe, cfg=None):
+    """O que esta em foco: {"tipo": trabalho|liberado|sistema|distracao|nada, "nome", "fase", "verbo"}."""
+    cfg = cfg or {}
+    t = (titulo or "").strip()
+    tl = t.lower()
+    base = os.path.splitext(os.path.basename(exe or ""))[0].lower()
+    if not base and not t:
+        return {"tipo": "nada", "nome": "", "fase": "", "verbo": ""}
+    for trechos, nome, fase, verbo in APPS_TRABALHO:
+        if base and any(x in base for x in trechos):
+            return {"tipo": "trabalho", "nome": nome, "fase": fase, "verbo": verbo}
+    for x in _lista(cfg.get("apps_trabalho_extra")):
+        if x in base or (x and x in tl):
+            return {"tipo": "trabalho", "nome": x.title(), "fase": "outro", "verbo": "trabalhando"}
+    if is_blender(t, exe, cfg.get("exigir_processo_blender", True)):      # aba "Blender" liberada nos ajustes
+        return {"tipo": "trabalho", "nome": "Blender", "fase": "modelagem", "verbo": "modelando"}
+    for x in _lista(cfg.get("apps_liberados", "discord")):
+        if x in base or x in tl:
+            return {"tipo": "liberado", "nome": x.title() if x not in base else (t or base).split(" - ")[-1][:30],
+                    "fase": "", "verbo": ""}
+    if base in APPS_SISTEMA and base != "applicationframehost":
+        return {"tipo": "sistema", "nome": "", "fase": "", "verbo": ""}
+    if base in NAVEGADORES or base == "applicationframehost" or base in APPS_CONHECIDOS:
+        site = next((nome for trecho, nome in SITES if trecho in tl), "")
+        if base == "applicationframehost" and not site:
+            return {"tipo": "sistema", "nome": "", "fase": "", "verbo": ""}
+        nome = site or NAVEGADORES.get(base) or APPS_CONHECIDOS.get(base) or base
+        return {"tipo": "distracao", "nome": nome, "fase": "", "verbo": ""}
+    if not base:
+        return {"tipo": "nada", "nome": "", "fase": "", "verbo": ""}
+    site = next((nome for trecho, nome in SITES if trecho in tl), "")
+    return {"tipo": "distracao", "nome": site or (t.split(" - ")[-1].strip()[:30] if t else base.title()),
+            "fase": "", "verbo": ""}
+
+
+class Vigia:
+    """Conta o tempo em app que nao e trabalho NO MEIO de uma sessao (tem comissao na fila e trabalhou ha pouco).
+    Discord (e o que estiver em 'apps_liberados') e coisas do Windows nao contam nem zeram."""
+
+    SESSAO = 45 * 60          # trabalhou nos ultimos 45 min = esta numa sessao
+    REPETIR = 5 * 60          # bronca de novo a cada 5 min
+
+    def __init__(self, cfg):
+        self.cfg = cfg
+        self.seg = 0.0            # segundos seguidos procrastinando
+        self.onde = ""
+        self.avisos = 0
+        self.ultimo_aviso = None
+        self.ultimo_trabalho = None
+        self.last = None
+        self.distraido = False
+
+    def tick(self, now, classe, idle, tem_fila):
+        """Devolve None, ("procrastinando", onde, seg, n_aviso) ou ("voltou", onde, seg)."""
+        dt_ = 0.0 if self.last is None else max(0.0, min(now - self.last, 5.0))
+        self.last = now
+        tipo = classe.get("tipo")
+        if tipo == "trabalho":
+            ev = ("voltou", self.onde, self.seg) if self.avisos else None
+            self.ultimo_trabalho, self.seg, self.avisos, self.ultimo_aviso, self.distraido = now, 0.0, 0, None, False
+            return ev
+        if not self.cfg.get("vigiar_procrastinacao", True):
+            self.distraido = False
+            return None
+        em_sessao = tem_fila and self.ultimo_trabalho is not None and now - self.ultimo_trabalho < self.SESSAO
+        if not em_sessao:
+            self.seg, self.avisos, self.distraido = 0.0, 0, False
+            return None
+        if tipo != "distracao" or idle >= float(self.cfg.get("ocio_seg", 120)):
+            self.distraido = False
+            return None
+        self.seg += dt_
+        self.onde = classe.get("nome") or "outra coisa"
+        self.distraido = self.seg >= 20
+        limite = max(0.5, float(self.cfg.get("procrastinacao_min", 3) or 3)) * 60
+        if self.seg >= limite and (self.ultimo_aviso is None or now - self.ultimo_aviso >= self.REPETIR):
+            self.avisos += 1
+            self.ultimo_aviso = now
+            return ("procrastinando", self.onde, self.seg, self.avisos)
+        return None
 
 
 def is_blender(title, exe, exigir_processo=True):
@@ -431,7 +569,7 @@ class Store:
                 self.data["atual_id"] = cid
                 self.dirty = True
 
-    def add_time(self, cid, sec, d=None):
+    def add_time(self, cid, sec, d=None, fase=""):
         if sec <= 0:
             return
         with self.lock:
@@ -442,6 +580,8 @@ class Store:
             rec = self.dia(d, create=True)
             rec["total"] += sec
             rec["por"][cid] = rec["por"].get(cid, 0) + sec
+            if fase:
+                rec.setdefault("fases", {})[fase] = rec.get("fases", {}).get(fase, 0) + sec
             self.dirty = True
 
     def concluir(self, cid, origem="manual"):
@@ -480,7 +620,7 @@ class Store:
 
 # ------------------------------------------------------------------ timer automatico
 class Tracker:
-    """Conta tempo so com o Blender em foco e sem ocio.
+    """Conta tempo so com um app de trabalho em foco (Blender, Substance, ZBrush...) e sem ocio.
 
     Segundos com 'ocio curto' (sem input ha mais de COMMIT_IDLE s) ficam pendentes:
     se a pessoa voltar a mexer antes do limite, contam (estava pensando/olhando o modelo);
@@ -492,19 +632,23 @@ class Tracker:
 
     def __init__(self, store, cfg):
         self.store, self.cfg = store, cfg
-        self.pending = {}
+        self.pending = {}             # (cid, fase) -> segundos
         self.last = None
         self.estado = "fora"          # ativo | ocioso | fora | sem_comissao
         self.cid = None               # comissao contando agora
-        self.pelo_arquivo = False     # True se achou pelo nome do .blend
+        self.pelo_arquivo = False     # True se achou pelo nome do arquivo
         self.titulo = ""
+        self.classe = {"tipo": "nada", "nome": "", "fase": "", "verbo": ""}
+        self.app_nome = "Blender"     # ultimo app de trabalho em foco
+        self.fase = "modelagem"
+        self.verbo = "modelando"
 
     def pending_for(self, cid):
-        return self.pending.get(cid, 0.0)
+        return sum(v for (c, _f), v in self.pending.items() if c == cid)
 
     def commit(self, d=None):
-        for cid, sec in self.pending.items():
-            self.store.add_time(cid, sec, d)
+        for (cid, fase), sec in self.pending.items():
+            self.store.add_time(cid, sec, d, fase)
         self.pending.clear()
 
     def tick(self, now, titulo, exe, idle, d=None):
@@ -514,9 +658,11 @@ class Tracker:
         limite = float(self.cfg.get("ocio_seg", 120))
         if idle < self.COMMIT_IDLE:
             self.commit(d)
-        if not is_blender(titulo, exe, self.cfg.get("exigir_processo_blender", True)):
+        self.classe = classificar(titulo, exe, self.cfg)
+        if self.classe["tipo"] != "trabalho":
             self.estado = "fora"
             return self.estado
+        self.app_nome, self.fase, self.verbo = self.classe["nome"], self.classe["fase"], self.classe["verbo"]
         if idle >= limite:
             self.pending.clear()
             self.estado = "ocioso"
@@ -530,9 +676,10 @@ class Tracker:
             return self.estado
         self.estado, self.cid = "ativo", c["id"]
         if idle < self.COMMIT_IDLE:
-            self.store.add_time(c["id"], dt_, d)
+            self.store.add_time(c["id"], dt_, d, self.fase)
         else:
-            self.pending[c["id"]] = self.pending.get(c["id"], 0.0) + dt_
+            k = (c["id"], self.fase)
+            self.pending[k] = self.pending.get(k, 0.0) + dt_
         return self.estado
 
 
@@ -809,6 +956,7 @@ N8N_EVENTOS = {
     "entrega_detectada": "render/export/pasta de entregas pediu confirmação",
     "meta_batida": "meta do dia batida",
     "subiu_ranking": "subiu de posição no ranking",
+    "procrastinando": "abriu outra coisa no meio do trabalho (YouTube, WhatsApp...) e levou bronca",
 }
 
 

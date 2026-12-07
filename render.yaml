@@ -1,0 +1,15 @@
+# Render (render.com) -> New > Blueprint > escolha este repositorio. Passo a passo em DEPLOY.md.
+services:
+  - type: web
+    name: radeon-ranking
+    runtime: python
+    plan: free
+    buildCommand: echo "o servidor so usa a biblioteca padrao do Python"
+    startCommand: python servidor/rank_server.py --host 0.0.0.0
+    healthCheckPath: /api/v1
+    autoDeploy: true
+    envVars:
+      - key: TURSO_URL        # libsql://radeon-SEUUSUARIO.turso.io
+        sync: false
+      - key: TURSO_TOKEN      # token do banco (turso db tokens create)
+        sync: false
