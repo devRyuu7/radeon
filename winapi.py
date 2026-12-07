@@ -112,22 +112,50 @@ def already_running(name):
 
 
 # ------------------------------------------------------------------ janelas
+COR_BORDA = "#e0182d"      # borda da janela no Windows 11 (segue a cor do tema; o app troca no inicio)
+
+
+def _colorref(hexcor):
+    """'#rrggbb' -> COLORREF do Windows (0x00BBGGRR)."""
+    h = (hexcor or "").lstrip("#")
+    if len(h) != 6:
+        h = COR_BORDA.lstrip("#")
+    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    return (b << 16) | (g << 8) | r
+
+
+def definir_cor_borda(hexcor):
+    """Cor usada na borda de todas as janelas abertas daqui pra frente."""
+    global COR_BORDA
+    if isinstance(hexcor, str) and len(hexcor.lstrip("#")) == 6:
+        COR_BORDA = "#" + hexcor.lstrip("#").lower()
+
+
+def _dwm(win, pares):
+    try:
+        win.update_idletasks()
+        hwnd = user32.GetParent(win.winfo_id())
+        dwm = ctypes.WinDLL("dwmapi")
+        for attr, value in pares:
+            v = ctypes.c_int(value)
+            dwm.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(v), ctypes.sizeof(v))
+    except Exception:
+        pass
+
+
 def dark_titlebar(win, icon=None):
-    """Barra de titulo escura/vermelha no Windows 11."""
+    """Barra de titulo escura no Windows 11, com a borda na cor do tema."""
     if icon and os.path.exists(icon):
         try:
             win.iconbitmap(icon)
         except Exception:
             pass
-    try:
-        win.update_idletasks()
-        hwnd = user32.GetParent(win.winfo_id())
-        dwm = ctypes.WinDLL("dwmapi")
-        for attr, value in ((20, 1), (35, 0x000B0B0D), (34, 0x002D18E0), (36, 0x00F2F2F2)):
-            v = ctypes.c_int(value)
-            dwm.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(v), ctypes.sizeof(v))
-    except Exception:
-        pass
+    _dwm(win, ((20, 1), (35, 0x000B0B0D), (34, _colorref(COR_BORDA)), (36, 0x00F2F2F2)))
+
+
+def pintar_borda(win, hexcor=None):
+    """Troca so a cor da borda de uma janela ja aberta (ex.: mudou a cor do tema)."""
+    _dwm(win, ((34, _colorref(hexcor or COR_BORDA)),))
 
 
 def make_no_activate(win):

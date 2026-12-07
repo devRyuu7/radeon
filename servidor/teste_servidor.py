@@ -378,6 +378,24 @@ class ServidorNaTurso(Servidor):
         cls.turso.fechar()
         shutil.rmtree(cls.tmp_turso, ignore_errors=True)
 
+    def test_11_capa_do_perfil(self):
+        tok = self.conta("capa_3d")
+        st, p = self.req("GET", "/api/v1/usuarios/capa_3d")
+        self.assertIsNone(p["capa"])
+        self.assertEqual(self.req("PUT", "/api/v1/eu/capa", raw=b"JFIF....", token=tok, ctype="image/jpeg")[0], 415)
+        gif = b"GIF89a" + (2).to_bytes(2, "little") + (1).to_bytes(2, "little") + bytes(20)
+        st, p = self.req("PUT", "/api/v1/eu/capa", raw=gif, token=tok, ctype="image/gif")
+        self.assertEqual(st, 200, p)
+        self.assertTrue(p["capa"].startswith("/api/v1/usuarios/capa_3d/capa?v=1"))
+        url = self.req("GET", "/api/v1/usuarios/capa_3d")[1]["capa"]
+        st, dados = self.req("GET", url)
+        self.assertEqual((st, dados), (200, gif))
+        st, p = self.req("PUT", "/api/v1/eu/capa", raw=PNG_1PX, token=tok, ctype="image/png")
+        self.assertIn("?v=2", p["capa"])
+        st, p = self.req("DELETE", "/api/v1/eu/capa", token=tok)
+        self.assertIsNone(p["capa"])
+        self.assertEqual(self.req("GET", "/api/v1/usuarios/capa_3d/capa")[0], 404)
+
     def test_10_lote_numa_requisicao_so(self):
         tok = self.conta("lote_3d")
         antes = self.turso.pedidos

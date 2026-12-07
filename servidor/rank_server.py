@@ -36,9 +36,11 @@ MOEDAS = ("BRL", "USD", "ROBUX")
 # quanto vale 1 unidade em reais (edite no config_servidor.json). Robux = taxa DevEx (US$ 0,0035) x dolar.
 TAXAS_PADRAO = {"BRL": 1.0, "USD": 5.40, "ROBUX": 0.0189}
 METRICAS = ("foco", "entregas", "faturamento")
-MAX_BODY = 2 * 1024 * 1024
+MAX_BODY = 3 * 1024 * 1024
 MAX_FOTO = 1024 * 1024
 MAX_LADO_FOTO = 2048
+MAX_CAPA = 2 * 1024 * 1024       # capa do perfil (fundo do cartao): PNG ou GIF (animado vale)
+MAX_LADO_CAPA = 4096
 MAX_TELA = 400 * 1024
 TELA_VALIDADE = 180          # segundos: previa da tela mais velha que isso nao aparece
 ONLINE_ATE = 90              # segundos sem sinal = offline
@@ -92,6 +94,9 @@ CREATE TABLE IF NOT EXISTS amizades(
   estado TEXT NOT NULL DEFAULT 'pendente', criado TEXT NOT NULL,
   PRIMARY KEY(de_id, para_id));
 CREATE INDEX IF NOT EXISTS amizades_para ON amizades(para_id);
+CREATE TABLE IF NOT EXISTS capas(
+  usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
+  dados BLOB NOT NULL, tipo TEXT NOT NULL, ver INTEGER NOT NULL DEFAULT 1);
 """
 
 
@@ -244,6 +249,7 @@ class Servico:
         d = self.publico(u)
         d["discord_webhook_configurado"] = bool(u["discord_webhook"])   # o link nunca volta pela API
         d["avisar_discord"] = bool(u["avisar_discord"])
+        d["capa"] = self.capa_url(u)
         return d
 
     def _novo_token(self, uid, tipo, nome=""):
@@ -368,6 +374,37 @@ class Servico:
         self._q("UPDATE usuarios SET foto=NULL, foto_tipo=NULL, foto_ver=foto_ver+1 WHERE id=?", (u["id"],))
         return self.privado(self._q("SELECT * FROM usuarios WHERE id=?", (u["id"],), um=True))
 
+    # ---- capa do perfil (imagem no fundo do cartao do perfil)
+    def capa_url(self, u):
+        r = self._q("SELECT ver FROM capas WHERE usuario_id=?", (u["id"],), um=True)
+        return f"/api/v1/usuarios/{u['usuario']}/capa?v={r['ver']}" if r else None
+
+    def salvar_capa(self, u, dados):
+        if not dados:
+            raise ApiErro(400, "Mande a imagem no corpo da requisição.")
+        if len(dados) > MAX_CAPA:
+            raise ApiErro(413, "Capa grande demais (máximo 2 MB).")
+        mime, w, h = tipo_imagem(dados)
+        if not mime:
+            raise ApiErro(415, "A capa precisa ser PNG ou GIF.")
+        if not (1 <= w <= MAX_LADO_CAPA and 1 <= h <= MAX_LADO_CAPA):
+            raise ApiErro(400, f"Capa com no máximo {MAX_LADO_CAPA}x{MAX_LADO_CAPA} pixels.")
+        r = self._q("SELECT ver FROM capas WHERE usuario_id=?", (u["id"],), um=True)
+        self._q("INSERT OR REPLACE INTO capas(usuario_id, dados, tipo, ver) VALUES(?,?,?,?)",
+                (u["id"], dados, mime, (r["ver"] if r else 0) + 1))
+        return self.privado(self._q("SELECT * FROM usuarios WHERE id=?", (u["id"],), um=True))
+
+    def remover_capa(self, u):
+        self._q("DELETE FROM capas WHERE usuario_id=?", (u["id"],))
+        return self.privado(self._q("SELECT * FROM usuarios WHERE id=?", (u["id"],), um=True))
+
+    def capa(self, usuario):
+        u = self._usuario_por_nome(usuario)
+        r = self._q("SELECT dados, tipo FROM capas WHERE usuario_id=?", (u["id"],), um=True) if u else None
+        if not r:
+            raise ApiErro(404, "Sem capa.")
+        return bytes(r["dados"]), r["tipo"]
+
     def avatar(self, usuario):
         """(bytes, mime) da foto enviada; senao o rosto do avatar do Roblox (renovado 1x por dia)."""
         u = self._usuario_por_nome(usuario)
@@ -408,7 +445,7 @@ class Servico:
         with self.lock:      # na Turso nao ha ON DELETE CASCADE garantido: apaga tudo na mao
             for sql in ("DELETE FROM tokens WHERE usuario_id=?", "DELETE FROM stats WHERE usuario_id=?",
                         "DELETE FROM entrada WHERE usuario_id=?", "DELETE FROM dias WHERE usuario_id=?",
-                        "DELETE FROM presenca WHERE usuario_id=?",
+                        "DELETE FROM presenca WHERE usuario_id=?", "DELETE FROM capas WHERE usuario_id=?",
                         "DELETE FROM amizades WHERE de_id=? OR para_id=?", "DELETE FROM usuarios WHERE id=?"):
                 self.db.execute(sql, (uid,) * sql.count("?"))
             self.db.commit()
@@ -794,6 +831,7 @@ class Servico:
             raise ApiErro(404, "Usuário não encontrado.")
         d = self.publico(u)
         d["status"] = self.status_publico(u["id"])
+        d["capa"] = self.capa_url(u)
         periodo = periodo or mes_atual()
         d["posicoes"] = {"periodo": periodo, **self.posicoes(u["id"], periodo)}
         tot = self._q("SELECT SUM(foco_seg) foco, SUM(entregas) entregas, SUM(fat_brl) brl, SUM(fat_usd) usd, "
@@ -978,6 +1016,22 @@ def r_ranking(s, h, m, u):
 @rota("GET", r"/api/v1/usuarios/([A-Za-z0-9_.]{3,20})")
 def r_usuario(s, h, m, u):
     return s.perfil_publico(m.group(1), h.query().get("periodo"))
+
+
+@rota("GET", r"/api/v1/usuarios/([A-Za-z0-9_.]{3,20})/capa")
+def r_capa(s, h, m, u):
+    dados, mime = s.capa(m.group(1))
+    return ("raw", dados, mime)
+
+
+@rota("PUT", "/api/v1/eu/capa", auth="sessao")
+def r_capa_put(s, h, m, u):
+    return s.salvar_capa(u, h.corpo)
+
+
+@rota("DELETE", "/api/v1/eu/capa", auth="sessao")
+def r_capa_del(s, h, m, u):
+    return s.remover_capa(u)
 
 
 @rota("GET", r"/api/v1/usuarios/([A-Za-z0-9_.]{3,20})/avatar")

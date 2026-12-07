@@ -139,6 +139,14 @@ class Api:
     def remover_foto(self):
         return self._req("DELETE", "/api/v1/eu/foto")
 
+    def enviar_capa(self, dados):
+        """Capa do perfil (fundo do cartao do perfil): PNG ou GIF ate 2 MB."""
+        tipo = "image/gif" if dados[:3] == b"GIF" else "image/png"
+        return self._req("PUT", "/api/v1/eu/capa", raw=dados, ctype=tipo, timeout=45)
+
+    def remover_capa(self):
+        return self._req("DELETE", "/api/v1/eu/capa")
+
     def trocar_senha(self, atual, nova):
         return self._req("POST", "/api/v1/eu/senha", {"atual": atual, "nova": nova})
 
@@ -220,7 +228,7 @@ class Api:
         if not caminho or not caminho.startswith("/api/v1/usuarios/"):
             return None
         try:
-            return self._req("GET", caminho, binario=True, timeout=15)
+            return self._req("GET", caminho, binario=True, timeout=30)
         except ErroApi:
             return None
 

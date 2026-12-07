@@ -29,6 +29,7 @@ import voz
 import rank_cliente
 import rank_ui
 import amigos_ui
+import discord_rpc
 import sons
 import winapi
 
@@ -80,6 +81,7 @@ if TEMA:
     RED = TEMA
     RED_DARK = _misturar(TEMA, "#000000", 0.4)
     RED_HOVER = _misturar(TEMA, "#ffffff", 0.18)
+winapi.definir_cor_borda(RED)          # borda das janelas no Windows 11 na cor do tema
 
 DIAS_SEMANA = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
 MODO_TXT = {"perguntar": "perguntar", "auto": "concluir sozinho", "ignorar": "ignorar"}
@@ -180,11 +182,13 @@ class Bar(tk.Canvas):
 NUM_FONT = "Bahnschrift"           # numeros de cronometro (tabular, estilo DIN)
 TITLE_FONT = "Segoe UI Semibold"
 ACCENT_TXT = _misturar(RED, "#ffffff", 0.3) if TEMA else "#ff4d5e"   # destaque claro p/ texto pequeno
+RED_BG = _misturar(RED, "#0b0b0d", 0.86)       # fundo escuro tingido com a cor do tema (alertas)
+RED_APAGADO = _misturar(RED, "#0b0b0d", 0.62)  # barra "dia sem meta" / contornos de perigo
 BORDER = "#24242a"
 SURFACE = "#101013"
 TINT = {"ativo": ("#0e2616", GREEN), "ocioso": ("#2b1d08", ORANGE), "fora": ("#1d1d21", MUTED),
-        "sem_comissao": ("#1d1d21", MUTED), "alerta": ("#2a0d12", ACCENT_TXT),
-        "distraido": ("#2a0d12", "#ff4d5e")}
+        "sem_comissao": ("#1d1d21", MUTED), "alerta": (RED_BG, ACCENT_TXT),
+        "distraido": (RED_BG, ACCENT_TXT)}
 AVATAR_COLORS = ["#e0182d", "#ff7a1a", "#c2185b", "#7c4dff", "#00a88f", "#2979ff", "#b8860b"]
 
 
@@ -558,7 +562,7 @@ class Sparkline(tk.Canvas):
             hh = (base - 2) * v / top
             ok = m > 0 and v >= m
             today = i == n - 1
-            col = GREEN if ok else (RED if today else "#5a1420")
+            col = GREEN if ok else (RED if today else RED_APAGADO)
             self.create_line((x0 + x1) / 2, base, (x0 + x1) / 2, base - 1, fill="#2a2a30", width=x1 - x0)
             if v > 0:
                 self.create_rectangle(x0, base - max(hh, 2), x1, base, fill=col, width=0)
@@ -943,7 +947,7 @@ class Overlay:
         st = info["estado"]
         if st == "distraido":
             self.status.configure(text=f"📵 PROCRASTINANDO  ·  {info['onde']}  ·  {core.fmt_dur(info['proc_seg'])}",
-                                  fg="#ff4d5e")
+                                  fg=ACCENT_TXT)
         elif st == "ativo":
             self.status.configure(text=f"● {info['verbo'].upper()}  ·  {info['app']}"
                                   + ("  ·  pelo arquivo" if info["pelo_arquivo"] else ""), fg=GREEN)
@@ -1132,6 +1136,8 @@ class App:
         self.rank = rank_ui.Sincronizador(self)            # manda foco/entregas/faturamento pro servidor
         self.presenca = amigos_ui.Presenca(self)          # online/ausente + amigos (a cada 30 s)
         self.presenca.ouvintes.append(lambda: self.pintar_presenca())
+        self.discord = None                                # Rich Presence (criado em iniciar_discord)
+        self._discord_inicio = None
         self.rank_panel = None                             # aba Ranking (montada na 1a vez que abre)
         self.amigos_panel = None                           # aba Amigos (idem)
         self.servidor_dir = os.path.join(BASE_DIR, "servidor")
@@ -1164,6 +1170,7 @@ class App:
             self.root.after(2500, self.loop_folder)
             self.rank.iniciar()
             self.presenca.iniciar()
+            self.root.after(3000, self.iniciar_discord)
             if self.conta.logado and self.gate is None:
                 self.root.after(3500, self.ola_dono)
             self.root.after(5 * 60000, self.checar_atualizacao)
@@ -1268,6 +1275,75 @@ class App:
         self.show_main()
         self.show_tab("amigos")
         return "break"
+
+    # ---------------- Discord Rich Presence ("Jogando RADEON")
+    def discord_app_id(self):
+        cid = str(self.cfg.get("discord_app_id") or "").strip()
+        if not cid:
+            cid = str(atualizador.config(BASE_DIR).get("discord_app_id") or "").strip()
+        return cid if cid.isdigit() else ""
+
+    def iniciar_discord(self):
+        cid = self.discord_app_id()
+        if self.discord is None and cid:
+            serv = self.conta.servidor if self.conta.servidor.startswith("https://") else ""
+            self.discord = discord_rpc.Presenca(cid, botao_url=(serv + "/") if serv else "", log=self.log)
+            self.discord.iniciar()
+        if self.discord is not None:
+            self.loop_discord()
+        self.paint_discord_rpc()
+
+    def loop_discord(self):
+        if self._quitting or self.discord is None:
+            return
+        try:
+            self.discord.atualizar(self.info_discord())
+        except Exception:
+            pass
+        self.paint_discord_rpc()
+        self.root.after(5000, self.loop_discord)
+
+    def info_discord(self):
+        """None = some do Discord (desligado, invisivel, sem conta)."""
+        if not self.cfg.get("discord_presence", True) or self.cfg.get("presenca_modo") == "invisivel":
+            return None
+        t = self.tracker
+        if self.vigia.distraido:
+            if not self.cfg.get("discord_procrastinacao", True):
+                return None
+            estado = "distraido"
+        elif self.presenca.app_3d_na_frente():
+            estado = "trabalhando"
+        else:
+            estado = "parado"
+        if estado == "trabalhando":
+            self._discord_inicio = self._discord_inicio or time.time()
+        elif estado != "distraido":
+            self._discord_inicio = None
+        return {"estado": estado, "app": t.app_nome, "verbo": t.verbo, "inicio": self._discord_inicio,
+                "foco_hoje_seg": self.store.dia()["total"] + sum(t.pending.values()),
+                "fila": len(self.store.fila())}
+
+    def paint_discord_rpc(self):
+        lb = getattr(self, "drpc_status", None)
+        if lb is None:
+            return
+        if not self.discord_app_id():
+            txt, cor = "falta o Application ID do app RADEON no Discord", ORANGE
+        elif self.discord is None:
+            txt, cor = "ligando…", MUTED
+        else:
+            st = self.discord.estado
+            txt, cor = {"conectado": (f"conectado{' como ' + self.discord.usuario if self.discord.usuario else ''}"
+                                      f" · aparece no seu perfil", GREEN),
+                        "sem_discord": ("Discord fechado: liga sozinho quando você abrir", MUTED),
+                        "erro": (self.discord.erro, ACCENT_TXT)}.get(st, ("conectando…", MUTED))
+            if not self.cfg.get("discord_presence", True):
+                txt, cor = "desligado", MUTED
+        try:
+            lb.configure(text="● " + txt, fg=cor)
+        except tk.TclError:
+            pass
 
     def pintar_presenca(self):
         """Bolinha de status no cabecalho (clique = escolher online/ausente/ocupado/invisivel)."""
@@ -1540,7 +1616,7 @@ class App:
         self.sb["blender"].configure(text=(f"● {info['app'].upper()} EM FOCO" if foco else
                                            f"📵 {info['onde']}" if st == "distraido" else "○ fora do trabalho"),
                                      fg=GREEN if st == "ativo" else (ORANGE if st == "ocioso" else
-                                                                     "#ff4d5e" if st == "distraido" else MUTED))
+                                                                     ACCENT_TXT if st == "distraido" else MUTED))
         m = re.search(r"([^\\/\[\]*]+\.blend)", t.titulo or "") if foco else None
         arq = m.group(1).strip() if m else ("não salvo" if foco else "—")
         c = info["c"]
@@ -1577,7 +1653,7 @@ class App:
         tv.tag_configure("par", background="#18181b")
         tv.tag_configure("atrasado", foreground=ORANGE)
         tv.tag_configure("bom", foreground=GREEN)
-        tv.tag_configure("atual", background="#24090e", foreground="#ff6b7a", font=(FONT, 9, "bold"))
+        tv.tag_configure("atual", background=RED_BG, foreground=ACCENT_TXT, font=(FONT, 9, "bold"))
         return tv
 
     # ---- FOCO
@@ -2281,7 +2357,7 @@ class App:
             h = span * v / top
             ok = mt > 0 and v >= mt
             is_today = d == hoje
-            col = GREEN if ok else (RED if is_today else "#5a1420")
+            col = GREEN if ok else (RED if is_today else RED_APAGADO)
             if v > 0:
                 y0 = base - max(h, 3)
                 if is_today and not ok:
@@ -2542,6 +2618,14 @@ class App:
         pill(r, "SALVAR", self.save_webhook, "primary", size=8, padx=10).pack(side="left", padx=(6, 0))
         ctl = setting_row(c, "Mandar relatório ao entregar")
         Toggle(ctl, cfg["discord_ao_concluir"], lambda v: self.set_cfg("discord_ao_concluir", v)).pack()
+        ctl = setting_row(c, "Status no perfil do Discord", "\"Jogando RADEON · Pintando no Substance\"")
+        Toggle(ctl, cfg.get("discord_presence", True), lambda v: self.set_cfg("discord_presence", v)).pack()
+        ctl = setting_row(c, "Mostrar quando procrastinar", "todo mundo vê \"Procrastinando 👀\" kk")
+        Toggle(ctl, cfg.get("discord_procrastinacao", True),
+               lambda v: self.set_cfg("discord_procrastinacao", v)).pack()
+        self.drpc_status = tk.Label(c, text="", bg=CARD, fg=MUTED, font=(MONO, 8), anchor="w", justify="left",
+                                    wraplength=380)
+        self.drpc_status.pack(fill="x", pady=(6, 0))
         self.wh_status = tk.Label(c, text="", bg=CARD, fg=MUTED, font=(MONO, 8), anchor="w")
         self.wh_status.pack(fill="x", pady=(8, 0))
         self.paint_webhook_status()
@@ -2675,9 +2759,17 @@ class App:
             self.tema_msg.configure(text="Cor nova salva: reabra o RADEON para aplicar em tudo.", fg=GOLD)
 
     def set_tema_cor(self, cor):
-        self.cfg["tema_cor"] = "" if cor.lower() == "#e0182d" else cor.lower()
+        cor = cor.lower()
+        self.cfg["tema_cor"] = "" if cor == "#e0182d" else cor
         self.save_cfg()
         self.paint_tema()
+        # a borda da janela e a moldura do overlay mudam na hora; o resto ao reabrir
+        winapi.definir_cor_borda(cor)
+        winapi.pintar_borda(self.root, cor)
+        try:
+            self.overlay.win.configure(bg=cor)
+        except (AttributeError, tk.TclError):
+            pass
 
     def escolher_tema_cor(self):
         from tkinter import colorchooser
@@ -3367,6 +3459,8 @@ class App:
             self.save_window_pos()
             self.voz.calar()
             self.presenca.ficar_offline()
+            if self.discord:
+                self.discord.parar()
         except Exception:
             pass
         finally:

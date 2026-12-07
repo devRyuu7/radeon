@@ -358,5 +358,52 @@ class TestAppsEProcrastinacao(unittest.TestCase):
         self.assertIsNone(v.tick(t + 202, yt, 500, True))         # ocioso (saiu do PC): nao conta
 
 
+
+class TestDiscordPresence(unittest.TestCase):
+    def test_protocolo_e_atividade(self):
+        import io
+        import discord_rpc as d
+        pacote = d.empacotar(1, {"cmd": "X"})
+        self.assertEqual(d.ler_pacote(io.BytesIO(pacote)), (1, {"cmd": "X"}))
+        self.assertIsNone(d.montar_atividade({"estado": "fora"}))
+        a = d.montar_atividade({"estado": "trabalhando", "app": "ZBrush", "verbo": "esculpindo o high poly",
+                                "foco_hoje_seg": 3900, "inicio": 100, "fila": 2})
+        self.assertEqual(a["details"], "Esculpindo o high poly no ZBrush")
+        self.assertEqual(a["state"], "1h05 de foco hoje · 2 na fila")
+        self.assertEqual(a["assets"]["large_image"], "radeon")
+
+    def test_thread_manda_so_quando_muda_e_limpa_no_fim(self):
+        import time as _t
+        import discord_rpc as d
+        d.MIN_INTERVALO = 0
+
+        class Falsa:
+            f = None
+            enviados = []
+
+            def conectar(self):
+                self.f = True
+                return "eu"
+
+            def atividade(self, act):
+                self.enviados.append(act)
+
+            def fechar(self):
+                self.f = None
+        con = Falsa()
+        p = d.Presenca("123", conexao=con)
+        p.iniciar()
+        info = {"estado": "trabalhando", "app": "Blender", "verbo": "modelando", "foco_hoje_seg": 0}
+        for _ in range(3):
+            p.atualizar(info)
+        _t.sleep(1.5)
+        p.atualizar({**info, "app": "Substance Painter", "verbo": "pintando"})
+        _t.sleep(1.5)
+        p.parar()
+        p._thread.join(3)
+        self.assertEqual([x and x["details"] for x in con.enviados],
+                         ["Modelando no Blender", "Pintando no Substance Painter", None])
+        self.assertEqual(p.usuario, "eu")
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

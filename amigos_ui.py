@@ -39,9 +39,23 @@ def tem_pillow():
         return False
 
 
-def capturar_janela_da_frente(max_lado=640, qualidade=60):
-    """JPEG pequeno SO da janela que esta na frente (quem chama garante que e um app de trabalho)."""
-    from PIL import ImageGrab
+MAX_TELA = 380 * 1024          # o servidor aceita ate 400 KB
+
+
+def _png_rgb(w, h, linhas):
+    """PNG RGB 8 bits a partir das linhas (bytes RGB), so com a biblioteca padrao."""
+    import struct
+    import zlib
+
+    def bloco(tipo, dados):
+        return (struct.pack(">I", len(dados)) + tipo + dados
+                + struct.pack(">I", zlib.crc32(tipo + dados) & 0xFFFFFFFF))
+    cru = b"".join(b"\x00" + ln for ln in linhas)
+    return (b"\x89PNG\r\n\x1a\n" + bloco(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+            + bloco(b"IDAT", zlib.compress(cru, 9)) + bloco(b"IEND", b""))
+
+
+def _retangulo_da_frente():
     user32 = ctypes.windll.user32
     hwnd = user32.GetForegroundWindow()
     if not hwnd or user32.IsIconic(hwnd):
@@ -50,16 +64,98 @@ def capturar_janela_da_frente(max_lado=640, qualidade=60):
     class RECT(ctypes.Structure):
         _fields_ = [("l", ctypes.c_long), ("t", ctypes.c_long), ("r", ctypes.c_long), ("b", ctypes.c_long)]
     r = RECT()
-    ok = ctypes.windll.dwmapi.DwmGetWindowAttribute(hwnd, 9, ctypes.byref(r), ctypes.sizeof(r)) == 0  # sem sombra
-    if not ok and not user32.GetWindowRect(hwnd, ctypes.byref(r)):
+    ok = ctypes.windll.dwmapi.DwmGetWindowAttribute(ctypes.c_void_p(hwnd), 9, ctypes.byref(r),
+                                                    ctypes.sizeof(r)) == 0          # sem a sombra da janela
+    if not ok and not user32.GetWindowRect(ctypes.c_void_p(hwnd), ctypes.byref(r)):
         return None
     if r.r - r.l < 200 or r.b - r.t < 150:
         return None
-    img = ImageGrab.grab(bbox=(r.l, r.t, r.r, r.b), all_screens=True)
-    img.thumbnail((max_lado, max_lado))
-    buf = io.BytesIO()
-    img.convert("RGB").save(buf, "JPEG", quality=qualidade, optimize=True)
-    return buf.getvalue()
+    return r.l, r.t, r.r, r.b
+
+
+def _capturar_gdi(l, t, r, b):
+    """Pixels BGRA da area da tela (o app 3D esta na frente), direto pelo Windows. -> (w, h, bytes)."""
+    w, h = r - l, b - t
+    u = ctypes.WinDLL("user32")
+    g = ctypes.WinDLL("gdi32")
+    vp = ctypes.c_void_p
+    u.GetDC.restype = vp
+    u.GetDC.argtypes = [vp]
+    u.ReleaseDC.argtypes = [vp, vp]
+    g.CreateCompatibleDC.restype = vp
+    g.CreateCompatibleDC.argtypes = [vp]
+    g.CreateCompatibleBitmap.restype = vp
+    g.CreateCompatibleBitmap.argtypes = [vp, ctypes.c_int, ctypes.c_int]
+    g.SelectObject.restype = vp
+    g.SelectObject.argtypes = [vp, vp]
+    g.BitBlt.argtypes = [vp, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, vp, ctypes.c_int,
+                         ctypes.c_int, ctypes.c_uint32]
+    g.GetDIBits.argtypes = [vp, vp, ctypes.c_uint, ctypes.c_uint, vp, vp, ctypes.c_uint]
+    g.DeleteObject.argtypes = [vp]
+    g.DeleteDC.argtypes = [vp]
+
+    class BIH(ctypes.Structure):
+        _fields_ = [("size", ctypes.c_uint32), ("w", ctypes.c_int32), ("h", ctypes.c_int32),
+                    ("planes", ctypes.c_uint16), ("bits", ctypes.c_uint16), ("comp", ctypes.c_uint32),
+                    ("img", ctypes.c_uint32), ("xp", ctypes.c_int32), ("yp", ctypes.c_int32),
+                    ("used", ctypes.c_uint32), ("imp", ctypes.c_uint32)]
+    tela = u.GetDC(None)
+    mdc = g.CreateCompatibleDC(tela)
+    bmp = g.CreateCompatibleBitmap(tela, w, h)
+    velho = g.SelectObject(mdc, bmp)
+    try:
+        g.BitBlt(mdc, 0, 0, w, h, tela, l, t, 0x00CC0020 | 0x40000000)        # SRCCOPY | CAPTUREBLT
+        bi = BIH(ctypes.sizeof(BIH), w, -h, 1, 32, 0, 0, 0, 0, 0, 0)          # -h = de cima pra baixo
+        buf = ctypes.create_string_buffer(w * h * 4)
+        g.GetDIBits(mdc, bmp, 0, h, buf, ctypes.byref(bi), 0)
+        return w, h, buf.raw
+    finally:
+        g.SelectObject(mdc, velho)
+        g.DeleteObject(bmp)
+        g.DeleteDC(mdc)
+        u.ReleaseDC(None, tela)
+
+
+_CORTE = bytes(v & 0xF8 for v in range(256))     # menos tons = PNG bem menor (nao da pra ver a diferenca)
+
+
+def _png_reduzido(w, h, bgra, lado):
+    """Diminui (pulando pixels) e vira PNG, sem Pillow."""
+    f = max(1, -(-max(w, h) // lado))
+    nw, nh = len(range(0, w, f)), len(range(0, h, f))
+    linhas = []
+    passo = 4 * f
+    for y in range(0, h, f):
+        ln = bgra[y * w * 4:(y + 1) * w * 4]
+        rgb = bytearray(nw * 3)
+        rgb[0::3], rgb[1::3], rgb[2::3] = ln[2::passo], ln[1::passo], ln[0::passo]
+        linhas.append(bytes(rgb).translate(_CORTE))
+    return _png_rgb(nw, nh, linhas)
+
+
+def capturar_janela_da_frente(lado=720):
+    """PNG pequeno SO da janela que esta na frente (quem chama garante que e um app 3D). Funciona com ou sem
+    Pillow (no RADEON instalado antigo nao tem). PNG porque o tkinter mostra PNG sem biblioteca nenhuma."""
+    ret = _retangulo_da_frente()
+    if not ret:
+        return None
+    if tem_pillow():
+        from PIL import ImageGrab
+        img = ImageGrab.grab(bbox=ret, all_screens=True).convert("RGB")
+        for l_ in (lado, 560, 420):
+            im = img.copy()
+            im.thumbnail((l_, l_))
+            buf = io.BytesIO()
+            im.quantize(colors=256, method=2).save(buf, "PNG", optimize=True)
+            if buf.tell() <= MAX_TELA:
+                return buf.getvalue()
+        return None
+    w, h, bgra = _capturar_gdi(*ret)
+    for l_ in (lado, 560, 420, 320):
+        png = _png_reduzido(w, h, bgra, l_)
+        if len(png) <= MAX_TELA:
+            return png
+    return None
 
 
 def descrever_atividade(a, status):
@@ -127,10 +223,15 @@ class Presenca:
             idle = 0
         return "ausente" if idle > AUSENTE_APOS else "online"
 
-    def compartilhando(self):
+    def app_3d_na_frente(self):
+        """Blender/Substance/ZBrush... na frente: conta como trabalhando (com ou sem comissao, mesmo parado
+        olhando o render). O timer da comissao e outra historia: ele so conta com comissao na fila."""
         t = self.app.tracker
+        return (t.classe or {}).get("tipo") == "trabalho" and t.estado != "fora"
+
+    def compartilhando(self):
         return bool(self.cfg.get("compartilhar_tela") and self.status_atual() != "invisivel"
-                    and (t.classe or {}).get("tipo") == "trabalho" and t.estado == "ativo")
+                    and self.app_3d_na_frente())
 
     def atividade(self):
         a = {"tela": self.compartilhando()}
@@ -139,7 +240,7 @@ class Presenca:
         t = self.app.tracker
         if getattr(self.app, "vigia", None) is not None and self.app.vigia.distraido:
             a["estado"] = "distraido"
-        elif t.estado == "ativo":
+        elif self.app_3d_na_frente():
             a.update(estado="trabalhando", app=t.app_nome or "", verbo=t.verbo or "", fase=t.fase or "")
         else:
             a["estado"] = "parado"
@@ -216,7 +317,7 @@ class Presenca:
     # ---- previa da tela
     def _loop_tela(self):
         try:
-            if self.app.conta.logado and self.compartilhando() and not self._mandando_tela and tem_pillow():
+            if self.app.conta.logado and self.compartilhando() and not self._mandando_tela:
                 self._mandando_tela = True
                 api = self.app.conta.api()
 
@@ -361,12 +462,6 @@ class AmigosPanel:
         self.pintar_meu()
 
     def _set_tela(self, v):
-        if v and not tem_pillow():
-            messagebox.showinfo("Prévia da tela", "Falta o Pillow (biblioteca de imagens). Rode no PowerShell:\n\n"
-                                "python -m pip install pillow\n\nNo RADEON instalado ele já vem junto.",
-                                parent=self.app.root)
-            self.tg_tela.set(False) if hasattr(self.tg_tela, "set") else None
-            return
         self._cfg("compartilhar_tela", v)
         if not v and self.app.conta.logado:
             api = self.api()
@@ -582,10 +677,28 @@ class AmigosPanel:
         if j is not None and j.winfo_exists():
             j.lift()
             return
-        if not tem_pillow():
-            messagebox.showinfo("Ver tela", "Falta o Pillow: python -m pip install pillow", parent=self.app.root)
-            return
         JanelaTela(self, x)
+
+
+def foto_para_tk(dados, w, h, master):
+    """PhotoImage que cabe em w x h. Com Pillow: qualquer formato; sem Pillow: PNG/GIF (o tkinter abre sozinho)."""
+    if tem_pillow():
+        try:
+            from PIL import Image, ImageTk
+            img = Image.open(io.BytesIO(dados))
+            img.thumbnail((w, h))
+            return ImageTk.PhotoImage(img, master=master)
+        except Exception:
+            pass
+    if dados[:8] != b"\x89PNG\r\n\x1a\n" and dados[:4] != b"GIF8":
+        return None
+    import base64
+    try:
+        img = tk.PhotoImage(master=master, data=base64.b64encode(dados).decode("ascii"))
+    except tk.TclError:
+        return None
+    f = max(1, -(-img.width() // w), -(-img.height() // h))
+    return img.subsample(f, f) if f > 1 else img
 
 
 class JanelaTela(tk.Toplevel):
@@ -616,12 +729,13 @@ class JanelaTela(tk.Toplevel):
         u = self.x["usuario"]
 
         def ok(dados):
-            from PIL import Image, ImageTk
-            img = Image.open(io.BytesIO(dados))
             w = max(self.img_lbl.winfo_width(), 320)
             h = max(self.img_lbl.winfo_height(), 200)
-            img.thumbnail((w, h))
-            self._foto = ImageTk.PhotoImage(img, master=self)
+            self._foto = foto_para_tk(dados, w, h, self)
+            if self._foto is None:
+                self.topo.configure(text="Não consegui abrir a imagem (versão antiga do app do seu amigo?)",
+                                    fg=self.U.ACCENT_TXT)
+                return
             self.img_lbl.configure(image=self._foto)
             amigo = next((a for a in self.panel.pres.dados["amigos"] if a["usuario"] == u), self.x)
             ativ = descrever_atividade(amigo.get("atividade"), amigo.get("status", "online"))

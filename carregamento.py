@@ -15,6 +15,13 @@ DATA_DIR = os.environ.get("C3D_DATA_DIR") or PASTA
 
 BG, CARD, LINE = "#0b0b0d", "#151518", "#2a2a30"
 RED, TXT, MUTED, OK, AMARELO = "#e0182d", "#f2f2f2", "#8a8a93", "#3ddc84", "#ffb020"
+try:                                   # cor do tema escolhida em Ajustes > Aparencia
+    with open(os.path.join(DATA_DIR, "config.json"), encoding="utf-8") as _f:
+        _tema = str(json.load(_f).get("tema_cor") or "").strip().lower()
+    if len(_tema) == 7 and _tema.startswith("#") and all(ch in "0123456789abcdef" for ch in _tema[1:]):
+        RED = _tema
+except (OSError, ValueError, AttributeError):
+    pass
 NUM_FONT, UI_FONT, MONO = "Bahnschrift", "Segoe UI", "Cascadia Mono"
 MUTEX = "Local\\Comissoes3D_single_instance"
 

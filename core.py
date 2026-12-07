@@ -55,7 +55,10 @@ DEFAULT_CFG = {
     "apps_liberados": "discord",       # separados por virgula (exe ou titulo da janela/site)
     "apps_trabalho_extra": "",         # outros programas que contam como trabalho
     "x_minimiza": False,
-    "avisar_amigo_online": True,       # pop-up quando um amigo fica online               # True = o X da janela so minimiza (padrao: fecha de verdade)
+    "avisar_amigo_online": True,       # pop-up quando um amigo fica online
+    "discord_presence": True,          # "Jogando RADEON" no perfil do Discord (Rich Presence)
+    "discord_procrastinacao": True,    # mostrar "Procrastinando" no Discord quando sair do trabalho
+    "discord_app_id": "",              # vazio = o do atualizacao.json (app RADEON oficial)               # True = o X da janela so minimiza (padrao: fecha de verdade)
     "presenca_modo": "auto",           # auto | online | ausente | ocupado | invisivel
     "mostrar_atividade": True,         # amigos veem "Modelando no Blender"
     "compartilhar_tela": False,        # previa da tela pros amigos (so em app de trabalho)

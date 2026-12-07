@@ -18,6 +18,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog
 
 import core
+import perfil_visual as PV
 import rank_cliente as rc
 
 MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
@@ -264,7 +265,15 @@ def app_label(c):
 
 
 # ------------------------------------------------------------------ mapa de foco (estilo GitHub)
-HEAT = ["#1f1f24", "#4a0f18", "#7d1424", "#c0182c", "#ff3b52"]       # nada -> muito foco
+HEAT = ["#1f1f24", "#4a0f18", "#7d1424", "#c0182c", "#ff3b52"]       # nada -> muito foco (tema vermelho)
+
+
+def heat(ui, cor=None):
+    """Escala do mapa de foco na cor do tema ou na cor do perfil (vermelho padrao = HEAT)."""
+    cor = (cor or getattr(ui, "RED", "#e0182d") or "#e0182d").lower()
+    if cor == "#e0182d":
+        return HEAT
+    return ["#1f1f24"] + [ui.mix("#1f1f24", cor, a) for a in (0.3, 0.55, 0.85)] + [ui.mix(cor, "#ffffff", 0.3)]
 DIAS_CURTOS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
 MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
 
@@ -295,8 +304,10 @@ class Heatmap(tk.Canvas):
     """Um quadradinho por dia do ultimo ano (colunas = semanas, de domingo a sabado), cor = horas de foco."""
     CEL, GAP, ESQ, TOPO = 12, 3, 34, 18
 
-    def __init__(self, master, ui, bg, on_hover=None):
+    def __init__(self, master, ui, bg, on_hover=None, cor=None):
         self.ui, self.on_hover = ui, on_hover
+        self.cores = heat(ui, cor)
+        self.destaque = self.cores[-1] if cor else ui.ACCENT_TXT
         w = self.ESQ + 53 * (self.CEL + self.GAP)
         h = self.TOPO + 7 * (self.CEL + self.GAP)
         super().__init__(master, width=w, height=h, bg=bg, highlightthickness=0)
@@ -325,9 +336,9 @@ class Heatmap(tk.Canvas):
                     continue
                 seg = dias.get(d.isoformat(), 0)
                 x, y = self.ESQ + col * p, self.TOPO + row * p
-                cor = HEAT[nivel(seg)]
+                cor = self.cores[nivel(seg)]
                 item = U.rounded_rect(self, x, y, x + self.CEL, y + self.CEL, 3, fill=cor,
-                                      outline=U.ACCENT_TXT if d == hoje else cor, width=1)
+                                      outline=self.destaque if d == hoje else cor, width=1)
                 self.tag_bind(item, "<Enter>", lambda e, d=d, seg=seg, i=item: self._hover(d, seg, i))
                 self.tag_bind(item, "<Leave>", lambda e, d=d, seg=seg, i=item: self._sair(d, seg, i, hoje))
 
@@ -339,7 +350,7 @@ class Heatmap(tk.Canvas):
             self.on_hover(txt)
 
     def _sair(self, d, seg, item, hoje):
-        self.itemconfigure(item, outline=self.ui.ACCENT_TXT if d == hoje else HEAT[nivel(seg)])
+        self.itemconfigure(item, outline=self.destaque if d == hoje else self.cores[nivel(seg)])
         if self.on_hover:
             self.on_hover(None)
 
@@ -411,7 +422,7 @@ class RankPanel:
             return U.PillButton(master, text, cmd, font=(U.FONT, size, "bold"), padx=padx, pady=pady, radius=9,
                                 outer=outer, width=width)
         if kind == "danger":
-            return U.PillButton(master, text, cmd, bg=outer, hover="#2a0d12", fg=U.ACCENT_TXT, outline="#5a1420",
+            return U.PillButton(master, text, cmd, bg=outer, hover=U.RED_BG, fg=U.ACCENT_TXT, outline=U.RED_APAGADO,
                                 font=(U.FONT, size, "bold"), padx=padx, pady=pady, radius=9, outer=outer, width=width)
         return U.PillButton(master, text, cmd, bg=outer, hover=U.CARD2, fg=U.TXT, outline=U.LINE,
                             font=(U.FONT, size, "bold"), padx=padx, pady=pady, radius=9, outer=outer, width=width)
@@ -428,6 +439,8 @@ class RankPanel:
     def avatar(self, cv, url, nome, cor, size, bg):
         """Desenha as iniciais e troca pela foto quando ela chegar."""
         U = self.ui
+        if getattr(cv, "_anim_avatar", None):
+            cv._anim_avatar.parar()
         cv.delete("all")
         n = (nome or "?").strip() or "?"
         col = U.AVATAR_COLORS[sum(map(ord, n)) % len(U.AVATAR_COLORS)]
@@ -463,24 +476,72 @@ class RankPanel:
         self.asy.run(lambda: api.imagem(url), ok, lambda e: self.baixando.pop(url, None))
 
     def _foto(self, dados, size):
+        """Quadros [(PhotoImage, ms)] da foto (GIF animado anima). None se nao abrir."""
         try:
-            img = tk.PhotoImage(master=self.root, data=base64.b64encode(dados).decode("ascii"))
-        except tk.TclError:
+            if PV.tem_pillow():
+                q = PV.para_tk(PV.quadros_pil(dados, size, size, "cobrir"), self.root)
+            else:
+                q = PV.quadros_tk(dados, self.root, size, size, cobrir=True)
+            return q or None
+        except Exception:
             return None
-        lado = max(img.width(), img.height())
-        if lado > size:
-            f = max(1, round(lado / size))
-            img = img.subsample(f, f)
-        elif lado * 2 <= size:
-            z = max(1, size // lado)
-            img = img.zoom(z, z)
-        return img
 
-    def _por_foto(self, cv, img, size, bg, cor):
+    def _por_foto(self, cv, quadros, size, bg, cor):
         cv.delete("all")
-        cv.create_image(size / 2, size / 2, image=img)
-        cv._img = img
+        it = cv.create_image(size / 2, size / 2)
+        PV.animar_no_canvas(cv, it, quadros, "_anim_avatar")
         self._anel(cv, size, bg, cor)
+
+    def _carregar_cartao(self, card, p):
+        """Baixa a foto e a capa do perfil e poe no cartao (GIF anima). A capa e refeita se a janela mudar."""
+        api = self.api()
+        pillow = PV.tem_pillow()
+        lado = PV.CartaoPerfil.LADO
+
+        if p.get("avatar"):
+            def foto_ok(dados):
+                if not dados or not card.winfo_exists():
+                    return
+                try:
+                    q = (PV.para_tk(PV.quadros_pil(dados, lado, lado, "cobrir", circulo=True), self.root) if pillow
+                         else PV.quadros_tk(dados, self.root, int(lado / 1.45), int(lado / 1.45), cobrir=True))
+                except Exception:
+                    q = None
+                if q:
+                    card.por_avatar(q)
+            self.asy.run(lambda: api.imagem(p["avatar"]), foto_ok)
+
+        if not p.get("capa"):
+            return
+        estado = {"dados": None, "job": None, "feito": None}
+
+        def montar():
+            estado["job"] = None
+            dados = estado["dados"]
+            if not dados or not card.winfo_exists():
+                return
+            w, h = card.tamanho_capa()
+            if w < 200 or estado["feito"] == (w, h):
+                return
+            estado["feito"] = (w, h)
+            if pillow:          # redimensiona numa thread (GIF grande nao trava a tela)
+                self.asy.run(lambda: PV.quadros_pil(dados, w, h, "cobrir", raio=17, sombra=True, max_quadros=48),
+                             lambda fr: card.winfo_exists() and fr and card.por_capa(PV.para_tk(fr, self.root)))
+            else:
+                q = PV.quadros_tk(dados, self.root, w, h, cobrir=True, max_quadros=48)
+                if q:
+                    card.por_capa(q)
+
+        def mudou_largura(_w):
+            if estado["dados"] and not estado["job"]:
+                estado["job"] = card.after(250, montar)
+        card.ao_mudar_largura = mudou_largura
+
+        def capa_ok(dados):
+            estado["dados"] = dados
+            if card.winfo_exists():
+                card.after(10, montar)
+        self.asy.run(lambda: api.imagem(p["capa"]), capa_ok)
 
     def _anel(self, cv, size, bg, cor):
         k = size * 0.32                     # mascara: cobre os cantos e deixa a foto redonda
@@ -816,47 +877,32 @@ class RankPanel:
 
     def _pintar_usuario(self, holder, p, meu):
         U = self.ui
-        # ---- cabecalho: foto, nome, @, bio, Roblox, desde, posicoes
-        top = U.RoundCard(holder, padx=22, pady=18, radius=18, hud=True)
-        top.pack(fill="x")
-        tb = top.body
-        av = tk.Canvas(tb, width=112, height=112, bg=U.CARD, highlightthickness=0)
-        av.pack(side="left", padx=(0, 20))
-        self.avatar(av, p.get("avatar"), p["nome"], p.get("cor"), 112, U.CARD)
-        info = tk.Frame(tb, bg=U.CARD)
-        info.pack(side="left", fill="x", expand=True)
-        nl = tk.Frame(info, bg=U.CARD)
-        nl.pack(fill="x")
-        tk.Label(nl, text=p["nome"], bg=U.CARD, fg=U.TXT, font=(U.TITLE_FONT, 20)).pack(side="left")
-        if meu:
-            U.chip(nl, "VOCÊ", fg="white", bg=U.RED, outer=U.CARD, size=7, padx=6, pady=1).pack(side="left",
-                                                                                              padx=(10, 0))
+        # ---- cabecalho: capa no fundo, foto, nome, @, bio, Roblox, desde, posicoes (tudo na cor da pessoa)
+        cor = PV.cor_valida(p.get("cor"), U.RED)
         st = p.get("status")
         arroba = "@" + p["usuario"]
         if st:
             import amigos_ui
             arroba += "   ●  " + amigos_ui.STATUS_TXT.get(st, st)
-        tk.Label(info, text=arroba, bg=U.CARD, fg=U.MUTED, font=(U.FONT, 11), anchor="w").pack(fill="x")
-        if p.get("bio"):
-            tk.Label(info, text=p["bio"], bg=U.CARD, fg=U.TXT, font=(U.FONT, 10), anchor="w", justify="left",
-                     wraplength=560).pack(fill="x", pady=(8, 0))
-        meta = tk.Frame(info, bg=U.CARD)
-        meta.pack(fill="x", pady=(10, 0))
+        chips = []
         if p.get("roblox"):
-            U.chip(meta, f"🎮 Roblox: {p['roblox']['usuario']}", fg=U.TXT, bg=U.CARD2, size=8).pack(
-                side="left", padx=(0, 6))
+            chips.append((f"🎮 Roblox: {p['roblox']['usuario']}", U.TXT, U.CARD2))
         try:
             desde = dt.date.fromisoformat(p.get("desde", "")).strftime("%d/%m/%Y")
-            U.chip(meta, f"📅 desde {desde}", fg=U.MUTED, bg=U.CARD2, size=8).pack(side="left", padx=(0, 6))
+            chips.append((f"📅 desde {desde}", U.MUTED, U.CARD2))
         except ValueError:
             pass
         pos = p.get("posicoes") or {}
         for k, nome in (("foco", "foco"), ("entregas", "entregas"), ("faturamento", "faturamento")):
             n = pos.get(k)
             if n:
-                cor = MEDALHA.get(n, U.TXT)
-                U.chip(meta, f"#{n} em {nome}", fg=cor, bg=U.mix(U.CARD, cor, 0.12), size=8).pack(
-                    side="left", padx=(0, 6))
+                mc = MEDALHA.get(n, U.TXT)
+                chips.append((f"#{n} em {nome}", mc, U.mix(U.CARD, mc, 0.12)))
+        dados_cartao = dict(p, _linha2=arroba)
+        top = PV.CartaoPerfil(holder, U, dados_cartao, cor, cor_de=U.RED, chips=chips,
+                              titulo_extra=("VOCÊ", "white", cor) if meu else None)
+        top.pack(fill="x")
+        self._carregar_cartao(top, p)
 
         # ---- mapa de foco do ultimo ano
         dias = p.get("dias") or {}
@@ -881,7 +927,7 @@ class RankPanel:
 
         def hover(txt):
             dica.configure(text=txt or "passe o mouse nos quadradinhos", fg=U.TXT if txt else "#6a6a73")
-        hm = Heatmap(hb, U, U.CARD, on_hover=hover)
+        hm = Heatmap(hb, U, U.CARD, on_hover=hover, cor=cor)
         hm.pack(anchor="w")
         hm.set(dias)
         rodape.pack(fill="x", pady=(8, 0))
@@ -889,7 +935,7 @@ class RankPanel:
         leg = tk.Frame(rodape, bg=U.CARD)
         leg.pack(side="right")
         tk.Label(leg, text="Menos", bg=U.CARD, fg=U.MUTED, font=(U.FONT, 8)).pack(side="left", padx=(0, 4))
-        for c_ in HEAT:
+        for c_ in heat(U, cor):
             q = tk.Canvas(leg, width=13, height=13, bg=U.CARD, highlightthickness=0)
             U.rounded_rect(q, 0, 0, 12, 12, 3, fill=c_, outline=c_)
             q.pack(side="left", padx=1)
@@ -965,7 +1011,7 @@ class RankPanel:
             return f
 
         # ---- foto, nome, bio, cor
-        b = secao("FOTO E NOME", "foto: PNG ou GIF até 1 MB")
+        b = secao("FOTO E NOME", "foto: PNG ou GIF (animado vale) até 1 MB")
         row = tk.Frame(b, bg=U.CARD)
         row.pack(fill="x", pady=(12, 0))
         fc = tk.Canvas(row, width=104, height=104, bg=U.CARD, highlightthickness=0)
@@ -1032,6 +1078,46 @@ class RankPanel:
             lb_foto.configure(text="salvando…", fg=U.MUTED)
             self.asy.run(lambda: api.atualizar(**dados), atualizou(lb_foto, "Perfil salvo."), erro_msg(lb_foto))
         self.pill(b, "Salvar nome, bio e cor", salvar_basico, kind="primary").pack(anchor="w", pady=(10, 0))
+
+        # ---- capa (fundo do cartao do perfil)
+        b = secao("CAPA DO PERFIL", "PNG ou GIF (animado vale) até 2 MB")
+        tk.Label(b, text="Aparece no fundo do quadro do topo do seu perfil, para todo mundo que abrir. "
+                         "A cor escolhida acima pinta o resto do perfil. Formato bom: bem largo (ex.: 1500 x 300).",
+                 bg=U.CARD, fg=U.MUTED, font=(U.FONT, 9), wraplength=640, justify="left", anchor="w").pack(
+            fill="x", pady=(8, 0))
+        cb = tk.Frame(b, bg=U.CARD)
+        cb.pack(fill="x", pady=(10, 0))
+        lb_capa = None
+
+        def capa_txt():
+            return "Você tem uma capa." if (self.perfil or p).get("capa") else "Sem capa (o topo usa a sua cor)."
+
+        def escolher_capa():
+            path = filedialog.askopenfilename(parent=self.root, title="Capa do perfil",
+                                              filetypes=[("Imagens PNG ou GIF", "*.png *.gif")])
+            if not path:
+                return
+            try:
+                with open(path, "rb") as f:
+                    dados = f.read(2 * 1024 * 1024 + 1)
+            except OSError as ex:
+                lb_capa.configure(text=f"✖ Não consegui abrir: {ex}", fg=U.ACCENT_TXT)
+                return
+            if len(dados) > 2 * 1024 * 1024:
+                lb_capa.configure(text="✖ Capa grande demais (máx. 2 MB). Diminua e tente de novo.", fg=U.ACCENT_TXT)
+                return
+            lb_capa.configure(text="enviando capa…", fg=U.MUTED)
+            api = self.api()
+            self.asy.run(lambda: api.enviar_capa(dados), atualizou(lb_capa, "Capa atualizada. Veja no seu perfil."),
+                         erro_msg(lb_capa))
+
+        def remover_capa():
+            api = self.api()
+            self.asy.run(api.remover_capa, atualizou(lb_capa, "Capa removida."), erro_msg(lb_capa))
+        self.pill(cb, "Escolher capa…", escolher_capa).pack(side="left")
+        self.pill(cb, "Remover capa", remover_capa).pack(side="left", padx=(8, 0))
+        lb_capa = status(b)
+        lb_capa.configure(text=capa_txt())
 
         # ---- Roblox
         b = secao("ROBLOX", "aparece o rosto do seu avatar")
