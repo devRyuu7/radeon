@@ -38,6 +38,7 @@ class Carregamento:
         self.root = tk.Tk()
         r = self.root
         r.withdraw()
+        r.title("RADEON · carregando")
         r.overrideredirect(True)
         r.configure(bg=RED)
         r.attributes("-topmost", True)
@@ -51,7 +52,8 @@ class Carregamento:
                 r.iconbitmap(ico)
             except tk.TclError:
                 pass
-        W, H = 500, 330
+        esc = max(1.0, r.winfo_fpixels("1i") / 96)              # escala de tela do Windows
+        W, H = int(500 * esc), int(330 * esc)
         x = (r.winfo_screenwidth() - W) // 2
         y = (r.winfo_screenheight() - H) // 2
         r.geometry(f"{W}x{H}+{x}+{y}")

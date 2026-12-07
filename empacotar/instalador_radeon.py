@@ -30,6 +30,7 @@ SEM_JANELA = 0x08000000
 CHAVE_DESINST = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\RADEON"
 CHAVE_RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
 DADOS = ("dados.json", "config.json", "conta.json", "voz.json", "memoria.json")
+ESCALA = 1.0                                               # escala de tela do Windows (125%, 150%...)
 PASTA_PADRAO = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Programs", NOME)
 
 
@@ -228,6 +229,7 @@ def desinstalar(pasta, apagar_dados=False):
 # ------------------------------------------------------------------ interface
 class Botao(tk.Canvas):
     def __init__(self, master, texto, cmd, tipo="red", w=150, h=38):
+        w, h = int(w * ESCALA), int(h * ESCALA)
         super().__init__(master, width=w, height=h, bg=master["bg"], highlightthickness=0, bd=0, cursor="hand2")
         self.texto, self.cmd, self.tipo, self.w, self.h, self.ativo, self.hover = texto, cmd, tipo, w, h, True, False
         self.bind("<Enter>", lambda e: self._h(True))
@@ -249,7 +251,7 @@ class Botao(tk.Canvas):
 
     def draw(self):
         self.delete("all")
-        w, h, r = self.w, self.h, 8
+        w, h, r = self.w, self.h, int(8 * ESCALA)
         if self.tipo == "red":
             fill = (RED_HOVER if self.hover else RED) if self.ativo else "#4a1018"
             fg = TXT if self.ativo else "#a07078"
@@ -293,7 +295,7 @@ class Opcao(tk.Frame):
 
 
 class Janela:
-    W, H = 600, 470
+    W, H = 600, 500
 
     def __init__(self, modo="instalar"):
         self.modo = modo
@@ -310,6 +312,9 @@ class Janela:
             r.iconbitmap(recurso("radeon.ico"))
         except tk.TclError:
             pass
+        global ESCALA
+        ESCALA = max(1.0, r.winfo_fpixels("1i") / 96)
+        self.W, self.H = int(self.W * ESCALA), int(self.H * ESCALA)
         x = (r.winfo_screenwidth() - self.W) // 2
         y = (r.winfo_screenheight() - self.H) // 2
         r.geometry(f"{self.W}x{self.H}+{x}+{y}")
@@ -376,6 +381,17 @@ class Janela:
             for w in f.winfo_children():
                 w.destroy()
 
+    def caber(self):
+        """Cresce a janela ate caber tudo (fontes maiores com escala de tela do Windows)."""
+        self.root.update_idletasks()
+        precisa = sum(w.winfo_reqheight() for w in self.box.pack_slaves()) + int(70 * ESCALA)
+        if precisa > self.H:
+            self.H = min(precisa, self.root.winfo_screenheight() - 80)
+            x = self.root.winfo_x()
+            y = max(20, (self.root.winfo_screenheight() - self.H) // 2)
+            self.root.geometry(f"{self.W}x{self.H}+{x}+{y}")
+            self.box.place_configure(height=self.H - 2)
+
     def sair(self):
         if getattr(self, "trabalhando", False):
             return
@@ -390,7 +406,7 @@ class Janela:
         tk.Label(self.corpo, text=("Seus dados, sua conta e suas chaves continuam como estão." if ja else
                                    "Cronômetro de foco no Blender, fila de comissões, ranking com os amigos e "
                                    "um companheiro que fala com você."),
-                 bg=BG, fg=MUTED, font=(UI_FONT, 9), anchor="w", justify="left", wraplength=530).pack(fill="x")
+                 bg=BG, fg=MUTED, font=(UI_FONT, 9), anchor="w", justify="left", wraplength=int(530 * ESCALA)).pack(fill="x")
         tk.Label(self.corpo, text="PASTA", bg=BG, fg=MUTED, font=(MONO, 8)).pack(anchor="w", pady=(14, 2))
         lin = tk.Frame(self.corpo, bg=BG)
         lin.pack(fill="x")
@@ -413,6 +429,7 @@ class Janela:
         Botao(self.rodape, "Cancelar", self.sair, "ghost", 100, 40).pack(side="right", padx=8)
         tk.Label(self.rodape, text="sem administrador · atualiza sozinho pelo GitHub", bg=BG, fg=MUTED,
                  font=(UI_FONT, 8)).pack(side="left")
+        self.caber()
 
     def escolher(self):
         p = filedialog.askdirectory(parent=self.root, initialdir=os.path.dirname(self.pasta.get()))
@@ -478,7 +495,7 @@ class Janela:
                  anchor="w").pack(fill="x")
         tk.Label(self.corpo, text="Toda vez que abrir, ele procura atualização no GitHub e já abre na versão "
                                   "mais nova. Crie sua conta na primeira tela.",
-                 bg=BG, fg=MUTED, font=(UI_FONT, 9), anchor="w", justify="left", wraplength=530).pack(fill="x")
+                 bg=BG, fg=MUTED, font=(UI_FONT, 9), anchor="w", justify="left", wraplength=int(530 * ESCALA)).pack(fill="x")
         self.op_abrir = Opcao(self.corpo, "Abrir o RADEON agora", "")
         self.op_abrir.pack(fill="x", pady=(16, 0))
 
@@ -493,7 +510,7 @@ class Janela:
         tk.Label(self.corpo, text="Não deu pra terminar", bg=BG, fg=RED, font=(UI_FONT, 14, "bold"),
                  anchor="w").pack(fill="x")
         tk.Label(self.corpo, text=msg, bg=BG, fg=MUTED, font=(UI_FONT, 9), anchor="w", justify="left",
-                 wraplength=530).pack(fill="x", pady=(6, 0))
+                 wraplength=int(530 * ESCALA)).pack(fill="x", pady=(6, 0))
         Botao(self.rodape, "Tentar de novo", self.tela_opcoes if self.modo == "instalar"
               else self.tela_desinstalar, "red", 160, 40).pack(side="right")
         Botao(self.rodape, "Fechar", self.root.destroy, "ghost", 100, 40).pack(side="right", padx=8)
@@ -504,7 +521,7 @@ class Janela:
         tk.Label(self.corpo, text="Desinstalar o RADEON?", bg=BG, fg=TXT, font=(UI_FONT, 14, "bold"),
                  anchor="w").pack(fill="x")
         tk.Label(self.corpo, text=f"Tira o app, os atalhos e o item de \"Aplicativos instalados\".\n{pasta}",
-                 bg=BG, fg=MUTED, font=(UI_FONT, 9), anchor="w", justify="left", wraplength=530).pack(fill="x")
+                 bg=BG, fg=MUTED, font=(UI_FONT, 9), anchor="w", justify="left", wraplength=int(530 * ESCALA)).pack(fill="x")
         self.op_dados = Opcao(self.corpo, "Apagar também meus dados",
                               "comissões, horas, conta, chaves e o que o RADEON aprendeu (não tem volta)", False)
         self.op_dados.pack(fill="x", pady=(16, 0))
