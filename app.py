@@ -1092,6 +1092,12 @@ class App:
         self.root = tk.Tk()
         self.icon = make_icon(self.root)
         self.root.iconphoto(True, self.icon)
+        ico = os.path.join(BASE_DIR, "radeon.ico")
+        if os.path.exists(ico):                            # icone de verdade na barra de titulo e de tarefas
+            try:
+                self.root.iconbitmap(default=ico)
+            except tk.TclError:
+                pass
         self.conta = rank_cliente.Conta(DATA_DIR)          # conta do ranking (conta.json)
         self.rank = rank_ui.Sincronizador(self)            # manda foco/entregas/faturamento pro servidor
         self.rank_panel = None                             # aba Ranking (montada na 1a vez que abre)

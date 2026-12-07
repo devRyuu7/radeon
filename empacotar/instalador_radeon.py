@@ -74,9 +74,10 @@ def atalhos():
 
 def fechar_radeon(pasta):
     """Fecha o app e o servidor que rodam DESTA pasta (para poder trocar os arquivos)."""
-    _ps("Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith('"
-        + _q(os.path.abspath(pasta)) + "', 'OrdinalIgnoreCase') } | ForEach-Object { Stop-Process -Id "
-        "$_.ProcessId -Force }")
+    eu = f"{os.getpid()},{os.getppid()}"                  # nao fecha o proprio desinstalador (e o pai do PyInstaller)
+    _ps("$eu=@(" + eu + "); Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and "
+        "$_.ExecutablePath.StartsWith('" + _q(os.path.abspath(pasta)) + "', 'OrdinalIgnoreCase') -and "
+        "($eu -notcontains $_.ProcessId) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }")
 
 
 def instalado_em():
