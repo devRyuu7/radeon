@@ -83,8 +83,10 @@ class Reserva:
 
 def de_config(cfg=None):
     cfg = cfg or {}
-    url = os.environ.get("SUPABASE_URL") or cfg.get("supabase_url") or ""
+    from banco import limpar_segredo, limpar_url
+    url = limpar_url(os.environ.get("SUPABASE_URL") or cfg.get("supabase_url") or "")
     chave = os.environ.get("SUPABASE_SECRET_KEY") or cfg.get("supabase_secret_key") or ""
+    chave = limpar_segredo(chave, "SUPABASE_SECRET_KEY") if chave else ""
     return Reserva(url, chave) if url.startswith("https://") and chave else None
 
 

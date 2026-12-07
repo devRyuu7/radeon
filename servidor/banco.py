@@ -15,10 +15,28 @@ import json
 import os
 import sqlite3
 import threading
+import re
+import sys
 import time
+import unicodedata
 import urllib.parse
 
 IntegrityError = sqlite3.IntegrityError
+
+
+def limpar_segredo(valor, nome="chave"):
+    """Tokens/chaves sao ASCII puro. Copiar de chat/navegador as vezes traz espacos, quebras e caracteres
+    invisiveis (ou letras 'largas'): normaliza e tira tudo que nao pode estar num token."""
+    bruto = str(valor or "")
+    limpo = re.sub(r"[^A-Za-z0-9._\-]", "", unicodedata.normalize("NFKC", bruto))
+    if limpo != bruto.strip():
+        print(f"Aviso: {nome} tinha {len(bruto) - len(limpo)} caractere(s) estranho(s) (espaço/invisível); "
+              f"limpei sozinho.", file=sys.stderr, flush=True)
+    return limpo
+
+
+def limpar_url(valor):
+    return re.sub(r"[^!-~]", "", unicodedata.normalize("NFKC", str(valor or "")))
 
 
 def turso_configurado():
@@ -27,7 +45,7 @@ def turso_configurado():
 
 def abrir(arquivo_db):
     if turso_configurado():
-        return TursoDB(os.environ["TURSO_URL"], os.environ["TURSO_TOKEN"])
+        return TursoDB(limpar_url(os.environ["TURSO_URL"]), limpar_segredo(os.environ["TURSO_TOKEN"], "TURSO_TOKEN"))
     pasta = os.path.dirname(os.path.abspath(arquivo_db))
     os.makedirs(pasta, exist_ok=True)
     db = sqlite3.connect(arquivo_db, check_same_thread=False, timeout=10)
