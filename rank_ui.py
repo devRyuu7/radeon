@@ -269,8 +269,8 @@ HEAT = ["#1f1f24", "#4a0f18", "#7d1424", "#c0182c", "#ff3b52"]       # nada -> m
 
 def heat(ui, cor=None):
     """Escala do mapa de foco na cor do tema ou na cor do perfil (vermelho padrao = HEAT)."""
-    cor = (cor or getattr(ui, "RED", "#e0182d") or "#e0182d").lower()
-    if cor == "#e0182d":
+    cor = (cor or getattr(ui, "RED", "#ff4417") or "#ff4417").lower()
+    if cor == "#ff4417":
         return HEAT
     return ["#1f1f24"] + [ui.mix("#1f1f24", cor, a) for a in (0.3, 0.55, 0.85)] + [ui.mix(cor, "#ffffff", 0.3)]
 DIAS_CURTOS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
@@ -356,10 +356,12 @@ class Heatmap(tk.Canvas):
 
 # ------------------------------------------------------------------ aba RANKING do painel principal
 class RankPanel:
-    """Tudo do ranking dentro da aba do painel: login, lista do mes e perfil."""
+    """Aba Ranking (modo "ranking": lista do mes e perfil dos outros) ou aba Meu perfil (modo "perfil":
+    o seu perfil, editar perfil, e-mail e seguranca, sair da conta)."""
 
-    def __init__(self, app, ui, frame):
+    def __init__(self, app, ui, frame, modo="ranking"):
         self.app, self.ui = app, ui
+        self.modo = modo
         self.conta = app.conta
         self.root = app.root                 # dono dos dialogos e das imagens
         self.body = frame
@@ -381,7 +383,7 @@ class RankPanel:
         if not self.conta.logado and self.tela != "login":
             self.tela_login()
         elif self.conta.logado and self.tela in ("login", None):
-            self.tela_ranking()
+            self.mostrar()
         elif self.tela == "ranking" and time.monotonic() - self._carregado > 20:
             self.carregar_eu()
             self.carregar_ranking()
@@ -403,7 +405,10 @@ class RankPanel:
 
     def mostrar(self):
         if self.conta.logado:
-            self.tela_ranking()
+            if self.modo == "perfil":
+                self.tela_usuario()
+            else:
+                self.tela_ranking()
         else:
             self.tela_login()
 
@@ -411,8 +416,7 @@ class RankPanel:
         return self.conta.api()
 
     def kicker(self, master, text, bg=None):
-        U = self.ui
-        return tk.Label(master, text="▸ " + text, bg=bg or U.CARD, fg=U.ACCENT_TXT, font=(U.MONO, 8, "bold"))
+        return self.ui.kicker(master, text, bg=bg or self.ui.CARD)
 
     def pill(self, master, text, cmd, kind="ghost", outer=None, size=9, padx=12, pady=5, width=None):
         U = self.ui
@@ -575,8 +579,7 @@ class RankPanel:
         self.me_sub.pack(fill="x")
         bt = tk.Frame(r1, bg=U.CARD)
         bt.pack(side="right")
-        self.pill(bt, "Meu perfil", lambda: self.tela_usuario()).pack(side="left")
-        self.pill(bt, "Sair da conta", self.sair_conta).pack(side="left", padx=(8, 0))
+        self.pill(bt, "Meu perfil  →", lambda: self.app.show_tab("perfil")).pack(side="left")
 
         r2 = tk.Frame(tb, bg=U.CARD)
         r2.pack(fill="x", pady=(14, 0))
@@ -751,7 +754,7 @@ class RankPanel:
         self._carregado = time.monotonic()
         api = self.api()
         per, por, moeda = self.periodo, self.por, self.moeda
-        self.l_tit.configure(text=f"▸ RANKING · {nome_periodo(per)} · {METRICA_TXT[por].split(' ', 1)[1].upper()}")
+        self.l_tit.configure(text=f"✛  RANKING · {nome_periodo(per)} · {METRICA_TXT[por].split(' ', 1)[1].upper()}")
         self.l_info.configure(text="carregando…")
 
         def ok(r):
@@ -860,13 +863,25 @@ class RankPanel:
         U = self.ui
         usuario = usuario or self.conta.usuario
         meu = usuario.lower() == (self.conta.usuario or "").lower()
+        if meu and self.modo != "perfil":          # o seu perfil mora na aba CONTA > Meu perfil
+            self.app.show_tab("perfil")
+            pp = getattr(self.app, "perfil_panel", None)
+            if pp is not None and pp.tela != "usuario":
+                pp.tela_usuario()
+            return
         self.limpar()
         self.tela = "usuario"
         hd = tk.Frame(self.body, bg=U.BG)
         hd.pack(fill="x", padx=18, pady=(0, 10))
-        self.pill(hd, "←  Voltar ao ranking", self.tela_ranking, outer=U.BG).pack(side="left")
+        if self.modo == "perfil" and not meu:
+            self.pill(hd, "←  Voltar ao meu perfil", lambda: self.tela_usuario(), outer=U.BG).pack(side="left")
+        elif not meu:
+            self.pill(hd, "←  Voltar ao ranking", self.tela_ranking, outer=U.BG).pack(side="left")
         if meu:
-            self.pill(hd, "✎  Editar perfil", self.tela_perfil, kind="primary", outer=U.BG).pack(side="right")
+            tk.Label(hd, text="MEU PERFIL", bg=U.BG, fg=U.TXT, font=(U.TITLE_FONT, 15)).pack(side="left")
+            self.pill(hd, "Sair da conta", self.sair_conta, kind="danger", outer=U.BG).pack(side="right")
+            self.pill(hd, "✎  Editar perfil", self.tela_perfil, kind="primary", outer=U.BG).pack(side="right",
+                                                                                              padx=(0, 8))
         holder = tk.Frame(self.body, bg=U.BG)
         holder.pack(fill="both", expand=True, padx=18, pady=(0, 12))
         carregando = tk.Label(holder, text="carregando perfil…", bg=U.BG, fg=U.MUTED, font=(U.FONT, 10))
@@ -970,7 +985,7 @@ class RankPanel:
         hd = tk.Frame(self.body, bg=U.BG)
         hd.pack(fill="x", padx=18, pady=(0, 10))
         self.pill(hd, "←  Voltar ao perfil", lambda: self.tela_usuario(), outer=U.BG).pack(side="left")
-        tk.Label(hd, text="Editar perfil", bg=U.BG, fg=U.TXT, font=(U.TITLE_FONT, 15)).pack(side="left", padx=(14, 0))
+        tk.Label(hd, text="EDITAR PERFIL", bg=U.BG, fg=U.TXT, font=(U.TITLE_FONT, 15)).pack(side="left", padx=(14, 0))
 
         # area rolavel
         holder = tk.Frame(self.body, bg=U.BG)
@@ -1458,7 +1473,7 @@ class LoginGate:
         logo.pack(side="left", padx=(0, 12))
         tk.Label(marca, text="RADE", bg=U.BG, fg=U.TXT, font=(U.NUM_FONT, 34, "bold"), bd=0, padx=0).pack(side="left")
         tk.Label(marca, text="ON", bg=U.BG, fg=U.RED, font=(U.NUM_FONT, 34, "bold"), bd=0, padx=0).pack(side="left")
-        tk.Label(wrap, text="▸ FOCO NO BLENDER · COMISSÕES · RANKING", bg=U.BG, fg=U.ACCENT_TXT,
+        tk.Label(wrap, text="✛  FOCO NO BLENDER · COMISSÕES · RANKING", bg=U.BG, fg=U.ACCENT_TXT,
                  font=(U.MONO, 8, "bold")).pack(pady=(2, 18))
 
         card = U.RoundCard(wrap, padx=30, pady=24, radius=18, hud=True, outer=U.BG)

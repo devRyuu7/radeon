@@ -112,7 +112,7 @@ def already_running(name):
 
 
 # ------------------------------------------------------------------ janelas
-COR_BORDA = "#e0182d"      # borda da janela no Windows 11 (segue a cor do tema; o app troca no inicio)
+COR_BORDA = "#ff4417"      # borda da janela no Windows 11 (segue a cor do tema; o app troca no inicio)
 
 
 def _colorref(hexcor):

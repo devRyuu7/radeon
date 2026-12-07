@@ -16,11 +16,11 @@ ESPACO = 10
 
 TIPOS = {                  # cor de destaque, simbolo, rotulo
     "ok": ("#22dd55", "✔", "ENTREGA"),
-    "pergunta": ("#e0182d", "?", "CONFIRMAR"),
+    "pergunta": ("#ff4417", "?", "CONFIRMAR"),
     "rank": ("#ffcc33", "▲", "RANKING"),
     "aviso": ("#ff9f1a", "!", "AVISO"),
-    "info": ("#e0182d", "i", "RADEON"),
-    "voz": ("#ff4d5e", "◉", "FALANDO"),
+    "info": ("#ff4417", "i", "RADEON"),
+    "voz": ("#ff7046", "◉", "FALANDO"),
 }
 
 
@@ -72,8 +72,8 @@ class _Popup:
         U = mgr.ui
         self.mgr, self.tag, self.ao_clicar = mgr, tag, ao_clicar
         self.cor, simbolo, rotulo = TIPOS.get(tipo, TIPOS["info"])
-        if self.cor in ("#e0182d", "#ff4d5e"):             # vermelho padrao -> cor do tema
-            self.cor = U.RED if self.cor == "#e0182d" else U.ACCENT_TXT
+        if self.cor in ("#ff4417", "#ff7046"):             # vermelho padrao -> cor do tema
+            self.cor = U.RED if self.cor == "#ff4417" else U.ACCENT_TXT
         self.total = self.resta = max(2.0, float(timeout or 8))
         self.fechando, self.x, self.y, self.ty, self.alpha = False, None, None, None, 0.0
         self.desliza = 34

@@ -501,7 +501,7 @@ class AmigosPanel:
 
     def _titulo(self, txt):
         U = self.ui
-        tk.Label(self.lista, text="▸ " + txt, bg=U.BG, fg=U.ACCENT_TXT, font=(U.MONO, 8, "bold"),
+        tk.Label(self.lista, text="✛  " + txt, bg=U.BG, fg=U.ACCENT_TXT, font=(U.MONO, 8, "bold"),
                  anchor="w").pack(fill="x", pady=(4, 6))
 
     def _avatar(self, master, x, size, bg, status=None):

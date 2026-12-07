@@ -13,8 +13,8 @@ import tkinter as tk
 PASTA = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("C3D_DATA_DIR") or PASTA
 
-BG, CARD, LINE = "#0b0b0d", "#151518", "#2a2a30"
-RED, TXT, MUTED, OK, AMARELO = "#e0182d", "#f2f2f2", "#8a8a93", "#3ddc84", "#ffb020"
+BG, CARD, LINE = "#0c0c0e", "#1a1a1c", "#3a3a3f"
+RED, TXT, MUTED, OK, AMARELO = "#ff4417", "#dcdcdc", "#8c8c92", "#3ddc84", "#ffb020"
 try:                                   # cor do tema escolhida em Ajustes > Aparencia
     with open(os.path.join(DATA_DIR, "config.json"), encoding="utf-8") as _f:
         _tema = str(json.load(_f).get("tema_cor") or "").strip().lower()
@@ -72,7 +72,7 @@ class Carregamento:
         topo.pack(anchor="w", padx=28, pady=(22, 0))
         tk.Label(topo, text="RADE", bg=BG, fg=TXT, font=(NUM_FONT, 30, "bold"), bd=0, padx=0).pack(side="left")
         tk.Label(topo, text="ON", bg=BG, fg=RED, font=(NUM_FONT, 30, "bold"), bd=0, padx=0).pack(side="left")
-        tk.Label(box, text="▸ FOCO NO BLENDER · COMISSÕES · RANKING", bg=BG, fg=MUTED,
+        tk.Label(box, text="✛  FOCO NO BLENDER · COMISSÕES · RANKING", bg=BG, fg=MUTED,
                  font=(MONO, 8)).pack(anchor="w", padx=30)
 
         lista = tk.Frame(box, bg=BG)

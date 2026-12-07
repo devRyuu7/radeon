@@ -44,19 +44,19 @@ ADDON_FILE = os.path.join(BASE_DIR, "comissoes_addon.py")
 HOTKEY = (0x11, 0x12, 0x10, 0x43)       # Ctrl + Alt + Shift + C
 HOTKEY_TXT = "Ctrl+Alt+Shift+C"
 
-# tema (mesmo do auto_barra)
-BG = "#0b0b0d"
-CARD = "#151518"
-CARD2 = "#1d1d21"
-LINE = "#2a2a30"
-RED = "#e0182d"
-RED_DARK = "#8a0f1c"
-RED_HOVER = "#ff2a40"
+# tema: techno/street (carvao, linhas finas, cruzinhas, laranja-vermelho)
+BG = "#0c0c0e"
+CARD = "#1a1a1c"
+CARD2 = "#242427"
+LINE = "#3a3a3f"
+RED = "#ff4417"
+RED_DARK = "#a32a0c"
+RED_HOVER = "#ff6a3d"
 GREEN = "#22dd55"
 ORANGE = "#ff9f1a"
 GOLD = "#ffcc33"
-TXT = "#f2f2f2"
-MUTED = "#8a8a93"
+TXT = "#dcdcdc"
+MUTED = "#8c8c92"
 FONT = "Segoe UI"
 
 
@@ -83,6 +83,15 @@ if TEMA:
     RED_DARK = _misturar(TEMA, "#000000", 0.4)
     RED_HOVER = _misturar(TEMA, "#ffffff", 0.18)
 winapi.definir_cor_borda(RED)          # borda das janelas no Windows 11 na cor do tema
+
+# menu: categorias -> abas (a ordem aqui e a dos atalhos Ctrl+1..8)
+CATEGORIAS = (("trabalho", "TRABALHO", (("foco", "Foco"), ("fila", "Fila"), ("hoje", "Hoje e metas"),
+                                        ("hist", "Histórico"))),
+              ("social", "SOCIAL", (("rank", "Ranking"), ("amigos", "Amigos"))),
+              ("conta", "CONTA", (("perfil", "Meu perfil"), ("ajustes", "Ajustes"))))
+ABAS = [a for _c, _n, abas in CATEGORIAS for a in abas]
+ABAS_DA = {c: [k for k, _n in abas] for c, _n, abas in CATEGORIAS}
+CATEGORIA_DE = {k: c for c, ks in ABAS_DA.items() for k in ks}
 
 DIAS_SEMANA = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
 MODO_TXT = {"perguntar": "perguntar", "auto": "concluir sozinho", "ignorar": "ignorar"}
@@ -181,20 +190,24 @@ class Bar(tk.Canvas):
 
 
 NUM_FONT = "Bahnschrift"           # numeros de cronometro (tabular, estilo DIN)
-TITLE_FONT = "Segoe UI Semibold"
-ACCENT_TXT = _misturar(RED, "#ffffff", 0.3) if TEMA else "#ff4d5e"   # destaque claro p/ texto pequeno
-RED_BG = _misturar(RED, "#0b0b0d", 0.86)       # fundo escuro tingido com a cor do tema (alertas)
-RED_APAGADO = _misturar(RED, "#0b0b0d", 0.62)  # barra "dia sem meta" / contornos de perigo
-BORDER = "#24242a"
-SURFACE = "#101013"
+TITLE_FONT = "Bahnschrift SemiBold"
+LABEL_FONT = "Bahnschrift"              # rotulos, abas e botoes em CAIXA ALTA
+ACCENT_TXT = _misturar(RED, "#ffffff", 0.3) if TEMA else "#ff7046"   # destaque claro p/ texto pequeno
+RED_BG = _misturar(RED, "#0c0c0e", 0.86)       # fundo escuro tingido com a cor do tema (alertas)
+RED_APAGADO = _misturar(RED, "#0c0c0e", 0.62)  # barra "dia sem meta" / contornos de perigo
+BORDER = "#2e2e33"
+SURFACE = "#141416"
+CRUZ = "#6e6e75"                           # cruzinhas e linhas de enfeite
 TINT = {"ativo": ("#0e2616", GREEN), "ocioso": ("#2b1d08", ORANGE), "fora": ("#1d1d21", MUTED),
         "sem_comissao": ("#1d1d21", MUTED), "alerta": (RED_BG, ACCENT_TXT),
         "distraido": (RED_BG, ACCENT_TXT)}
-AVATAR_COLORS = ["#e0182d", "#ff7a1a", "#c2185b", "#7c4dff", "#00a88f", "#2979ff", "#b8860b"]
+AVATAR_COLORS = ["#ff4417", "#ff7a1a", "#c2185b", "#7c4dff", "#00a88f", "#2979ff", "#b8860b"]
 
 
 def rounded_rect(cv, x1, y1, x2, y2, r, **kw):
-    r = max(0, min(r, (x2 - x1) / 2, (y2 - y1) / 2))
+    r = max(0, min(r, 2, (x2 - x1) / 2, (y2 - y1) / 2))      # visual reto (techno): no maximo 2 px
+    if r <= 0:
+        return cv.create_rectangle(x1, y1, x2, y2, **{k: v for k, v in kw.items() if k != "smooth"})
     pts = [x1 + r, y1, x2 - r, y1, x2, y1, x2, y1 + r, x2, y2 - r, x2, y2, x2 - r, y2, x1 + r, y2,
            x1, y2, x1, y2 - r, x1, y1 + r, x1, y1]
     return cv.create_polygon(pts, smooth=True, **kw)
@@ -204,6 +217,13 @@ def walk(widget):
     yield widget
     for ch in widget.winfo_children():
         yield from walk(ch)
+
+
+def cruz(cv, x, y, r=4, cor=None, tags=""):
+    """Cruzinha de enfeite (+ com ponto no meio), igual aos posters techno."""
+    cor = cor or CRUZ
+    cv.create_line(x - r, y, x + r + 1, y, fill=cor, tags=tags)
+    cv.create_line(x, y - r, x, y + r + 1, fill=cor, tags=tags)
 
 
 class RoundCard(tk.Canvas):
@@ -236,11 +256,12 @@ class RoundCard(tk.Canvas):
         self.delete("shape")
         rounded_rect(self, 1, 1, w - 2, h - 2, self.r, fill=self.fill, outline=self.border or self.fill,
                      width=1, tags="shape")
-        if self.hud:      # cantoneiras estilo HUD
-            k, L = 7, 18
-            for (x, y, dx, dy) in ((k, k, 1, 1), (w - k - 1, k, -1, 1), (k, h - k - 1, 1, -1),
-                                   (w - k - 1, h - k - 1, -1, -1)):
-                self.create_line(x, y + dy * L, x, y, x + dx * L, y, fill=RED, width=2, tags="shape")
+        if self.hud:      # cruzinhas nos cantos + risco na cor do tema (estilo poster techno)
+            cruz(self, 10, 10, tags="shape")
+            cruz(self, w - 11, 10, tags="shape")
+            cruz(self, 10, h - 11, tags="shape")
+            cruz(self, w - 11, h - 11, tags="shape")
+            self.create_line(20, 1, 64, 1, fill=RED, width=3, tags="shape")
         self.tag_lower("shape")
         kw = {"width": max(1, w - 2 * self.padx)}
         if self.stretch:
@@ -263,13 +284,22 @@ class RoundCard(tk.Canvas):
                 pass
 
 
+def _caixa(t):
+    """CAIXA ALTA nos botoes (sem mexer em @usuario, links e emojis)."""
+    t = str(t)
+    return t if ("@" in t or "://" in t) else t.upper()
+
+
 class PillButton(tk.Canvas):
     """Botao arredondado (preenchido ou so com contorno)."""
 
     def __init__(self, master, text, command=None, bg=RED, hover=RED_HOVER, fg="white", font=(FONT, 10, "bold"),
                  padx=16, pady=8, radius=10, outer=CARD, outline=None, width=None):
+        font = tuple(font)
+        if font and font[0] in (FONT, "Segoe UI Semibold"):     # botoes no estilo techno
+            font = ("Bahnschrift SemiBold",) + font[1:2] + tuple(x for x in font[2:] if x != "bold")
         self.font = tkfont.Font(font=font)
-        w = width or self.font.measure(text) + 2 * padx
+        w = width or self.font.measure(_caixa(text)) + 2 * padx
         h = self.font.metrics("linespace") + 2 * pady
         super().__init__(master, width=w, height=h, bg=outer, highlightthickness=0,
                          cursor="hand2" if command else "arrow")
@@ -287,7 +317,7 @@ class PillButton(tk.Canvas):
         w, h = int(self.cget("width")), int(self.cget("height"))
         rounded_rect(self, 1, 1, w - 1, h - 1, self.radius, fill=self._cur, outline=self.outline or self._cur,
                      width=1, tags="bgr")
-        self.create_text(w / 2, h / 2, text=self.text, fill=self.fg, font=self.font, tags="txt")
+        self.create_text(w / 2, h / 2, text=_caixa(self.text), fill=self.fg, font=self.font, tags="txt")
 
     def _paint(self, color):
         self._cur = color
@@ -303,7 +333,7 @@ class PillButton(tk.Canvas):
     def set_text(self, text):
         if text != self.text:
             self.text = text
-            w = self.font.measure(text) + 2 * self.padx
+            w = self.font.measure(_caixa(text)) + 2 * self.padx
             self.configure(width=max(w, 10))
             self.draw()
 
@@ -313,7 +343,7 @@ def chip(master, text, fg=MUTED, bg=CARD2, outer=CARD, size=8, padx=9, pady=3):
                       radius=9, outer=outer)
 
 
-MONO = "Cascadia Mono"
+MONO = "Bahnschrift"                # rotulos pequenos (antes Cascadia Mono)
 
 
 def mix(c1, c2, a):
@@ -631,7 +661,7 @@ def card(master, title, pack=True):
     f = tk.Frame(master, bg=CARD, padx=12, pady=10)
     if pack:
         f.pack(fill="x", padx=12, pady=(0, 10))
-    tk.Label(f, text=title, bg=CARD, fg=RED, font=(FONT, 9, "bold")).pack(anchor="w")
+    tk.Label(f, text=title.upper(), bg=CARD, fg=RED, font=(LABEL_FONT, 9, "bold")).pack(anchor="w")
     return f
 
 
@@ -675,7 +705,7 @@ def instalar_sdk_claude():
 
 # ---- componentes do visual novo (abas Fila / Hoje / Historico / Ajustes)
 def kicker(master, text, bg=CARD, fg=ACCENT_TXT):
-    return tk.Label(master, text="▸ " + text, bg=bg, fg=fg, font=(MONO, 8, "bold"))
+    return tk.Label(master, text="✛  " + text.upper(), bg=bg, fg=fg, font=(LABEL_FONT, 9, "bold"))
 
 
 def panel(master, title, sub="", stretch=False, hud=False, padx=18, pady=14):
@@ -1137,6 +1167,7 @@ class App:
         self.projetos = core.Projetos(os.path.join(DATA_DIR, "projetos.json"))   # horas por projeto pessoal
         self._bst, self._bst_lido, self._proj_last = None, None, None
         self.rank_panel = None                             # aba Ranking (montada na 1a vez que abre)
+        self.perfil_panel = None                           # aba Perfil (idem, mesma classe em modo "perfil")
         self.amigos_panel = None                           # aba Amigos (idem)
         self.servidor_dir = os.path.join(BASE_DIR, "servidor")
         self.gate = None                                   # tela de login (cobre o app ate entrar)
@@ -1249,12 +1280,13 @@ class App:
             self.gate = None
         self.root.title("RADEON")
         self.overlay.show(bool(self.cfg.get("overlay_visivel", True)))
-        if self.rank_panel is not None:
-            self.rank_panel.perfil = perfil
-            if self.tab == "rank":
-                self.rank_panel.tela_ranking()
-            else:
-                self.rank_panel.tela = None
+        for k, pn in (("rank", self.rank_panel), ("perfil", self.perfil_panel)):
+            if pn is not None:
+                pn.perfil = perfil
+                if self.tab == k:
+                    pn.mostrar()
+                else:
+                    pn.tela = None
         self.log(f"Entrou como @{perfil.get('usuario', '')}.")
         self.root.after(900, lambda: self.ola_dono(perfil))
         self.rank.agora()
@@ -1268,6 +1300,8 @@ class App:
     def _rank_wheel(self, e):
         if self.tab == "rank" and self.rank_panel is not None:
             self.rank_panel.rodinha(e)
+        elif self.tab == "perfil" and self.perfil_panel is not None:
+            self.perfil_panel.rodinha(e)
         elif self.tab == "amigos" and self.amigos_panel is not None:
             self.amigos_panel.rodinha(e)
 
@@ -1447,14 +1481,14 @@ class App:
         self.head = head
         root.bind("<Configure>", self._ao_redimensionar, add="+")
         logo = tk.Canvas(head, width=30, height=30, bg=BG, highlightthickness=0)
-        logo.create_oval(2, 2, 28, 28, outline=RED, width=3)
-        logo.create_line(15, 15, 15, 7, fill=TXT, width=2, capstyle="round")
-        logo.create_line(15, 15, 21, 15, fill=TXT, width=2, capstyle="round")
-        logo.pack(side="left", padx=(0, 8))
-        tk.Label(head, text="RADE", bg=BG, fg=TXT, font=(NUM_FONT, 17, "bold"), padx=0, bd=0).pack(side="left")
-        tk.Label(head, text="ON", bg=BG, fg=RED, font=(NUM_FONT, 17, "bold"), padx=0, bd=0).pack(side="left")
-        tk.Label(head, text="comissões 3d", bg=BG, fg="#5a5a63", font=(MONO, 8)).pack(side="left", padx=(10, 0),
-                                                                                     pady=(6, 0))
+        logo.create_oval(3, 3, 27, 27, outline=TXT, width=2)          # globo de arame
+        logo.create_oval(10, 3, 20, 27, outline=TXT, width=2)
+        logo.create_line(3, 15, 27, 15, fill=RED, width=2)
+        logo.pack(side="left", padx=(0, 10))
+        tk.Label(head, text="RADE", bg=BG, fg=TXT, font=(NUM_FONT, 18, "bold"), padx=0, bd=0).pack(side="left")
+        tk.Label(head, text="ON", bg=BG, fg=RED, font=(NUM_FONT, 18, "bold"), padx=0, bd=0).pack(side="left")
+        tk.Label(head, text="COMISSÕES\n3D", bg=BG, fg="#5a5a63", font=(LABEL_FONT, 7), justify="left").pack(
+            side="left", padx=(12, 0))
         PillButton(head, "Sair", self.quit, bg=CARD2, hover=LINE, fg=TXT, font=(FONT, 9, "bold"), padx=12, pady=5,
                    outer=BG).pack(side="right")
         PillButton(head, "◉ Conversar", lambda: self.comp.abrir_conversa(), font=(FONT, 9, "bold"), padx=12, pady=5,
@@ -1465,22 +1499,39 @@ class App:
         self.pres_lbl.pack(side="right", padx=(0, 14))
         self.pres_lbl.bind("<Button-1>", self.menu_presenca)
 
+        # categorias:  ✛ ──  01 TRABALHO   02 SOCIAL   03 CONTA  ──────── ✛
+        cats = tk.Frame(root, bg=BG, padx=18)
+        cats.pack(fill="x", pady=(2, 0))
+        tk.Label(cats, text="✛", bg=BG, fg=CRUZ, font=(LABEL_FONT, 10)).pack(side="left")
+        tk.Frame(cats, bg=LINE, height=1, width=26).pack(side="left", padx=(6, 12))
+        self.cat_btns = {}
+        for i, (cat, nome, _abas) in enumerate(CATEGORIAS):
+            lbl = tk.Label(cats, text=f"{i + 1:02d}  {nome}", bg=BG, fg=MUTED, font=(LABEL_FONT, 11, "bold"),
+                           cursor="hand2")
+            lbl.pack(side="left", padx=(0, 22))
+            lbl.bind("<Button-1>", lambda e, c=cat: self.show_tab(self._ultima_aba.get(c) or ABAS_DA[c][0]))
+            lbl.bind("<Enter>", lambda e, l=lbl: l.configure(fg=TXT))
+            lbl.bind("<Leave>", lambda e, c=cat, l=lbl: l.configure(fg=RED if self._cat == c else MUTED))
+            self.cat_btns[cat] = lbl
+        tk.Label(cats, text="✛", bg=BG, fg=CRUZ, font=(LABEL_FONT, 10)).pack(side="right")
+        tk.Label(cats, text="CTRL+1…8", bg=BG, fg="#4a4a52", font=(LABEL_FONT, 8)).pack(side="right", padx=(10, 6))
+        tk.Frame(cats, bg=LINE, height=1).pack(side="left", fill="x", expand=True)
+        self._cat = None
+        self._ultima_aba = {}
+
         tabs = tk.Frame(root, bg=BG, padx=18)
-        tabs.pack(fill="x")
+        tabs.pack(fill="x", pady=(10, 0))
         tk.Frame(root, bg=BORDER, height=1).pack(fill="x", padx=18, pady=(0, 12))
+        self.tab_bar = tabs
         self.tab_btns = {}
         self.tab_frames = {}
-        for i, (key, label) in enumerate((("foco", "Foco"), ("fila", "Fila"), ("hoje", "Hoje e metas"),
-                                          ("hist", "Histórico"), ("ajustes", "Ajustes"), ("rank", "Ranking"),
-                                          ("amigos", "Amigos"))):
-            lbl = tk.Label(tabs, text=label, bg=BG, fg=MUTED, font=(FONT, 10, "bold"), cursor="hand2")
-            lbl.pack(side="left", padx=(0, 24), pady=(0, 9))
+        for key, label in ABAS:
+            lbl = tk.Label(tabs, text=label.upper(), bg=BG, fg=MUTED, font=(LABEL_FONT, 10), cursor="hand2")
             lbl.bind("<Button-1>", lambda e, k=key: self.show_tab(k))
             lbl.bind("<Enter>", lambda e, l=lbl: l.configure(fg=TXT))
             lbl.bind("<Leave>", lambda e, k=key, l=lbl: l.configure(fg=TXT if self.tab == k else MUTED))
             self.tab_btns[key] = lbl
             self.tab_frames[key] = tk.Frame(root, bg=BG)
-        tk.Label(tabs, text="Ctrl+1…7", bg=BG, fg="#4a4a52", font=(MONO, 8)).pack(side="right", pady=(0, 9))
         self.tab_ind = tk.Frame(tabs, bg=RED, height=3)
         self._ind = None
         self._ind_target = None
@@ -1505,7 +1556,7 @@ class App:
         root.bind("<Control-Return>", lambda e: self.concluir_atual("atalho"))
         root.bind("<Control-r>", self.open_ranking)
         root.bind("<Control-R>", self.open_ranking)
-        for i, k in enumerate(("foco", "fila", "hoje", "hist", "ajustes", "rank", "amigos")):
+        for i, (k, _n) in enumerate(ABAS):
             root.bind(f"<Control-Key-{i + 1}>", lambda e, k=k: self.show_tab(k))
         root.bind("<MouseWheel>", self._rank_wheel, add="+")
 
@@ -1579,10 +1630,21 @@ class App:
             self.sons.play("clique")
         if self.tab:
             self.tab_frames[self.tab].pack_forget()
-            self.tab_btns[self.tab].configure(fg=MUTED)
+            self.tab_btns[self.tab].configure(fg=MUTED, font=(LABEL_FONT, 10))
+        cat = CATEGORIA_DE[key]
+        if cat != self._cat:                    # trocou de categoria: mostra as abas dela
+            self._cat = cat
+            for c, l in self.cat_btns.items():
+                l.configure(fg=RED if c == cat else MUTED)
+            for l in self.tab_btns.values():
+                l.pack_forget()
+            for k in ABAS_DA[cat]:
+                self.tab_btns[k].pack(side="left", padx=(0, 26), pady=(0, 9))
+            self._ind = None
+        self._ultima_aba[cat] = key
         self.tab = key
         self.tab_frames[key].pack(fill="both", expand=True)
-        self.tab_btns[key].configure(fg=TXT)
+        self.tab_btns[key].configure(fg=TXT, font=(LABEL_FONT, 10, "bold"))
         self.slide_tab_indicator()
         self.refresh_all()
         if key == "rank":
@@ -1590,6 +1652,12 @@ class App:
                 self.rank_panel = rank_ui.RankPanel(self, sys.modules[__name__], self.tab_frames["rank"])
             else:
                 self.rank_panel.ao_mostrar()
+        elif key == "perfil":
+            if self.perfil_panel is None:
+                self.perfil_panel = rank_ui.RankPanel(self, sys.modules[__name__], self.tab_frames["perfil"],
+                                                      modo="perfil")
+            else:
+                self.perfil_panel.ao_mostrar()
         elif key == "amigos":
             if self.amigos_panel is None:
                 self.amigos_panel = amigos_ui.AmigosPanel(self, sys.modules[__name__], self.tab_frames["amigos"])
@@ -1719,7 +1787,7 @@ class App:
                                wraplength=460)
         self.f_desc.pack(fill="x")
 
-        self.f_kicker = tk.Label(left, text="▸ TEMPO NESTA COMISSÃO", bg=CARD, fg=ACCENT_TXT, font=(MONO, 8, "bold"))
+        self.f_kicker = tk.Label(left, text="✛  TEMPO NESTA COMISSÃO", bg=CARD, fg=ACCENT_TXT, font=(LABEL_FONT, 9, "bold"))
         self.f_kicker.pack(anchor="w", pady=(10, 0))
         self.f_clock = Clock(left, size=44)
         self.f_clock.pack(anchor="w", pady=(0, 4))
@@ -2712,7 +2780,7 @@ class App:
         cores = tk.Frame(c, bg=CARD)
         cores.pack(fill="x", pady=(8, 0))
         self.cor_canvases = []
-        for cor in ("#e0182d", "#ff7a1a", "#e91e8c", "#7c4dff", "#2979ff", "#00b8d4", "#00c26e", "#ffcc33"):
+        for cor in ("#ff4417", "#ff7a1a", "#e91e8c", "#7c4dff", "#2979ff", "#00b8d4", "#00c26e", "#ffcc33"):
             sw = tk.Canvas(cores, width=26, height=26, bg=CARD, highlightthickness=0, cursor="hand2")
             sw.pack(side="left", padx=(0, 6))
             sw.bind("<Button-1>", lambda e, cor=cor: self.set_tema_cor(cor))
@@ -2765,18 +2833,18 @@ class App:
         self.paint_addon_status()
 
     def paint_tema(self):
-        atual = (self.cfg.get("tema_cor") or "#e0182d").lower()
+        atual = (self.cfg.get("tema_cor") or "#ff4417").lower()
         for sw, cor in self.cor_canvases:
             sw.delete("all")
             if cor == atual:
                 sw.create_oval(1, 1, 25, 25, outline=TXT, width=2)
             sw.create_oval(5, 5, 21, 21, fill=cor, outline="")
-        if atual != (TEMA or "#e0182d"):
+        if atual != (TEMA or "#ff4417"):
             self.tema_msg.configure(text="Cor nova salva: reabra o RADEON para aplicar em tudo.", fg=GOLD)
 
     def set_tema_cor(self, cor):
         cor = cor.lower()
-        self.cfg["tema_cor"] = "" if cor == "#e0182d" else cor
+        self.cfg["tema_cor"] = "" if cor == "#ff4417" else cor
         self.save_cfg()
         self.paint_tema()
         # a borda da janela e a moldura do overlay mudam na hora; o resto ao reabrir
