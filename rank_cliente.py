@@ -310,30 +310,6 @@ class Api:
     def remover_amigo(self, usuario):
         return self._req("DELETE", f"/api/v1/eu/amigos/{urllib.parse.quote(usuario)}")
 
-    def enviar_tela(self, jpeg):
-        return self._req("PUT", "/api/v1/eu/tela", raw=jpeg, ctype="image/jpeg", timeout=20)
-
-    def apagar_tela(self):
-        return self._req("DELETE", "/api/v1/eu/tela", timeout=5)
-
-    # ---- tela ao vivo
-    def quadro_amigo(self, usuario, depois, espera=12):
-        """Proximo quadro da tela do amigo (mais novo que 'depois'). -> (numero, bytes) ou None se nao chegou."""
-        st, dados, cab = self._bruto("GET", f"/api/v1/eu/amigos/{urllib.parse.quote(usuario)}/tela"
-                                            f"?depois={int(depois)}&espera={espera:g}", timeout=espera + 25)
-        if st == 204 or not dados:
-            return None
-        try:
-            n = int(cab.get("x-quadro") or 0)
-        except ValueError:
-            n = 0
-        return n, dados
-
-    def pedido_tela(self, espera=20):
-        """Espera (ate 'espera' s) algum amigo abrir a sua tela. -> True se tem alguem vendo agora."""
-        return bool(self._req("GET", f"/api/v1/eu/tela/pedido?espera={espera:g}", timeout=espera + 25)
-                    .get("ao_vivo"))
-
     def imagem(self, caminho):
         """Baixa a foto de perfil (caminho relativo vindo da API). None se nao tiver."""
         if not caminho or not caminho.startswith("/api/v1/usuarios/"):

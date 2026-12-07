@@ -62,7 +62,7 @@ DEFAULT_CFG = {
     "discord_app_id": "",              # vazio = o do atualizacao.json (app RADEON oficial)               # True = o X da janela so minimiza (padrao: fecha de verdade)
     "presenca_modo": "auto",           # auto | online | ausente | ocupado | invisivel
     "mostrar_atividade": True,         # amigos veem "Modelando no Blender"
-    "compartilhar_tela": False,        # previa da tela pros amigos (so em app de trabalho)
+    "compartilhar_tela": False,        # tela ao vivo pros amigos pelo Crystal (abre a sala ao abrir o Blender)
     "tema_cor": "",                    # cor de destaque (#rrggbb); vazio = vermelho RADEON
     "fundo_imagem": "",                # imagem de fundo/banner
     "fundo_modo": "banner",            # banner | fundo | os_dois

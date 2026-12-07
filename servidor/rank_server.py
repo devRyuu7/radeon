@@ -43,11 +43,7 @@ MAX_FOTO = 1024 * 1024
 MAX_LADO_FOTO = 2048
 MAX_CAPA = 2 * 1024 * 1024       # capa do perfil (fundo do cartao): PNG ou GIF (animado vale)
 MAX_LADO_CAPA = 4096
-MAX_TELA = 400 * 1024
-TELA_VALIDADE = 180          # segundos: previa da tela mais velha que isso nao aparece
-ASSISTINDO_S = 8             # sem pedir quadro por esse tempo = ninguem mais assistindo (o app para de mandar)
-PRONTA_S = 60                # o app que compartilha pergunta "tem alguem vendo?" (espera longa) pelo menos nesse ritmo
-ESPERA_MAX = 25              # segundos que um pedido de espera longa pode ficar parado no servidor
+CRYSTAL = "https://crystal.lat/watch/"     # tela ao vivo: sala privada de cada um no Crystal (video direto P2P)
 ONLINE_ATE = 90              # segundos sem sinal = offline
 STATUS = ("online", "ausente", "ocupado", "invisivel")
 MAX_AMIGOS = 200
@@ -99,6 +95,9 @@ CREATE TABLE IF NOT EXISTS amizades(
   estado TEXT NOT NULL DEFAULT 'pendente', criado TEXT NOT NULL,
   PRIMARY KEY(de_id, para_id));
 CREATE INDEX IF NOT EXISTS amizades_para ON amizades(para_id);
+CREATE TABLE IF NOT EXISTS salas(
+  usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
+  sala TEXT UNIQUE NOT NULL);
 CREATE TABLE IF NOT EXISTS capas(
   usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
   dados BLOB NOT NULL, tipo TEXT NOT NULL, ver INTEGER NOT NULL DEFAULT 1);
@@ -137,28 +136,8 @@ def hash_senha(senha, sal):
     return hashlib.pbkdf2_hmac("sha256", senha.encode(), sal, PBKDF2_ITER)
 
 
-def _tam_jpeg(d):
-    i = 2
-    while i + 9 < len(d):
-        if d[i] != 0xFF:
-            return 0, 0
-        marca = d[i + 1]
-        if marca in (0xD8, 0x01) or 0xD0 <= marca <= 0xD7:
-            i += 2
-            continue
-        tam = int.from_bytes(d[i + 2:i + 4], "big")
-        if marca in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
-            return int.from_bytes(d[i + 7:i + 9], "big"), int.from_bytes(d[i + 5:i + 7], "big")
-        i += 2 + tam
-    return 0, 0
-
-
-def tipo_imagem(dados, jpeg=False):
-    """PNG e GIF (o app em tkinter mostra os dois sem bibliotecas extras); JPEG so quando jpeg=True (previa da tela).
-    Retorna (mime, largura, altura)."""
-    if jpeg and dados[:3] == b"\xff\xd8\xff":
-        w, h = _tam_jpeg(dados)
-        return ("image/jpeg", w, h) if w and h else (None, 0, 0)
+def tipo_imagem(dados):
+    """PNG e GIF (o app em tkinter mostra os dois sem bibliotecas extras). Retorna (mime, largura, altura)."""
     if dados[:8] == b"\x89PNG\r\n\x1a\n" and dados[12:16] == b"IHDR":
         return "image/png", int.from_bytes(dados[16:20], "big"), int.from_bytes(dados[20:24], "big")
     if dados[:6] in (b"GIF87a", b"GIF89a"):
@@ -224,13 +203,7 @@ class Servico:
         self.db = banco.abrir(arquivo_db)
         self.db.executescript(SCHEMA)
         self.falhas = {}          # ip -> [tempos de login errado]
-        self.telas = {}           # usuario_id -> (bytes, mime, quando)  (so na memoria: e uma previa ao vivo)
-        # tela AO VIVO: quem assiste pede o proximo quadro; quem compartilha so manda quadros enquanto alguem assiste
-        self.tela_cond = threading.Condition()
-        self.tela_seq = {}        # usuario_id -> numero do ultimo quadro
-        self.assistindo = {}      # usuario_id (quem compartilha) -> ultima vez que um amigo pediu quadro
-        self.tela_pronta = {}     # usuario_id -> ultima vez que o app dele perguntou se tem alguem vendo
-        self._ver_tela_ok = {}    # (quem ve, usuario) -> (id do amigo, quando conferiu)
+        self.salas = {}           # usuario_id -> link da sala no Crystal (cache do banco)
         self.sessoes = {}         # hash do token -> (linha, tipo, guardado_em, usado_gravado_em)
         self.fala = fala.Fala("")  # main() liga com a chave do Fish (FISH_API_KEY)
         self.supabase_url = ""     # main() preenche (link /baixar do instalador)
@@ -264,6 +237,7 @@ class Servico:
         d["discord_webhook_configurado"] = bool(u["discord_webhook"])   # o link nunca volta pela API
         d["avisar_discord"] = bool(u["avisar_discord"])
         d["capa"] = self.capa_url(u)
+        d["sala"] = self.sala(u["id"])
         return d
 
     def _novo_token(self, uid, tipo, nome=""):
@@ -481,10 +455,11 @@ class Servico:
             for sql in ("DELETE FROM tokens WHERE usuario_id=?", "DELETE FROM stats WHERE usuario_id=?",
                         "DELETE FROM entrada WHERE usuario_id=?", "DELETE FROM dias WHERE usuario_id=?",
                         "DELETE FROM presenca WHERE usuario_id=?", "DELETE FROM capas WHERE usuario_id=?",
+                        "DELETE FROM salas WHERE usuario_id=?",
                         "DELETE FROM amizades WHERE de_id=? OR para_id=?", "DELETE FROM usuarios WHERE id=?"):
                 self.db.execute(sql, (uid,) * sql.count("?"))
             self.db.commit()
-        self.telas.pop(uid, None)
+        self.salas.pop(uid, None)
         return {"ok": True}
 
     # ---- tokens de API (para bots, sites, planilhas...)
@@ -587,25 +562,18 @@ class Servico:
         self._q("INSERT INTO presenca(usuario_id, status, atividade, visto) VALUES(?,?,?,?) "
                 "ON CONFLICT(usuario_id) DO UPDATE SET status=excluded.status, atividade=excluded.atividade, "
                 "visto=excluded.visto", (u["id"], st, json.dumps(ativ, ensure_ascii=False), time.time()))
-        if st == "invisivel" or not ativ.get("tela"):
-            self._parar_tela(u["id"])
         d = self.amigos(u)
         d["eu"] = {"status": st}
         return d
 
     def ficar_offline(self, u):
         self._q("UPDATE presenca SET visto=0 WHERE usuario_id=?", (u["id"],))
-        self._parar_tela(u["id"])
         return {"ok": True}
 
     # ---- amigos
     def _amizade(self, a, b):
         return self._q("SELECT * FROM amizades WHERE (de_id=? AND para_id=?) OR (de_id=? AND para_id=?)",
                        (a, b, b, a), um=True)
-
-    def _sao_amigos(self, a, b):
-        r = self._amizade(a, b)
-        return bool(r and r["estado"] == "aceita")
 
     def amigos(self, u):
         uid = u["id"]
@@ -628,13 +596,10 @@ class Servico:
                 ativ = json.loads(r["atividade"] or "{}") if st != "offline" else {}
             except ValueError:
                 ativ = {}
-            t = self.telas.get(r["id"])
-            pronta = agora_t - self.tela_pronta.get(r["id"], 0) <= PRONTA_S
-            tem_tela = bool(st != "offline" and ativ.get("tela")
-                            and ((t and agora_t - t[2] <= TELA_VALIDADE) or pronta))
+            tem_tela = bool(st != "offline" and ativ.get("tela"))      # transmitindo no Crystal agora
             ativ.pop("tela", None)
             visto = float(r["visto"] or 0)
-            amigos.append({**base, "status": st, "atividade": ativ, "tela": tem_tela,
+            amigos.append({**base, "status": st, "atividade": ativ, "tela": tem_tela, "sala": self.sala(r["id"]),
                            "visto_ha_seg": int(agora_t - visto) if visto else None})
         ordem = {"online": 0, "ocupado": 1, "ausente": 2, "offline": 3}
         amigos.sort(key=lambda a: (ordem.get(a["status"], 9), a["nome"].lower()))
@@ -679,83 +644,18 @@ class Servico:
                     (u["id"], x["id"], x["id"], u["id"]))
         return {"ok": True}
 
-    # ---- previa da tela (so amigos veem; o app so manda com a opcao ligada e com app de trabalho na frente)
-    def salvar_tela(self, u, dados):
-        if not dados:
-            raise ApiErro(400, "Mande a imagem no corpo da requisição.")
-        if len(dados) > MAX_TELA:
-            raise ApiErro(413, "Prévia grande demais (máximo 400 KB).")
-        mime, w, h = tipo_imagem(dados, jpeg=True)
-        if not mime or not (1 <= w <= 1920 and 1 <= h <= 1920):
-            raise ApiErro(415, "A prévia precisa ser JPEG/PNG de até 1920 px.")
-        with self.tela_cond:
-            self.telas[u["id"]] = (bytes(dados), mime, time.time())
-            self.tela_seq[u["id"]] = self.tela_seq.get(u["id"], 0) + 1
-            self.tela_cond.notify_all()
-        return {"ok": True, "ao_vivo": self._sendo_assistido(u["id"])}
-
-    def apagar_tela(self, u):
-        self._parar_tela(u["id"])
-        return {"ok": True}
-
-    def _parar_tela(self, uid):
-        with self.tela_cond:
-            self.telas.pop(uid, None)
-            self.tela_pronta.pop(uid, None)
-            self.tela_cond.notify_all()
-
-    def _sendo_assistido(self, uid):
-        return time.time() - self.assistindo.get(uid, 0) <= ASSISTINDO_S
-
-    def pedido_tela(self, u, espera):
-        """O app que compartilha fica esperando aqui (ate 25 s) alguem abrir a tela dele. -> {"ao_vivo": bool}"""
-        uid = u["id"]
-        fim = time.time() + max(0.0, min(float(espera or 0), ESPERA_MAX))
-        with self.tela_cond:
-            self.tela_pronta[uid] = time.time()
-            while not self._sendo_assistido(uid) and time.time() < fim:
-                self.tela_cond.wait(min(5.0, max(0.05, fim - time.time())))
-            return {"ao_vivo": self._sendo_assistido(uid)}
-
-    def _amigo_da_tela(self, u, nome):
-        """id do amigo dono da tela (conferido no banco a cada 20 s, nao a cada quadro)."""
-        chave = (u["id"], nome.lower())
-        c = self._ver_tela_ok.get(chave)
-        if c and time.time() - c[1] < 20:
-            return c[0]
-        x = self._usuario_por_nome(nome)
-        if not x or not self._sao_amigos(u["id"], x["id"]):
-            raise ApiErro(403, "Só amigos podem ver a tela.")
-        if self.status_publico(x["id"]) == "offline":
-            raise ApiErro(404, "Essa pessoa não está compartilhando a tela agora.")
-        if len(self._ver_tela_ok) > 2000:
-            self._ver_tela_ok.clear()
-        self._ver_tela_ok[chave] = (x["id"], time.time())
-        return x["id"]
-
-    def tela_de(self, u, nome, depois=None, espera=0):
-        """Quadro da tela do amigo. depois=N: espera (ate 'espera' s) chegar um quadro mais novo que N.
-        -> (bytes, mime, numero) ou None se nao chegou quadro novo a tempo."""
-        xid = self._amigo_da_tela(u, nome)
-        if depois is None:
-            espera = max(float(espera or 0), 4)   # app antigo: espera um pouco o app do amigo mandar o 1o quadro
-        fim = time.time() + max(0.0, min(float(espera or 0), ESPERA_MAX))
-        with self.tela_cond:
-            self.assistindo[xid] = time.time()
-            self.tela_cond.notify_all()           # acorda o app do amigo: alguem esta vendo
-            while True:
-                t = self.telas.get(xid)
-                seq = self.tela_seq.get(xid, 0)
-                ativa = (t and time.time() - t[2] <= TELA_VALIDADE) or \
-                    time.time() - self.tela_pronta.get(xid, 0) <= PRONTA_S
-                if not ativa:
-                    raise ApiErro(404, "Essa pessoa não está compartilhando a tela agora.")
-                if t and (depois is None or seq > depois):
-                    return t[0], t[1], seq
-                if time.time() >= fim:
-                    return None
-                self.tela_cond.wait(min(2.0, max(0.05, fim - time.time())))
-                self.assistindo[xid] = time.time()
+    # ---- tela ao vivo pelo Crystal (crystal.lat): o video vai direto do PC de quem mostra para quem assiste
+    def sala(self, uid):
+        """Link da sala privada da pessoa no Crystal. Criado uma vez; so ela e os amigos recebem."""
+        if uid in self.salas:
+            return self.salas[uid]
+        r = self._q("SELECT sala FROM salas WHERE usuario_id=?", (uid,), um=True)
+        if not r:
+            self._q("INSERT OR IGNORE INTO salas(usuario_id, sala) VALUES(?,?)",
+                    (uid, "priv-radeon-" + secrets.token_hex(6)))
+            r = self._q("SELECT sala FROM salas WHERE usuario_id=?", (uid,), um=True)
+        self.salas[uid] = CRYSTAL + r["sala"]
+        return self.salas[uid]
 
     # ---- estatisticas e ranking
     def salvar_stats(self, u, body):
@@ -1111,40 +1011,6 @@ def r_amigo_del(s, h, m, u):
     return s.remover_amigo(u, m.group(1))
 
 
-@rota("GET", r"/api/v1/eu/amigos/([A-Za-z0-9_.]{3,20})/tela", auth="sessao")
-def r_amigo_tela(s, h, m, u):
-    """Sem parametros: o ultimo quadro (app antigo). ?depois=N&espera=S: o proximo quadro (tela ao vivo)."""
-    q = h.query()
-    try:
-        depois = int(q["depois"]) if "depois" in q else None
-        espera = float(q.get("espera") or 0)
-    except ValueError:
-        raise ApiErro(400, "depois e espera são números.")
-    r = s.tela_de(u, m.group(1), depois, espera)
-    if r is None:
-        return ("vazio",)
-    return ("raw", r[0], r[1], {"X-Quadro": str(r[2])})
-
-
-@rota("GET", "/api/v1/eu/tela/pedido", auth="sessao")
-def r_tela_pedido(s, h, m, u):
-    try:
-        espera = float(h.query().get("espera") or 0)
-    except ValueError:
-        espera = 0
-    return s.pedido_tela(u, espera)
-
-
-@rota("PUT", "/api/v1/eu/tela", auth="sessao", muda_conta=False)
-def r_tela(s, h, m, u):
-    return s.salvar_tela(u, h.corpo)
-
-
-@rota("DELETE", "/api/v1/eu/tela", auth="sessao", muda_conta=False)
-def r_tela_del(s, h, m, u):
-    return s.apagar_tela(u)
-
-
 @rota("GET", "/api/v1/ranking", auth="opcional")
 def r_ranking(s, h, m, u):
     q = h.query()
@@ -1220,7 +1086,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiErro(400, "Mande um objeto JSON.")
         return d
 
-    def _enviar(self, status, dados, mime="application/json; charset=utf-8", extra=None):
+    def _enviar(self, status, dados, mime="application/json; charset=utf-8"):
         if not isinstance(dados, (bytes, bytearray)):
             dados = json.dumps(dados, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
@@ -1228,9 +1094,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(dados)))
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("X-Content-Type-Options", "nosniff")
-        for k, v in (extra or {}).items():
-            self.send_header(k, v)
-        if mime.startswith("image/") and "/tela" not in self.path:
+        if mime.startswith("image/"):
             self.send_header("Cache-Control", "public, max-age=3600")
         else:
             self.send_header("Cache-Control", "no-store")
@@ -1274,13 +1138,7 @@ class Handler(BaseHTTPRequestHandler):
                     if u is not None and self.command not in ("GET", "HEAD") and not getattr(fn, "so_leitura", False):
                         self.servico.esquecer_sessoes(u["id"])
                 if isinstance(res, tuple) and res and res[0] == "raw":
-                    return self._enviar(200, res[1], res[2], res[3] if len(res) > 3 else None)
-                if isinstance(res, tuple) and res and res[0] == "vazio":
-                    self.send_response(204)
-                    self.send_header("Content-Length", "0")
-                    self.send_header("Cache-Control", "no-store")
-                    self.end_headers()
-                    return None
+                    return self._enviar(200, res[1], res[2])
                 if isinstance(res, tuple) and res and res[0] == "redirect":
                     self.send_response(302)
                     self.send_header("Location", res[1])

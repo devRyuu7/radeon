@@ -22,10 +22,7 @@ import rank_server as rs  # noqa: E402
 PNG_1PX = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
                         "1f15c4890000000d49444154789c6360f8cfc0f01f0005000201e2b1a96b0000000049454e44ae426082")
 MES = rs.mes_atual()
-# JPEG minimo valido (1x1) para a previa da tela
-JPEG_1PX = base64.b64decode(
-    "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////"
-    "////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=")
+
 
 
 class Servidor(unittest.TestCase):
@@ -241,16 +238,16 @@ class Servidor(unittest.TestCase):
         st, d = self.req("PUT", "/api/v1/eu/presenca", {"status": "online", "atividade": ativ}, token=b)
         self.assertEqual((st, d["eu"]["status"], d["amigos"][0]["usuario"]), (200, "online", "lia_3d"))
         self.assertEqual(self.req("PUT", "/api/v1/eu/presenca", {"status": "dormindo"}, token=b)[0], 400)
-        self.assertEqual(self.req("PUT", "/api/v1/eu/tela", raw=b"nao e imagem", token=b,
-                                  ctype="image/jpeg")[0], 415)
-        self.assertEqual(self.req("PUT", "/api/v1/eu/tela", raw=JPEG_1PX, token=b, ctype="image/jpeg")[0], 200)
         amigo = self.req("GET", "/api/v1/eu/amigos", token=a)[1]["amigos"][0]
         self.assertEqual((amigo["status"], amigo["atividade"]["app"], amigo["atividade"]["verbo"], amigo["tela"]),
                          ("online", "Substance Painter", "pintando", True))
         self.assertNotIn("lixo", amigo["atividade"])
-        st, img = self.req("GET", "/api/v1/eu/amigos/rui_3d/tela", token=a)
-        self.assertEqual((st, img[:3]), (200, b"\xff\xd8\xff"))
-        self.assertEqual(self.req("GET", "/api/v1/eu/amigos/rui_3d/tela", token=c)[0], 403)    # nao e amigo
+        # tela ao vivo pelo Crystal: o amigo recebe o link da sala privada de b (o mesmo que b ve no proprio perfil)
+        self.assertTrue(amigo["sala"].startswith("https://crystal.lat/watch/priv-radeon-"))
+        self.assertEqual(self.req("GET", "/api/v1/eu", token=b)[1]["sala"], amigo["sala"])
+        self.assertNotEqual(self.req("GET", "/api/v1/eu", token=a)[1]["sala"], amigo["sala"])
+        self.assertNotIn("sala", self.req("GET", "/api/v1/usuarios/rui_3d")[1])           # nunca no perfil publico
+        self.assertEqual(self.req("GET", "/api/v1/eu/amigos/rui_3d/tela", token=a)[0], 404)  # rota antiga saiu
         # perfil publico mostra o status, mas nao a atividade
         pub = self.req("GET", "/api/v1/usuarios/rui_3d")[1]
         self.assertEqual(pub["status"], "online")
@@ -261,7 +258,6 @@ class Servidor(unittest.TestCase):
         self.req("PUT", "/api/v1/eu/presenca", {"status": "invisivel", "atividade": {"app": "Blender"}}, token=b)
         amigo = self.req("GET", "/api/v1/eu/amigos", token=a)[1]["amigos"][0]
         self.assertEqual((amigo["status"], amigo["atividade"], amigo["tela"]), ("offline", {}, False))
-        self.assertEqual(self.req("GET", "/api/v1/eu/amigos/rui_3d/tela", token=a)[0], 404)
         self.req("PUT", "/api/v1/eu/presenca", {"status": "online"}, token=b)
         self.assertEqual(self.req("DELETE", "/api/v1/eu/presenca", token=b)[0], 200)
         self.assertEqual(self.req("GET", "/api/v1/usuarios/rui_3d")[1]["status"], "offline")
@@ -431,50 +427,6 @@ class ServidorNaTurso(Servidor):
             self.assertEqual(fala.id_da_voz("nada aqui"), "")
         finally:
             self.serv.fala = antes
-
-    def test_15_tela_ao_vivo(self):
-        import threading as th
-        a = self.conta("vê_tela".replace("ê", "e"))
-        b = self.conta("mostra_tela")
-        self.req("POST", "/api/v1/eu/amigos", {"usuario": "mostra_tela"}, token=a)
-        self.req("POST", "/api/v1/eu/amigos/ve_tela/aceitar", token=b)
-        self.req("PUT", "/api/v1/eu/presenca", {"status": "online", "atividade": {"tela": True}}, token=b)
-        # sem ninguem vendo, a espera longa volta "ao_vivo: false"
-        st, d = self.req("GET", "/api/v1/eu/tela/pedido?espera=0.2", token=b)
-        self.assertEqual((st, d["ao_vivo"]), (200, False))
-        # o app de b ficou "pronto": a lista de amigos ja mostra a tela, mesmo sem quadro guardado
-        amigo = self.req("GET", "/api/v1/eu/amigos", token=a)[1]["amigos"][0]
-        self.assertTrue(amigo["tela"])
-        # b espera alguem; a abre a tela -> b acorda na hora com ao_vivo
-        res = {}
-        t = th.Thread(target=lambda: res.update(r=self.req("GET", "/api/v1/eu/tela/pedido?espera=8", token=b)))
-        t.start()
-        time.sleep(0.3)
-        inicio = time.time()
-        st, _ = self.req("GET", "/api/v1/eu/amigos/mostra_tela/tela?depois=0&espera=0.3", token=a)
-        self.assertEqual(st, 204)                                  # ainda nao chegou quadro
-        t.join(5)
-        self.assertTrue(res["r"][1]["ao_vivo"])
-        self.assertLess(time.time() - inicio, 3)
-        # b manda um quadro: a resposta diz que tem gente vendo; a recebe o quadro com o numero
-        st, d = self.req("PUT", "/api/v1/eu/tela", raw=JPEG_1PX, token=b, ctype="image/jpeg")
-        self.assertEqual((st, d["ao_vivo"]), (200, True))
-        r = urllib.request.Request(self.base + "/api/v1/eu/amigos/mostra_tela/tela?depois=0&espera=2",
-                                   headers={"Authorization": "Bearer " + a})
-        with urllib.request.urlopen(r, timeout=10) as resp:
-            self.assertEqual((resp.status, resp.headers["X-Quadro"], resp.read()[:3]), (200, "1", JPEG_1PX[:3]))
-        # pedir o proximo quadro espera ate ele chegar
-        res = {}
-        t = th.Thread(target=lambda: res.update(r=self.req(
-            "GET", "/api/v1/eu/amigos/mostra_tela/tela?depois=1&espera=5", token=a)))
-        t.start()
-        time.sleep(0.3)
-        self.req("PUT", "/api/v1/eu/tela", raw=JPEG_1PX, token=b, ctype="image/jpeg")
-        t.join(5)
-        self.assertEqual(res["r"][0], 200)
-        # b parou de compartilhar: 404
-        self.req("PUT", "/api/v1/eu/presenca", {"status": "online", "atividade": {}}, token=b)
-        self.assertEqual(self.req("GET", "/api/v1/eu/amigos/mostra_tela/tela?depois=2&espera=0.2", token=a)[0], 404)
 
     def test_13_atualizacao_pelo_servidor(self):
         import io, zipfile

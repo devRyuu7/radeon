@@ -28,7 +28,7 @@ import urllib.parse
 import urllib.request
 
 BUCKET = "radeon-backup"
-TABELAS = ("usuarios", "tokens", "stats", "entrada", "dias", "presenca", "amizades", "capas")
+TABELAS = ("usuarios", "tokens", "stats", "entrada", "dias", "presenca", "amizades", "capas", "salas")
 
 
 class ErroReserva(Exception):

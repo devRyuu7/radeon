@@ -8,7 +8,6 @@
 Os widgets (RoundCard, PillButton...) vem do app.py, passado como 'ui' (sem import circular).
 """
 
-import base64
 import datetime as dt
 import queue
 import threading
