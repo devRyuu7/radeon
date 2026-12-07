@@ -432,6 +432,50 @@ class ServidorNaTurso(Servidor):
         finally:
             self.serv.fala = antes
 
+    def test_15_tela_ao_vivo(self):
+        import threading as th
+        a = self.conta("vê_tela".replace("ê", "e"))
+        b = self.conta("mostra_tela")
+        self.req("POST", "/api/v1/eu/amigos", {"usuario": "mostra_tela"}, token=a)
+        self.req("POST", "/api/v1/eu/amigos/ve_tela/aceitar", token=b)
+        self.req("PUT", "/api/v1/eu/presenca", {"status": "online", "atividade": {"tela": True}}, token=b)
+        # sem ninguem vendo, a espera longa volta "ao_vivo: false"
+        st, d = self.req("GET", "/api/v1/eu/tela/pedido?espera=0.2", token=b)
+        self.assertEqual((st, d["ao_vivo"]), (200, False))
+        # o app de b ficou "pronto": a lista de amigos ja mostra a tela, mesmo sem quadro guardado
+        amigo = self.req("GET", "/api/v1/eu/amigos", token=a)[1]["amigos"][0]
+        self.assertTrue(amigo["tela"])
+        # b espera alguem; a abre a tela -> b acorda na hora com ao_vivo
+        res = {}
+        t = th.Thread(target=lambda: res.update(r=self.req("GET", "/api/v1/eu/tela/pedido?espera=8", token=b)))
+        t.start()
+        time.sleep(0.3)
+        inicio = time.time()
+        st, _ = self.req("GET", "/api/v1/eu/amigos/mostra_tela/tela?depois=0&espera=0.3", token=a)
+        self.assertEqual(st, 204)                                  # ainda nao chegou quadro
+        t.join(5)
+        self.assertTrue(res["r"][1]["ao_vivo"])
+        self.assertLess(time.time() - inicio, 3)
+        # b manda um quadro: a resposta diz que tem gente vendo; a recebe o quadro com o numero
+        st, d = self.req("PUT", "/api/v1/eu/tela", raw=JPEG_1PX, token=b, ctype="image/jpeg")
+        self.assertEqual((st, d["ao_vivo"]), (200, True))
+        r = urllib.request.Request(self.base + "/api/v1/eu/amigos/mostra_tela/tela?depois=0&espera=2",
+                                   headers={"Authorization": "Bearer " + a})
+        with urllib.request.urlopen(r, timeout=10) as resp:
+            self.assertEqual((resp.status, resp.headers["X-Quadro"], resp.read()[:3]), (200, "1", JPEG_1PX[:3]))
+        # pedir o proximo quadro espera ate ele chegar
+        res = {}
+        t = th.Thread(target=lambda: res.update(r=self.req(
+            "GET", "/api/v1/eu/amigos/mostra_tela/tela?depois=1&espera=5", token=a)))
+        t.start()
+        time.sleep(0.3)
+        self.req("PUT", "/api/v1/eu/tela", raw=JPEG_1PX, token=b, ctype="image/jpeg")
+        t.join(5)
+        self.assertEqual(res["r"][0], 200)
+        # b parou de compartilhar: 404
+        self.req("PUT", "/api/v1/eu/presenca", {"status": "online", "atividade": {}}, token=b)
+        self.assertEqual(self.req("GET", "/api/v1/eu/amigos/mostra_tela/tela?depois=2&espera=0.2", token=a)[0], 404)
+
     def test_13_atualizacao_pelo_servidor(self):
         import io, zipfile
         st, v = self.req("GET", "/api/v1/app/versao")

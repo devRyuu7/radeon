@@ -193,11 +193,6 @@ TINT = {"ativo": ("#0e2616", GREEN), "ocioso": ("#2b1d08", ORANGE), "fora": ("#1
 AVATAR_COLORS = ["#e0182d", "#ff7a1a", "#c2185b", "#7c4dff", "#00a88f", "#2979ff", "#b8860b"]
 
 
-def fmt_clock(sec):
-    sec = int(max(0, sec))
-    return f"{sec // 3600:02d}:{(sec % 3600) // 60:02d}:{sec % 60:02d}"
-
-
 def rounded_rect(cv, x1, y1, x2, y2, r, **kw):
     r = max(0, min(r, (x2 - x1) / 2, (y2 - y1) / 2))
     pts = [x1 + r, y1, x2 - r, y1, x2, y1, x2, y1 + r, x2, y2 - r, x2, y2, x2 - r, y2, x1 + r, y2,
@@ -402,7 +397,6 @@ class Ring(tk.Canvas):
         self.shown = 0.0
         self.target = (0.0, 0.0, False, False)
         self._key = None
-        self._static = None
 
     def draw(self, done, meta, folga=False, counting=False):
         self.target = (done, meta, folga, counting)
@@ -1394,7 +1388,6 @@ class App:
         if not self.conta.logado:
             txt, st = "● offline", "offline"
         self.pres_lbl.configure(text=txt, fg=amigos_ui.STATUS_COR.get(st, MUTED))
-        self.pres_lbl._modo = modo
 
     def menu_presenca(self, e=None):
         m = tk.Menu(self.root, tearoff=0, bg=CARD, fg=TXT, activebackground=RED, activeforeground="white", bd=0)
@@ -1840,12 +1833,6 @@ class App:
     def qa_text(self):
         return "" if self._qa_ph else self.qa.get().strip()
 
-    def qa_set(self, text):
-        self._qa_focus_in()
-        self.qa.delete(0, "end")
-        self.qa.insert(0, text)
-        self.quick_preview()
-
     def _coach(self, msg, kind, undo=False):
         if kind != self._coach_kind:
             self._coach_kind = kind
@@ -2246,14 +2233,6 @@ class App:
             self.refresh_all()
 
     # ---- HOJE
-    def _stat(self, master, label, value, color=TXT):
-        f = tk.Frame(master, bg=CARD, padx=12, pady=8)
-        f.pack(side="left", fill="x", expand=True, padx=(0, 8))
-        text_label(f, label, fg=MUTED, size=8, bold=True).pack(anchor="w")
-        v = text_label(f, value, fg=color, size=18, bold=True)
-        v.pack(anchor="w")
-        return v
-
     def build_hoje(self, f):
         st = tk.Frame(f, bg=BG)
         st.pack(fill="x", padx=18, pady=(0, 12))
@@ -2931,7 +2910,6 @@ class App:
                                     on_done=lambda m: self.ui_q.put(("wh", m)))
 
     # ---- voz
-    VOZ_GENEROS = ("auto", "masculina", "feminina")
     VOZ_FREQ = ("pouco", "normal", "bastante")
 
     def set_voz(self, k, v):

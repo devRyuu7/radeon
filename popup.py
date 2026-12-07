@@ -49,10 +49,6 @@ class Popups:
             if p.tag == tag:
                 p.fechar(animar)
 
-    def fechar_todos(self):
-        for p in list(self.ativos):
-            p.fechar(False)
-
     def _saiu(self, p):
         if p in self.ativos:
             self.ativos.remove(p)
@@ -112,7 +108,6 @@ class _Popup:
         x.bind("<Button-1>", lambda e: (self.fechar(), "break")[1])
         x.bind("<Enter>", lambda e: x.configure(fg=U.TXT))
         x.bind("<Leave>", lambda e: x.configure(fg="#6a6a73"))
-        self.x_lbl = x
         wrap = LARGURA - 2 * 18 - 52
         tk.Label(col, text=titulo, bg=U.CARD, fg=U.TXT, font=(U.TITLE_FONT, 11), anchor="w", justify="left",
                  wraplength=wrap).pack(fill="x", pady=(2, 0))

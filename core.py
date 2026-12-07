@@ -265,9 +265,6 @@ APPS_TRABALHO = (
     (("houdini", "houdinifx"), "Houdini", "modelagem", "modelando"),
     (("photoshop",), "Photoshop", "textura", "editando as texturas"),
 )
-FASES = {"modelagem": "Modelagem", "pintura": "Pintura", "materiais": "Materiais", "escultura": "Escultura",
-         "render": "Render", "uv": "UV", "referencias": "Referências", "teste": "Teste", "textura": "Textura",
-         "outro": "Outro"}
 APPS_SISTEMA = {"explorer", "applicationframehost", "shellexperiencehost", "searchhost", "searchapp",
                 "startmenuexperiencehost", "lockapp", "taskmgr", "textinputhost", "systemsettings", "openwith",
                 "rundll32", "dllhost", "consent", "pickerhost", "snippingtool", "screenclippinghost",

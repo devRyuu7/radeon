@@ -2,9 +2,10 @@
 
 - Presenca: a cada 30 s o app manda pro servidor "estou online / ausente / ocupado" e o que esta fazendo
   ("pintando no Substance Painter"). Na mesma resposta vem a lista de amigos com o status deles.
-- Previa da tela (opcional, desligada por padrao): a cada 60 s manda uma foto pequena SO da janela do app de
-  trabalho que esta na frente (Blender, Substance, ZBrush...). Nunca do navegador, WhatsApp etc.
-  So amigos veem, e o servidor guarda so na memoria (some em 3 min).
+- Tela AO VIVO (opcional, desligada por padrao): SO da janela do app de trabalho que esta na frente (Blender,
+  Substance, ZBrush...). Nunca do navegador, WhatsApp etc. Nada sai do PC enquanto ninguem assiste: o app fica
+  esperando no servidor; quando um amigo abre a tela, manda ~4 quadros por segundo (JPEG) ate ele fechar.
+  So amigos veem, e o servidor guarda so o ultimo quadro na memoria.
 - AmigosPanel: a aba "Amigos" (adicionar pelo nome de usuario, pedidos, lista ao vivo, ver tela, perfil).
 
 Os widgets vem do app.py, passado como 'ui' (mesmo esquema do rank_ui).
@@ -13,6 +14,8 @@ Os widgets vem do app.py, passado como 'ui' (mesmo esquema do rank_ui).
 import ctypes
 import io
 import json
+import queue
+import threading
 import time
 import tkinter as tk
 from tkinter import messagebox
@@ -158,6 +161,33 @@ def capturar_janela_da_frente(lado=720):
     return None
 
 
+QUADRO_LADO = 1280             # tela ao vivo: lado maior do quadro
+QUADRO_QUALIDADE = 60
+QUADRO_MIN_S = 0.25            # no maximo ~4 quadros por segundo
+QUADRO_REPETE_S = 2.0          # tela parada: reenvia a cada 2 s so pra saber se ainda tem alguem vendo
+
+
+def capturar_quadro(hwnd_ok=None):
+    """JPEG da janela da frente para a tela ao vivo. hwnd_ok: so captura se a janela da frente ainda e essa
+    (se a pessoa trocou pro navegador entre uma conferida e outra, nao manda nada)."""
+    if hwnd_ok is not None and ctypes.windll.user32.GetForegroundWindow() != hwnd_ok:
+        return None
+    ret = _retangulo_da_frente()
+    if not ret:
+        return None
+    if not tem_pillow():
+        return capturar_janela_da_frente(560)      # sem Pillow: PNG menor (mais lento)
+    from PIL import Image, ImageGrab
+    img = ImageGrab.grab(bbox=ret, all_screens=True)
+    if max(img.size) > QUADRO_LADO:
+        f = QUADRO_LADO / max(img.size)
+        img = img.resize((max(1, int(img.width * f)), max(1, int(img.height * f))), Image.BILINEAR)
+    buf = io.BytesIO()
+    img.convert("RGB").save(buf, "JPEG", quality=QUADRO_QUALIDADE)
+    dados = buf.getvalue()
+    return dados if len(dados) <= MAX_TELA else None
+
+
 def descrever_atividade(a, status):
     """'Pintando no Substance Painter' / 'Procrastinando 👀' / 'Parado'..."""
     if status == "offline":
@@ -194,7 +224,6 @@ def ha_quanto(seg):
 # ------------------------------------------------------------------ presenca (roda sempre, com ou sem a aba aberta)
 class Presenca:
     INTERVALO_MS = 30 * 1000
-    TELA_MS = 60 * 1000
 
     def __init__(self, app):
         self.app = app
@@ -206,7 +235,8 @@ class Presenca:
         self.ouvintes = []           # chamados depois de cada atualizacao (aba Amigos, cabecalho)
         self._online = None          # usuarios online na ultima vez (para avisar quem entrou)
         self._pedidos = None         # pedidos recebidos na ultima vez
-        self._mandando_tela = False
+        self._pode_tela = False      # conferido na thread da interface 4x por segundo (a thread da tela so le)
+        self._hwnd_tela = None
 
     # ---- estado local
     @property
@@ -251,9 +281,10 @@ class Presenca:
         return a
 
     # ---- laco
-    def iniciar(self, atraso_ms=4000):
+    def iniciar(self, atraso_ms=1200):
         self.app.root.after(atraso_ms, self._loop)
-        self.app.root.after(atraso_ms + 20000, self._loop_tela)
+        self.app.root.after(atraso_ms, self._conferir_tela)
+        threading.Thread(target=self._tela_ao_vivo, daemon=True, name="tela-ao-vivo").start()
 
     def _loop(self):
         self.agora()
@@ -314,22 +345,51 @@ class Presenca:
                                    [("Ver amigos", lambda: app.abrir_amigos(), True)], 8, tag="amigos")
         self._pedidos, self._online = set(recebidos), set(online)
 
-    # ---- previa da tela
-    def _loop_tela(self):
+    # ---- tela ao vivo
+    def _conferir_tela(self):
         try:
-            if self.app.conta.logado and self.compartilhando() and not self._mandando_tela:
-                self._mandando_tela = True
-                api = self.app.conta.api()
+            pode = bool(self.app.conta.logado and self.compartilhando())
+            self._hwnd_tela = ctypes.windll.user32.GetForegroundWindow() if pode else None
+            self._pode_tela = pode
+        except Exception:
+            self._pode_tela = False
+        try:
+            self.app.root.after(250, self._conferir_tela)
+        except tk.TclError:
+            pass
 
-                def mandar():
-                    jpg = capturar_janela_da_frente()
-                    return api.enviar_tela(jpg) if jpg else None
-
-                def fim(_=None):
-                    self._mandando_tela = False
-                self.asy.run(mandar, fim, fim)
-        finally:
-            self.app.root.after(self.TELA_MS, self._loop_tela)
+    def _tela_ao_vivo(self):
+        """Thread: espera no servidor alguem abrir a tela; enquanto tiver alguem vendo, manda quadros."""
+        while True:
+            if not self._pode_tela:
+                time.sleep(1)
+                continue
+            api = self.app.conta.api()
+            try:
+                vendo = api.pedido_tela(20)
+            except Exception:
+                time.sleep(5)
+                continue
+            ultimo, ultimo_envio = None, 0.0
+            while vendo and self._pode_tela:
+                t0 = time.monotonic()
+                try:
+                    q = capturar_quadro(self._hwnd_tela)
+                except Exception:
+                    q = None
+                if q and (q != ultimo or t0 - ultimo_envio >= QUADRO_REPETE_S):
+                    try:
+                        vendo = bool(api.enviar_tela(q).get("ao_vivo"))
+                    except Exception:
+                        break
+                    ultimo, ultimo_envio = q, t0
+                elif not q and t0 - ultimo_envio >= QUADRO_REPETE_S:
+                    try:
+                        vendo = api.pedido_tela(0)      # janela fora da frente: so confere se ainda tem alguem
+                    except Exception:
+                        break
+                    ultimo_envio = t0
+                time.sleep(max(0.0, QUADRO_MIN_S - (time.monotonic() - t0)))
 
     def ficar_offline(self):
         """Ao fechar o app (rapido: no maximo ~3 s)."""
@@ -413,14 +473,15 @@ class AmigosPanel:
         ctl = U.setting_row(b, "Mostrar o que estou fazendo", "ex.: \"Pintando no Substance\"", wrap=190)
         U.Toggle(ctl, self.app.cfg.get("mostrar_atividade", True),
                  lambda v: self._cfg("mostrar_atividade", v)).pack()
-        ctl = U.setting_row(b, "Compartilhar prévia da tela", "só amigos · só a janela do app 3D", wrap=190)
+        ctl = U.setting_row(b, "Compartilhar a tela ao vivo", "só amigos · só a janela do app 3D", wrap=190)
         self.tg_tela = U.Toggle(ctl, self.app.cfg.get("compartilhar_tela", False), self._set_tela)
         self.tg_tela.pack()
         ctl = U.setting_row(b, "Avisar quando amigo entrar", "pop-up no canto da tela", wrap=190)
         U.Toggle(ctl, self.app.cfg.get("avisar_amigo_online", True),
                  lambda v: self._cfg("avisar_amigo_online", v)).pack()
-        tk.Label(b, text="A prévia é uma foto pequena da janela do Blender/Substance/ZBrush a cada 1 min, enquanto "
-                         "ele está na frente. Navegador, WhatsApp e o resto nunca são enviados.",
+        tk.Label(b, text="Quando um amigo abre a sua tela, ele vê ao vivo a janela do Blender/Substance/ZBrush "
+                         "(só enquanto ela está na frente). Ninguém vendo = nada sai do seu PC. "
+                         "Navegador, WhatsApp e o resto nunca são enviados.",
                  bg=U.CARD, fg="#6a6a73", font=(U.FONT, 8), wraplength=250, justify="left").pack(anchor="w",
                                                                                                 pady=(8, 0))
 
@@ -702,7 +763,7 @@ def foto_para_tk(dados, w, h, master):
 
 
 class JanelaTela(tk.Toplevel):
-    """Mostra a previa da tela do amigo e atualiza a cada 20 s enquanto estiver aberta."""
+    """Tela AO VIVO do amigo: uma thread pede o proximo quadro (o servidor responde assim que ele chega)."""
 
     def __init__(self, panel, x):
         U = panel.ui
@@ -710,39 +771,122 @@ class JanelaTela(tk.Toplevel):
         self.panel, self.x, self.U = panel, x, U
         panel.janelas_tela[x["usuario"]] = self
         self.title(f"Tela de {x['nome']} · RADEON")
-        self.geometry("700x470")
+        self.geometry("960x600")
         try:
             U.winapi.dark_titlebar(self)
         except Exception:
             pass
-        self.topo = tk.Label(self, text="carregando…", bg=U.BG, fg=U.MUTED, font=(U.FONT, 9), anchor="w")
-        self.topo.pack(fill="x", padx=12, pady=(8, 4))
+        topo = tk.Frame(self, bg=U.BG)
+        topo.pack(fill="x", padx=12, pady=(8, 4))
+        self.vivo = tk.Label(topo, text="● conectando", bg=U.BG, fg=U.MUTED, font=(U.FONT, 9, "bold"))
+        self.vivo.pack(side="left")
+        self.topo = tk.Label(topo, text="", bg=U.BG, fg=U.TXT, font=(U.FONT, 9), anchor="w")
+        self.topo.pack(side="left", padx=(10, 0), fill="x", expand=True)
         self.img_lbl = tk.Label(self, bg="#000000")
         self.img_lbl.pack(fill="both", expand=True, padx=12, pady=(0, 12))
         self._foto = None
-        self.atualizar()
+        self._tam = (928, 540)
+        self._fila = queue.Queue(maxsize=2)
+        self._aberta = True
+        self._quadros = []           # horarios dos ultimos quadros (para mostrar o fps)
+        self._job = None
+        self.img_lbl.bind("<Configure>", self._mudou, add="+")
+        self.protocol("WM_DELETE_WINDOW", self.fechar)
+        threading.Thread(target=self._receber, args=(panel.api(), x["usuario"]), daemon=True,
+                         name="ver-tela").start()
+        self._mostrar()
 
-    def atualizar(self):
-        if not self.winfo_exists():
+    def _mudou(self, _e=None):
+        self._tam = (max(self.img_lbl.winfo_width(), 320), max(self.img_lbl.winfo_height(), 200))
+
+    def fechar(self):
+        self._aberta = False
+        if self._job:
+            self.after_cancel(self._job)
+        self.destroy()
+
+    def _receber(self, api, u):
+        """Thread: busca quadros e ja deixa a imagem no tamanho da janela (o pesado fica fora da interface)."""
+        seq, falhas = 0, 0
+        while self._aberta:
+            try:
+                r = api.quadro_amigo(u, seq, espera=12)
+                falhas = 0
+            except rc.ErroApi as e:
+                self._por(("erro", msg_erro(e)))
+                falhas += 1
+                time.sleep(min(10, 2 * falhas) if e.status in (0, 404) else 15)
+                continue
+            if r is None:
+                self._por(("espera", None))
+                continue
+            seq, dados = r
+            self._por(("quadro", self._preparar(dados)))
+
+    def _preparar(self, dados):
+        if not tem_pillow():
+            return dados                         # a interface abre o PNG sozinha
+        try:
+            from PIL import Image
+            img = Image.open(io.BytesIO(dados))
+            img.draft("RGB", self._tam)          # JPEG: ja decodifica menor (bem mais rapido)
+            img = img.convert("RGB")
+            w, h = self._tam
+            f = min(w / img.width, h / img.height)
+            if abs(f - 1) > 0.02:
+                img = img.resize((max(1, int(img.width * f)), max(1, int(img.height * f))), Image.BILINEAR)
+            return img
+        except Exception:
+            return dados
+
+    def _por(self, item):
+        try:
+            self._fila.put_nowait(item)
+        except queue.Full:                       # interface atrasada: joga fora o mais velho
+            try:
+                self._fila.get_nowait()
+                self._fila.put_nowait(item)
+            except (queue.Empty, queue.Full):
+                pass
+
+    def _mostrar(self):
+        if not self._aberta:
             return
-        api = self.panel.api()
-        u = self.x["usuario"]
+        try:
+            while True:
+                tipo, v = self._fila.get_nowait()
+                if tipo == "quadro":
+                    self._pintar(v)
+                elif tipo == "erro":
+                    self.vivo.configure(text="● sem sinal", fg=self.U.MUTED)
+                    self.topo.configure(text=v, fg=self.U.ACCENT_TXT)
+                elif tipo == "espera" and not self._quadros:
+                    self.vivo.configure(text="● esperando", fg=self.U.MUTED)
+                    self.topo.configure(text="A tela aparece assim que o app do seu amigo mandar o primeiro quadro.",
+                                        fg=self.U.MUTED)
+        except queue.Empty:
+            pass
+        except tk.TclError:
+            return
+        self._job = self.after(30, self._mostrar)
 
-        def ok(dados):
-            w = max(self.img_lbl.winfo_width(), 320)
-            h = max(self.img_lbl.winfo_height(), 200)
-            self._foto = foto_para_tk(dados, w, h, self)
-            if self._foto is None:
-                self.topo.configure(text="Não consegui abrir a imagem (versão antiga do app do seu amigo?)",
-                                    fg=self.U.ACCENT_TXT)
-                return
-            self.img_lbl.configure(image=self._foto)
-            amigo = next((a for a in self.panel.pres.dados["amigos"] if a["usuario"] == u), self.x)
-            ativ = descrever_atividade(amigo.get("atividade"), amigo.get("status", "online"))
-            self.topo.configure(text=f"{amigo['nome']}  ·  {ativ or 'ao vivo'}  ·  atualiza sozinho a cada 1 min",
-                                fg=self.U.TXT)
-
-        def erro(e):
-            self.topo.configure(text=msg_erro(e), fg=self.U.ACCENT_TXT)
-        self.panel.asy.run(lambda: api.tela_amigo(u), ok, erro)
-        self.after(20000, self.atualizar)
+    def _pintar(self, v):
+        if isinstance(v, (bytes, bytearray)):
+            foto = foto_para_tk(bytes(v), *self._tam, self)
+        else:
+            from PIL import ImageTk
+            foto = ImageTk.PhotoImage(v, master=self)
+        if foto is None:
+            self.topo.configure(text="Não consegui abrir a imagem.", fg=self.U.ACCENT_TXT)
+            return
+        self._foto = foto
+        self.img_lbl.configure(image=foto)
+        agora = time.monotonic()
+        self._quadros = [t for t in self._quadros if agora - t < 3] + [agora]
+        n = len(self._quadros)
+        fps = (n - 1) / max(0.5, agora - self._quadros[0]) if n > 1 else 0
+        amigo = next((a for a in self.panel.pres.dados["amigos"] if a["usuario"] == self.x["usuario"]), self.x)
+        ativ = descrever_atividade(amigo.get("atividade"), amigo.get("status", "online"))
+        self.vivo.configure(text="● AO VIVO", fg=self.U.RED)
+        self.topo.configure(text=f"{amigo['nome']}  ·  {ativ or 'compartilhando'}"
+                                 + (f"  ·  {fps:.0f} fps" if fps >= 1 else ""), fg=self.U.TXT)

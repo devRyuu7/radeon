@@ -703,8 +703,14 @@ class RankPanel:
         api, user = self.api(), self.conta.usuario
 
         def fn():
+            # os dois pedidos ao mesmo tempo (antes um esperava o outro)
+            pub = {}
+            t = threading.Thread(target=lambda: pub.update(api.perfil(user)), daemon=True)
+            t.start()
             eu = api.eu()
-            pub = api.perfil(eu["usuario"])
+            t.join(60)
+            if pub.get("usuario") != eu["usuario"]:
+                pub = api.perfil(eu["usuario"])
             eu["mes"] = pub.get("mes") or {}
             return eu
 

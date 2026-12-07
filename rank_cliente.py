@@ -4,10 +4,13 @@ A conta fica em conta.json ao lado dos dados: endereco do servidor, usuario e to
 O token nunca aparece na tela; para sair da conta use "Sair da conta" (o token e apagado no servidor).
 """
 
+import collections
+import http.client
 import json
 import os
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -86,6 +89,91 @@ def garantir_servidor(url, pasta_servidor, espera=8.0):
     return False
 
 
+# ------------------------------------------------------------------ conexoes reaproveitadas (keep-alive)
+# Abrir uma conexao HTTPS nova custa ~300 ms (o servidor fica nos EUA). Guardando as conexoes abertas cada pedido
+# cai de ~470 ms para ~170 ms. Cada thread pega uma conexao livre e devolve no fim.
+_POOL = {}                  # (esquema, host, porta) -> [conexoes livres]
+_POOL_LOCK = threading.Lock()
+_POOL_MAX = 6
+
+
+def _pegar_conexao(esquema, host, porta, timeout):
+    chave = (esquema, host, porta)
+    with _POOL_LOCK:
+        livres = _POOL.get(chave) or []
+        con = livres.pop() if livres else None
+    if con is None:
+        cls = http.client.HTTPSConnection if esquema == "https" else http.client.HTTPConnection
+        con = cls(host, porta, timeout=timeout)
+    else:
+        con.timeout = timeout
+        if con.sock is not None:
+            con.sock.settimeout(timeout)
+    return chave, con
+
+
+def _devolver_conexao(chave, con):
+    with _POOL_LOCK:
+        livres = _POOL.setdefault(chave, [])
+        if len(livres) < _POOL_MAX:
+            livres.append(con)
+            return
+    con.close()
+
+
+def _http(metodo, url, data, headers, timeout):
+    """(status, corpo) com conexao reaproveitada. Tenta de novo uma vez se a conexao guardada tinha caido."""
+    u = urllib.parse.urlsplit(url)
+    esquema = u.scheme or "http"
+    porta = u.port or (443 if esquema == "https" else 80)
+    caminho = (u.path or "/") + ("?" + u.query if u.query else "")
+    for tent in range(2):
+        chave, con = _pegar_conexao(esquema, u.hostname, porta, timeout)
+        reaproveitada = con.sock is not None
+        try:
+            con.request(metodo, caminho, body=data, headers=headers)
+            r = con.getresponse()
+            corpo = r.read()
+            cab = {k.lower(): v for k, v in r.getheaders()}
+        except (http.client.HTTPException, OSError):
+            con.close()
+            if reaproveitada and tent == 0:     # o servidor fechou a conexao parada: abre outra
+                continue
+            raise
+        if r.will_close:
+            con.close()
+        else:
+            _devolver_conexao(chave, con)
+        return r.status, corpo, cab
+    raise OSError("sem conexão")
+
+
+# imagens (fotos, capas): o endereco ja tem a versao (?v=...), entao pode guardar sem medo de ficar velho
+_IMAGENS = collections.OrderedDict()
+_IMAGENS_BYTES = [0]
+_IMAGENS_MAX = 40 * 1024 * 1024
+_IMAGENS_LOCK = threading.Lock()
+
+
+def _imagem_guardada(chave):
+    with _IMAGENS_LOCK:
+        if chave in _IMAGENS:
+            _IMAGENS.move_to_end(chave)
+            return _IMAGENS[chave]
+    return None
+
+
+def _guardar_imagem(chave, dados):
+    with _IMAGENS_LOCK:
+        if chave in _IMAGENS:
+            return
+        _IMAGENS[chave] = dados
+        _IMAGENS_BYTES[0] += len(dados)
+        while _IMAGENS and _IMAGENS_BYTES[0] > _IMAGENS_MAX:
+            _, velho = _IMAGENS.popitem(last=False)
+            _IMAGENS_BYTES[0] -= len(velho)
+
+
 class Api:
     def __init__(self, base, token=""):
         self.base = (base or SERVIDOR_PADRAO).strip().rstrip("/")
@@ -93,28 +181,35 @@ class Api:
 
     def _req(self, metodo, caminho, body=None, raw=None, ctype="application/json", timeout=12, binario=False,
              rapido=False):
+        status, dados, _ = self._bruto(metodo, caminho, body, raw, ctype, timeout, rapido)
+        if status == 204:
+            return b"" if binario else {}
+        try:
+            return dados if binario else (json.loads(dados.decode("utf-8")) if dados else {})
+        except (ValueError, UnicodeDecodeError):
+            raise ErroApi(0, "O servidor mandou uma resposta estranha.")
+
+    def _bruto(self, metodo, caminho, body=None, raw=None, ctype="application/json", timeout=12, rapido=False):
+        """(status, corpo, cabecalhos). Erros (4xx/5xx, sem rede) viram ErroApi."""
         data = raw if raw is not None else (json.dumps(body).encode("utf-8") if body is not None else None)
         h = {"Accept": "application/json", "User-Agent": "RADEON-App/1.0"}
         if data is not None:
             h["Content-Type"] = ctype
         if self.token:
             h["Authorization"] = "Bearer " + self.token
-        req = urllib.request.Request(self.base + caminho, data=data, method=metodo, headers=h)
         if not servidor_local(self.base) and not rapido:
             timeout = max(timeout, 40)       # servidor gratis na internet pode estar "acordando" (~1 min)
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
-                dados = r.read()
-            return dados if binario else (json.loads(dados.decode("utf-8")) if dados else {})
-        except urllib.error.HTTPError as e:
-            with e:
-                try:
-                    msg = json.loads(e.read().decode("utf-8")).get("erro") or f"erro {e.code}"
-                except (ValueError, UnicodeDecodeError, AttributeError):
-                    msg = f"O servidor respondeu erro {e.code}."
-            raise ErroApi(e.code, msg)
-        except (urllib.error.URLError, OSError, ValueError):
+            status, dados, cab = _http(metodo, self.base + caminho, data, h, timeout)
+        except (http.client.HTTPException, OSError, ValueError):
             raise ErroApi(0, f"Não consegui falar com o servidor do ranking ({self.base}). Ele está ligado?")
+        if status >= 400:
+            try:
+                msg = json.loads(dados.decode("utf-8")).get("erro") or f"erro {status}"
+            except (ValueError, UnicodeDecodeError, AttributeError):
+                msg = f"O servidor respondeu erro {status}."
+            raise ErroApi(status, msg)
+        return status, dados, cab
 
     # ---- conta
     def registrar(self, usuario, senha, nome=""):
@@ -170,9 +265,6 @@ class Api:
         return self._req("DELETE", f"/api/v1/eu/tokens/{int(tid)}")
 
     # ---- comissoes vindas de fora (n8n)
-    def nova_comissao(self, **campos):
-        return self._req("POST", "/api/v1/eu/comissoes", campos)
-
     def entrada(self):
         return self._req("GET", "/api/v1/eu/comissoes/entrada", timeout=8)["itens"]
 
@@ -224,17 +316,39 @@ class Api:
     def apagar_tela(self):
         return self._req("DELETE", "/api/v1/eu/tela", timeout=5)
 
-    def tela_amigo(self, usuario):
-        return self._req("GET", f"/api/v1/eu/amigos/{urllib.parse.quote(usuario)}/tela", binario=True, timeout=15)
+    # ---- tela ao vivo
+    def quadro_amigo(self, usuario, depois, espera=12):
+        """Proximo quadro da tela do amigo (mais novo que 'depois'). -> (numero, bytes) ou None se nao chegou."""
+        st, dados, cab = self._bruto("GET", f"/api/v1/eu/amigos/{urllib.parse.quote(usuario)}/tela"
+                                            f"?depois={int(depois)}&espera={espera:g}", timeout=espera + 25)
+        if st == 204 or not dados:
+            return None
+        try:
+            n = int(cab.get("x-quadro") or 0)
+        except ValueError:
+            n = 0
+        return n, dados
+
+    def pedido_tela(self, espera=20):
+        """Espera (ate 'espera' s) algum amigo abrir a sua tela. -> True se tem alguem vendo agora."""
+        return bool(self._req("GET", f"/api/v1/eu/tela/pedido?espera={espera:g}", timeout=espera + 25)
+                    .get("ao_vivo"))
 
     def imagem(self, caminho):
         """Baixa a foto de perfil (caminho relativo vindo da API). None se nao tiver."""
         if not caminho or not caminho.startswith("/api/v1/usuarios/"):
             return None
+        chave = self.base + caminho
+        dados = _imagem_guardada(chave)
+        if dados is not None:
+            return dados
         try:
-            return self._req("GET", caminho, binario=True, timeout=30)
+            dados = self._req("GET", caminho, binario=True, timeout=30)
         except ErroApi:
             return None
+        if "?v=" in caminho and dados:
+            _guardar_imagem(chave, dados)
+        return dados
 
 
 class Conta:

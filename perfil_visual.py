@@ -205,7 +205,6 @@ class CartaoPerfil(tk.Canvas):
         self.chips = list(chips)               # [(texto, fg, bg)]
         self.titulo_extra = titulo_extra       # (texto, fg, bg) ao lado do nome (ex.: VOCE)
         self.capa_quadros = None               # [(PhotoImage, ms)] ja no tamanho do cartao
-        self.capa_tam = None
         self.avatar_quadros = None
         self.pillow = tem_pillow()
         self._t0 = None
@@ -235,7 +234,6 @@ class CartaoPerfil(tk.Canvas):
     # ---- entradas assincronas
     def por_capa(self, quadros):
         self.capa_quadros = quadros
-        self.capa_tam = self.tamanho_capa()
         self.desenhar()
 
     def por_avatar(self, quadros):

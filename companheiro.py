@@ -112,7 +112,6 @@ class Companheiro:
         self.janela = None
         self._ia_ocupada = False
         self._metade_dia = None
-        self.ultimo_erro_ia = ""
         self._prox = time.monotonic() + 60
 
     # ------------------------------------------------------------ dono
@@ -467,7 +466,6 @@ class Companheiro:
 
             def erro(e):
                 self._ia_ocupada = False
-                self.ultimo_erro_ia = str(e)
                 self._finalizar(self._offline(texto), pronto)
             self.app.rank.asy.run(lambda: perguntar_ia(chave, sistema, msgs), ok, erro)
             return
