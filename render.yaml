@@ -4,6 +4,7 @@ services:
     name: radeon-ranking
     runtime: python
     plan: free
+    region: virginia        # mesma regiao do banco na Turso (aws-us-east-1)
     buildCommand: echo "o servidor so usa a biblioteca padrao do Python"
     startCommand: python servidor/rank_server.py --host 0.0.0.0
     healthCheckPath: /api/v1
