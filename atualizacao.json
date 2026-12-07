@@ -1,5 +1,6 @@
 {
   "repo": "devRyuu7/radeon",
   "ramo": "main",
-  "verificar_a_cada_min": 30
+  "verificar_a_cada_min": 30,
+  "servidor": "https://radeon-ranking.onrender.com"
 }
