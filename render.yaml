@@ -18,3 +18,5 @@ services:
         sync: false
       - key: SUPABASE_SECRET_KEY   # sb_secret_... (Project Settings > API Keys) - so aqui, nunca no app
         sync: false
+      - key: FISH_API_KEY     # voz realista do RADEON para todo mundo (Fish Audio) - so aqui, nunca no app
+        sync: false

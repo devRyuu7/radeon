@@ -58,6 +58,7 @@ DEFAULT_CFG = {
     "avisar_amigo_online": True,       # pop-up quando um amigo fica online
     "discord_presence": True,          # "Jogando RADEON" no perfil do Discord (Rich Presence)
     "discord_procrastinacao": True,    # mostrar "Procrastinando" no Discord quando sair do trabalho
+    "discord_mostrar_projeto": True,   # nome do .blend e triangulos no Discord
     "discord_app_id": "",              # vazio = o do atualizacao.json (app RADEON oficial)               # True = o X da janela so minimiza (padrao: fecha de verdade)
     "presenca_modo": "auto",           # auto | online | ausente | ocupado | invisivel
     "mostrar_atividade": True,         # amigos veem "Modelando no Blender"
@@ -684,6 +685,73 @@ class Tracker:
             k = (c["id"], self.fase)
             self.pending[k] = self.pending.get(k, 0.0) + dt_
         return self.estado
+
+
+# ------------------------------------------------------------------ projeto aberto no Blender
+def ler_blender_status(path, agora=None, max_idade=60.0):
+    """blender_status.json (escrito pelo add-on a cada 10 s). None se nao existe, velho ou quebrado."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            st = json.load(f)
+        if not isinstance(st, dict):
+            return None
+        agora = time.time() if agora is None else agora
+        if agora - float(st.get("quando") or 0) > max_idade:
+            return None
+        tris = st.get("tris")
+        return {"arquivo": str(st.get("arquivo") or ""), "projeto": str(st.get("projeto") or ""),
+                "tris": int(tris) if isinstance(tris, (int, float)) and not isinstance(tris, bool) else None,
+                "objetos": int(st.get("objetos") or 0), "modo": str(st.get("modo") or ""),
+                "blender": str(st.get("blender") or "")}
+    except Exception:
+        return None
+
+
+def chave_projeto(st):
+    """Chave do projeto pessoal: caminho do .blend (minusculo) ou o nome. "" = arquivo nao salvo."""
+    if not st:
+        return ""
+    if st.get("arquivo"):
+        return os.path.normcase(os.path.abspath(st["arquivo"])).lower()
+    return (st.get("projeto") or "").strip().lower()
+
+
+class Projetos:
+    """projetos.json: segundos de foco por projeto pessoal (fora das comissoes)."""
+
+    SALVAR_A_CADA = 60.0
+
+    def __init__(self, path):
+        self.path = path
+        self.seg = {}
+        try:
+            d = load_json(path, {})
+            if isinstance(d.get("segundos"), dict):
+                self.seg = {str(k): float(v) for k, v in d["segundos"].items() if isinstance(v, (int, float))}
+        except Exception:
+            pass
+        self.dirty = False
+        self.salvo = time.monotonic()
+
+    def get(self, chave):
+        return int(self.seg.get(chave, 0)) if chave else 0
+
+    def add(self, chave, sec):
+        if chave and sec > 0:
+            self.seg[chave] = self.seg.get(chave, 0.0) + sec
+            self.dirty = True
+
+    def save(self, forcar=True, agora=None):
+        agora = time.monotonic() if agora is None else agora
+        if not self.dirty or (not forcar and agora - self.salvo < self.SALVAR_A_CADA):
+            return False
+        try:
+            atomic_write_json(self.path, {"versao": 1, "segundos": self.seg})
+            self.dirty = False
+        except OSError:
+            pass
+        self.salvo = agora
+        return True
 
 
 # ------------------------------------------------------------------ metas

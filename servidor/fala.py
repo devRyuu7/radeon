@@ -1,0 +1,133 @@
+"""Voz do RADEON pelo servidor (Fish Audio) — a mesma voz realista para todo mundo que tem conta.
+
+O app manda o texto e a voz escolhida; o servidor chama o Fish com a chave DELE (variavel FISH_API_KEY no
+Render, ou "fish_key" no config_servidor.json) e devolve o audio WAV. A chave nunca vai para o app nem para o
+GitHub. Limites por pessoa e um cache na memoria (frases repetidas nao gastam credito de novo).
+"""
+
+import collections
+import hashlib
+import json
+import os
+import struct
+import threading
+import time
+import urllib.error
+import urllib.request
+
+FISH_URL = "https://api.fish.audio/v1/tts"
+TAXA = 24000
+MAX_TEXTO = 400
+POR_HORA = 90                 # falas novas (fora do cache) por pessoa
+POR_DIA = 500
+CACHE_ITENS = 150
+CACHE_BYTES = 30 * 1024 * 1024
+
+# Mesmas vozes genericas PT-BR do app (voz.py). So estas: nada de imitar pessoas reais.
+VOZES = {
+    "0e26d2df0d0848e3b34099bfb55fd6ea", "302d4d27c9344460a815ee46efdd5cf0", "2d37e2c0457740079ed9eb1ddcaf0630",
+    "148da69cf74b4530b1c41d5c1e87c688", "5b5a485751824c1993e210602cee16cb", "eb81775a43bc469dafda02de59d13cb7",
+    "85a38b8e90444d358329dd156d650a4b", "ceaf7f569bef42c7bd322d88e3a356b7",
+    "0ffee1af32254090b3630823baade12b", "7344de0f70a84483975a5163f2a21837", "d8178b2723e845d2a3995fe99112faa5",
+    "0ba1afd27db44eb2b4cb27fd331b93aa", "a7f67c4e2d94440aad9c5a82365d9d92",
+}
+
+
+class ErroFala(Exception):
+    def __init__(self, status, msg):
+        super().__init__(msg)
+        self.status, self.msg = status, msg
+
+
+def pcm_para_wav(pcm, taxa=TAXA):
+    return (b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt " +
+            struct.pack("<IHHIIHH", 16, 1, 1, taxa, taxa * 2, 2, 16) + b"data" + struct.pack("<I", len(pcm)) + pcm)
+
+
+def fish_http(texto, voz_id, chave, modelo, timeout=40):
+    body = {"text": texto, "format": "pcm", "sample_rate": TAXA, "latency": "normal", "normalize": True,
+            "reference_id": voz_id}
+    for tent in range(3):
+        req = urllib.request.Request(FISH_URL, data=json.dumps(body).encode("utf-8"), method="POST", headers={
+            "Authorization": "Bearer " + chave, "Content-Type": "application/json", "model": modelo})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            with e:
+                cod = e.code
+            if cod == 429 and tent < 2:
+                time.sleep(1.5 * (tent + 1))
+                continue
+            if cod == 402:
+                raise ErroFala(503, "A voz do RADEON está sem crédito no momento.")
+            raise ErroFala(502, f"O Fish Audio respondeu erro {cod}.")
+        except (urllib.error.URLError, OSError):
+            raise ErroFala(502, "O servidor não conseguiu falar com o Fish Audio.")
+    raise ErroFala(503, "A voz está ocupada, tente de novo em instantes.")
+
+
+class Fala:
+    def __init__(self, chave, modelo="s3-pro", fish_fn=None):
+        self.chave = (chave or "").strip()
+        self.modelo = modelo or "s3-pro"
+        self.fish = fish_fn or (lambda t, v: fish_http(t, v, self.chave, self.modelo))
+        self.lock = threading.Lock()
+        self.cache = collections.OrderedDict()      # hash -> wav
+        self.bytes = 0
+        self.uso = {}                               # usuario_id -> [tempos]
+
+    @property
+    def ligada(self):
+        return bool(self.chave)
+
+    def _contar(self, uid):
+        agora = time.time()
+        lst = [t for t in self.uso.get(uid, []) if agora - t < 86400]
+        if len(lst) >= POR_DIA:
+            raise ErroFala(429, "Você usou a voz demais hoje. Amanhã ela volta (até lá, voz do Windows).")
+        if sum(1 for t in lst if agora - t < 3600) >= POR_HORA:
+            raise ErroFala(429, "Muitas falas nesta hora. Daqui a pouco a voz volta.")
+        lst.append(agora)
+        self.uso[uid] = lst
+
+    def gerar(self, uid, texto, voz_id):
+        texto = " ".join(str(texto or "").split())
+        voz_id = str(voz_id or "")
+        if not self.ligada:
+            raise ErroFala(503, "A voz realista ainda não foi ligada neste servidor.")
+        if not texto:
+            raise ErroFala(400, "Mande o texto da fala.")
+        if len(texto) > MAX_TEXTO:
+            raise ErroFala(400, f"Fala grande demais (máximo {MAX_TEXTO} letras).")
+        if voz_id not in VOZES:
+            raise ErroFala(400, "Voz desconhecida.")
+        k = hashlib.sha1(f"{voz_id}|{self.modelo}|{texto}".encode("utf-8")).hexdigest()
+        with self.lock:
+            if k in self.cache:
+                self.cache.move_to_end(k)
+                return self.cache[k]
+            self._contar(uid)
+        pcm = self.fish(texto, voz_id)
+        if not pcm or len(pcm) < 400:
+            raise ErroFala(502, "O Fish Audio devolveu um áudio vazio.")
+        wav = pcm_para_wav(pcm)
+        with self.lock:
+            self.cache[k] = wav
+            self.bytes += len(wav)
+            while self.cache and (len(self.cache) > CACHE_ITENS or self.bytes > CACHE_BYTES):
+                _, velho = self.cache.popitem(last=False)
+                self.bytes -= len(velho)
+        return wav
+
+
+def de_config(cfg=None):
+    cfg = cfg or {}
+    chave = os.environ.get("FISH_API_KEY") or cfg.get("fish_key") or ""
+    if chave:
+        try:
+            from banco import limpar_segredo
+            chave = limpar_segredo(chave, "FISH_API_KEY")
+        except ImportError:
+            chave = chave.strip()
+    return Fala(chave, os.environ.get("FISH_MODELO") or cfg.get("fish_modelo") or "s3-pro")

@@ -209,6 +209,7 @@ class Voz:
         self.falando = False
         self.ultimo_erro = ""
         self.motor = ""                 # "fish" ou "windows" (ultima fala)
+        self.servidor = None            # funcao(texto, voz_id) -> wav: voz do Fish pelo servidor do RADEON
         self.ao_status = ao_status      # funcao(msg) chamada da thread de audio
         self._gen = 0                   # muda ao "calar": descarta falas antigas da fila
         threading.Thread(target=self._loop, daemon=True).start()
@@ -279,14 +280,27 @@ class Voz:
             finally:
                 self.falando = False
 
+    def realista(self):
+        """True se a voz do Fish esta disponivel (pelo servidor do RADEON ou por uma chave propria)."""
+        return bool(winsound and (self.servidor or (self.cfg.get("fish_key") or "").strip()))
+
+    def _gerar(self, texto, vid):
+        chave = (self.cfg.get("fish_key") or "").strip()
+        if chave:                                    # chave propria (desenvolvimento): fala direto com o Fish
+            return fish_tts(texto, chave, vid, self.cfg.get("fish_modelo"))
+        try:
+            return self.servidor(texto[:400], vid)
+        except Exception as e:
+            msg = getattr(e, "msg", "") or str(e)
+            raise ErroVoz(msg or "o servidor não mandou a voz") from e
+
     def _tocar(self, texto, gen=None):
         vid, _, g = self.voz_atual()
-        chave = (self.cfg.get("fish_key") or "").strip()
-        if chave and winsound:
+        if self.realista():
             arq = self._arquivo(vid, texto)
             try:
                 if not os.path.exists(arq):
-                    dados = fish_tts(texto, chave, vid, self.cfg.get("fish_modelo"))
+                    dados = self._gerar(texto, vid)
                     with open(arq + ".tmp", "wb") as f:
                         f.write(dados)
                     os.replace(arq + ".tmp", arq)

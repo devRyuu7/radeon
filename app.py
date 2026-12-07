@@ -1139,6 +1139,8 @@ class App:
         self.presenca.ouvintes.append(lambda: self.pintar_presenca())
         self.discord = None                                # Rich Presence (criado em iniciar_discord)
         self._discord_inicio = None
+        self.projetos = core.Projetos(os.path.join(DATA_DIR, "projetos.json"))   # horas por projeto pessoal
+        self._bst, self._bst_lido, self._proj_last = None, None, None
         self.rank_panel = None                             # aba Ranking (montada na 1a vez que abre)
         self.amigos_panel = None                           # aba Amigos (idem)
         self.servidor_dir = os.path.join(BASE_DIR, "servidor")
@@ -1146,6 +1148,7 @@ class App:
         self.popups = popup.Popups(self, sys.modules[__name__])   # avisos no canto da tela
         self.data_dir = DATA_DIR
         self.voz = voz.Voz(DATA_DIR, ao_status=lambda m: self.ui_q.put(("log", m)))
+        self.voz.servidor = self.voz_pelo_servidor        # voz realista (Fish) pelo servidor, para todo mundo
         self.comp = companheiro.Companheiro(self, self.voz, sys.modules[__name__])   # o "cerebro" que fala
         self._style()
         self.build_main()
@@ -1321,9 +1324,37 @@ class App:
             self._discord_inicio = self._discord_inicio or time.time()
         elif estado != "distraido":
             self._discord_inicio = None
+        st = self.blender_status() if estado == "trabalhando" and t.app_nome == "Blender" else None
+        c = self.store.get(t.cid) if t.cid else None
+        if c and c.get("status") != "fila":
+            c = None
+        if c:
+            proj_seg = c.get("segundos", 0) + t.pending_for(c["id"])
+        else:
+            proj_seg = self.projetos.get(core.chave_projeto(st))
+        mostrar = st is not None and self.cfg.get("discord_mostrar_projeto", True)
         return {"estado": estado, "app": t.app_nome, "verbo": t.verbo, "inicio": self._discord_inicio,
                 "foco_hoje_seg": self.store.dia()["total"] + sum(t.pending.values()),
-                "fila": len(self.store.fila())}
+                "fila": len(self.store.fila()),
+                "projeto": st["projeto"] if mostrar else "", "tris": st["tris"] if mostrar else None,
+                "projeto_seg": int(proj_seg), "comissao": c is not None}
+
+    def blender_status(self):
+        """O que o add-on diz do .blend aberto (lido no maximo a cada 5 s). None = sem dado novo."""
+        agora = time.monotonic()
+        if self._bst_lido is None or agora - self._bst_lido >= 5:
+            self._bst_lido = agora
+            self._bst = core.ler_blender_status(BLENDER_STATUS)
+        return self._bst
+
+    def contar_projeto(self, agora_):
+        """Soma o tempo do projeto pessoal aberto no Blender (sem comissao na fila, sem ocio, sem distracao)."""
+        t = self.tracker
+        dt_ = 0.0 if self._proj_last is None else max(0.0, min(agora_ - self._proj_last, core.Tracker.MAX_DT))
+        self._proj_last = agora_
+        if t.estado == "sem_comissao" and t.app_nome == "Blender" and not self.vigia.distraido:
+            self.projetos.add(core.chave_projeto(self.blender_status()), dt_)
+        self.projetos.save(forcar=False)
 
     def paint_discord_rpc(self):
         lb = getattr(self, "drpc_status", None)
@@ -2624,6 +2655,9 @@ class App:
         ctl = setting_row(c, "Mostrar quando procrastinar", "todo mundo vê \"Procrastinando 👀\" kk")
         Toggle(ctl, cfg.get("discord_procrastinacao", True),
                lambda v: self.set_cfg("discord_procrastinacao", v)).pack()
+        ctl = setting_row(c, "Mostrar o nome do projeto", "nome do arquivo .blend e triângulos")
+        Toggle(ctl, cfg.get("discord_mostrar_projeto", True),
+               lambda v: self.set_cfg("discord_mostrar_projeto", v)).pack()
         self.drpc_status = tk.Label(c, text="", bg=CARD, fg=MUTED, font=(MONO, 8), anchor="w", justify="left",
                                     wraplength=380)
         self.drpc_status.pack(fill="x", pady=(6, 0))
@@ -2635,19 +2669,15 @@ class App:
         vc = self.voz.cfg
         ctl = setting_row(c, "Falar comigo", "boas-vindas, entregas, elogios, perguntas…", first=True)
         Toggle(ctl, vc.get("ligada", True), lambda v: self.set_voz("ligada", v)).pack()
-        ctl = setting_row(c, "Voz", "automática = pelo nome da sua conta")
-        self.voz_btn = pill(ctl, "", self.cycle_voz_genero, size=8, padx=10, pady=4)
+        ctl = setting_row(c, "Voz", "clique para escolher · automática = pelo nome da sua conta")
+        self.voz_btn = pill(ctl, "", self.menu_vozes, size=8, padx=10, pady=4)
         self.voz_btn.pack()
         ctl = setting_row(c, "Quanto ela fala", "falas espontâneas")
         self.freq_btn = pill(ctl, "", self.cycle_voz_freq, size=8, padx=10, pady=4)
         self.freq_btn.pack()
-        tk.Label(c, text="CHAVE DO FISH AUDIO (voz realista; sem ela usa a voz do Windows)", bg=CARD, fg=MUTED,
-                 font=(MONO, 7, "bold")).pack(anchor="w", pady=(12, 3))
-        r = tk.Frame(c, bg=CARD)
-        r.pack(fill="x")
-        self.e_fish = entry(r, vc.get("fish_key", ""), 20, show="•")
-        self.e_fish.pack(side="left", fill="x", expand=True, ipady=3)
-        pill(r, "SALVAR", self.save_fish_key, "primary", size=8, padx=10).pack(side="left", padx=(8, 0))
+        tk.Label(c, text="VOZ REALISTA (Fish Audio) já vem no RADEON: funciona com a sua conta, sem chave. "
+                         "Sem internet ela usa a voz do Windows.", bg=CARD, fg=MUTED, font=(FONT, 8),
+                 wraplength=380, justify="left", anchor="w").pack(fill="x", pady=(10, 0))
         tk.Label(c, text="IA NA CONVERSA (opcional · chave do Claude ou do Vercel AI Gateway)", bg=CARD, fg=MUTED,
                  font=(MONO, 7, "bold")).pack(anchor="w", pady=(12, 3))
         r = tk.Frame(c, bg=CARD)
@@ -2905,29 +2935,46 @@ class App:
             self.voz.calar()
         self.paint_voz()
 
-    def cycle_voz_genero(self):
+    def menu_vozes(self):
+        """Lista de vozes: automatica, ou uma voz escolhida pelo nome (cada uma soa diferente)."""
+        m = tk.Menu(self.root, tearoff=0, bg=CARD2, fg=TXT, activebackground=RED, activeforeground="white",
+                    font=(FONT, 9))
+        atual = self.voz.cfg.get("voz_id") or ""
         g = self.voz.cfg.get("genero_voz", "auto")
-        self.voz.cfg["genero_voz"] = self.VOZ_GENEROS[(self.VOZ_GENEROS.index(g) + 1) % 3]             if g in self.VOZ_GENEROS else "auto"
-        self.voz.cfg["voz_id"] = ""
+        for gen, rot in (("auto", "Automática (pelo nome)"), ("masculina", "Automática masculina"),
+                         ("feminina", "Automática feminina")):
+            m.add_command(label=("● " if not atual and g == gen else "   ") + rot,
+                          command=lambda gen=gen: self.escolher_voz("", gen))
+        for sig, rot in (("M", "Masculinas"), ("F", "Femininas")):
+            m.add_separator()
+            m.add_command(label=rot, state="disabled")
+            for vid, nome in voz.VOZES[sig]:
+                m.add_command(label=("● " if vid == atual else "   ") + nome,
+                              command=lambda vid=vid: self.escolher_voz(vid, None))
+        try:
+            m.tk_popup(self.voz_btn.winfo_rootx(), self.voz_btn.winfo_rooty() + self.voz_btn.winfo_height())
+        finally:
+            m.grab_release()
+
+    def escolher_voz(self, vid, genero):
+        self.voz.cfg["voz_id"] = vid
+        if genero:
+            self.voz.cfg["genero_voz"] = genero
         self.voz.salvar()
         self.paint_voz()
         self.test_voz()
+
+    def voz_pelo_servidor(self, texto, vid):
+        """Chamado pela thread da voz: pede a fala ao servidor do RADEON (que tem a chave do Fish)."""
+        if not self.conta.logado:
+            raise voz.ErroVoz("entre na sua conta do RADEON para usar a voz realista")
+        return self.conta.api().voz(texto, vid)
 
     def cycle_voz_freq(self):
         f = self.voz.cfg.get("frequencia", "normal")
         self.voz.cfg["frequencia"] = self.VOZ_FREQ[(self.VOZ_FREQ.index(f) + 1) % 3] if f in self.VOZ_FREQ else "normal"
         self.voz.salvar()
         self.paint_voz()
-
-    def save_fish_key(self):
-        k = self.e_fish.get().strip()
-        if k and not k.startswith("sk-fish-"):
-            self.paint_voz("isso não parece uma chave do Fish (começa com sk-fish-)")
-            return
-        self.voz.cfg["fish_key"] = k
-        self.voz.salvar()
-        self.paint_voz("chave do Fish salva")
-        self.test_voz()
 
     def save_ia_key(self):
         k = self.e_ia.get().strip()
@@ -2960,9 +3007,9 @@ class App:
         vid, nome_voz, g = self.voz.voz_atual()
         gtxt = {"auto": "automática", "masculina": "masculina", "feminina": "feminina"}.get(
             vc.get("genero_voz", "auto"), "automática")
-        self.voz_btn.set_text(f"{gtxt} · {nome_voz}")
+        self.voz_btn.set_text(f"{nome_voz} ▾" if vc.get("voz_id") else f"{gtxt} · {nome_voz} ▾")
         self.freq_btn.set_text(f"{vc.get('frequencia', 'normal')}")
-        motor = "Fish Audio" if vc.get("fish_key") else "voz do Windows"
+        motor = "voz realista (Fish)" if self.voz.realista() and self.conta.logado else "voz do Windows"
         txt = f"{motor}  ·  {('IA ligada · Vercel AI Gateway' if companheiro.eh_gateway(vc.get('ia_key')) else 'IA ligada') if vc.get('ia_ligada') and vc.get('ia_key') else 'conversa offline'}"
         if self.voz.ultimo_erro:
             txt += f"  ·  último erro: {self.voz.ultimo_erro}"
@@ -3275,6 +3322,7 @@ class App:
         self.tracker.tick(agora_, title, exe, idle)
         antes = self.vigia.last
         ev = self.vigia.tick(agora_, self.tracker.classe, idle, bool(self.store.atual()))
+        self.contar_projeto(agora_)
         if self.vigia.distraido and antes is not None:
             r_ = self.store.dia(create=True)
             r_["procrastinacao"] = r_.get("procrastinacao", 0) + min(5.0, agora_ - antes)
@@ -3457,6 +3505,7 @@ class App:
         try:
             self.tracker.commit()
             self.store.save()
+            self.projetos.save()
             self.save_window_pos()
             self.voz.calar()
             self.presenca.ficar_offline()
@@ -3477,6 +3526,7 @@ class App:
 
 SINAL_MOSTRAR = os.path.join(os.path.dirname(core.default_events_dir()), "mostrar.sinal")
 APP_INFO = os.path.join(os.path.dirname(core.default_events_dir()), "radeon_app.json")
+BLENDER_STATUS = os.path.join(os.path.dirname(core.default_events_dir()), "blender_status.json")   # do add-on
 
 
 def pedir_para_mostrar():

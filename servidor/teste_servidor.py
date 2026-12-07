@@ -11,6 +11,7 @@ import sqlite3
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -395,6 +396,30 @@ class ServidorNaTurso(Servidor):
         st, p = self.req("DELETE", "/api/v1/eu/capa", token=tok)
         self.assertIsNone(p["capa"])
         self.assertEqual(self.req("GET", "/api/v1/usuarios/capa_3d/capa")[0], 404)
+
+    def test_12_voz_pelo_servidor(self):
+        import fala
+        tok = self.conta("voz_3d")
+        voz = "0ffee1af32254090b3630823baade12b"
+        antes = self.serv.fala
+        try:
+            self.serv.fala = fala.Fala("")
+            self.assertEqual(self.req("POST", "/api/v1/eu/voz", {"texto": "oi", "voz": voz}, token=tok)[0], 503)
+            chamadas = []
+            self.serv.fala = fala.Fala("chave-teste", fish_fn=lambda t, v: chamadas.append((t, v)) or bytes(4800))
+            self.assertTrue(self.req("GET", "/api/v1")[1]["voz"])
+            self.assertEqual(self.req("POST", "/api/v1/eu/voz", {"texto": "oi"})[0], 401)
+            self.assertEqual(self.req("POST", "/api/v1/eu/voz", {"texto": "oi", "voz": "qualquer"}, token=tok)[0], 400)
+            st, wav = self.req("POST", "/api/v1/eu/voz", {"texto": "Bora trabalhar!", "voz": voz}, token=tok)
+            self.assertEqual(st, 200)
+            self.assertEqual(wav[:4], b"RIFF")
+            self.req("POST", "/api/v1/eu/voz", {"texto": "Bora trabalhar!", "voz": voz}, token=tok)
+            self.assertEqual(len(chamadas), 1)                    # a segunda veio do cache
+            uid = self.serv._usuario_por_nome("voz_3d")["id"]
+            self.serv.fala.uso[uid] = [time.time()] * fala.POR_HORA
+            self.assertEqual(self.req("POST", "/api/v1/eu/voz", {"texto": "outra", "voz": voz}, token=tok)[0], 429)
+        finally:
+            self.serv.fala = antes
 
     def test_10_lote_numa_requisicao_so(self):
         tok = self.conta("lote_3d")

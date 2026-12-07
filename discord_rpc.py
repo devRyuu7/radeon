@@ -124,12 +124,54 @@ class Conexao:
         self.f = None
 
 
+def fmt_tris(n):
+    """Contagem de triangulos curta em PT-BR: 950 tris, 12,3k tris, 845k tris, 1,2M tris. "" se nao houver."""
+    if isinstance(n, bool) or not isinstance(n, int) or n <= 0:
+        return ""
+
+    def curto(v):
+        txt = f"{v:.1f}" if v < 100 else f"{v:.0f}"
+        if txt.endswith(".0"):
+            txt = txt[:-2]
+        return txt.replace(".", ",")
+    if n >= 999_500:                    # 999.950 viraria "1000k": ja mostra em milhoes
+        v = n / 1_000_000
+        return f"{curto(v) if v < 10 else f'{v:.0f}'}M tris"
+    if n >= 1000:
+        return f"{curto(n / 1000)}k tris"
+    return f"{n} tris"
+
+
+def fmt_horas(seg):
+    """Duracao curta: 12h30 / 1h05 / 45 min. "" se menos de 1 minuto."""
+    try:
+        seg = int(seg or 0)
+    except (TypeError, ValueError):
+        return ""
+    if seg < 60:
+        return ""
+    h, m = divmod(seg // 60, 60)
+    return f"{h}h{m:02d}" if h else f"{m} min"
+
+
+def _campo(txt):
+    """Discord exige details/state com 2..128 caracteres: corta o excesso e descarta o que ficar curto demais."""
+    txt = (txt or "").strip()[:128]
+    return txt if len(txt) >= 2 else None
+
+
 def montar_atividade(info, botao_url=""):
-    """info: {estado, app, verbo, foco_hoje_seg, inicio, fila, distraido_aparece}. None = limpar."""
+    """info: {estado, app, verbo, foco_hoje_seg, inicio, fila, projeto, tris, projeto_seg, comissao}. None = limpar.
+
+    projeto/tris/projeto_seg/comissao sao opcionais e so aparecem quando esta trabalhando
+    (procrastinando ou parado nao mostra o nome do projeto)."""
     est = info.get("estado")
+    app = info.get("app") or "Blender"
+    projeto = str(info.get("projeto") or "").strip() if est == "trabalhando" else ""
     if est == "trabalhando":
         verbo = (info.get("verbo") or "trabalhando").strip()
-        details = f"{verbo[:1].upper()}{verbo[1:]} no {info.get('app') or 'Blender'}"
+        verbo = f"{verbo[:1].upper()}{verbo[1:]}"
+        details = f"{verbo} {projeto}" if projeto else f"{verbo} no {app}"
     elif est == "distraido":
         details = "Procrastinando 👀 (volta pro trabalho!)"
     elif est == "parado":
@@ -137,16 +179,25 @@ def montar_atividade(info, botao_url=""):
     else:
         return None
     partes = []
-    foco = int(info.get("foco_hoje_seg") or 0)
-    if foco >= 60:
-        h, m = divmod(foco // 60, 60)
-        partes.append(f"{h}h{m:02d} de foco hoje" if h else f"{m} min de foco hoje")
-    fila = info.get("fila")
-    if fila:
-        partes.append(f"{fila} na fila")
-    act = {"details": details[:128], "assets": {"large_image": "radeon", "large_text": "RADEON · foco no 3D"}}
-    if partes:
-        act["state"] = " · ".join(partes)[:128]
+    if est == "trabalhando":
+        if info.get("comissao") is not None:
+            partes.append("💼 Comissão" if info.get("comissao") else "🎨 Projeto pessoal")
+        if fmt_tris(info.get("tris")):
+            partes.append(fmt_tris(info.get("tris")))
+        if fmt_horas(info.get("projeto_seg")):
+            partes.append(f"{fmt_horas(info.get('projeto_seg'))} no projeto")
+    if not partes:
+        foco = fmt_horas(info.get("foco_hoje_seg"))
+        if foco:
+            partes.append(f"{foco} de foco hoje")
+        fila = info.get("fila")
+        if fila:
+            partes.append(f"{fila} na fila")
+    large_text = f"{app} · RADEON" if projeto else "RADEON · foco no 3D"
+    act = {"details": _campo(details) or "RADEON", "assets": {"large_image": "radeon", "large_text": large_text}}
+    state = _campo(" · ".join(partes))
+    if state:
+        act["state"] = state
     if est == "trabalhando" and info.get("inicio"):
         act["timestamps"] = {"start": int(info["inicio"])}
     if botao_url.startswith("https://"):

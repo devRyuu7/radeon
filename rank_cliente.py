@@ -139,6 +139,10 @@ class Api:
     def remover_foto(self):
         return self._req("DELETE", "/api/v1/eu/foto")
 
+    def voz(self, texto, voz_id):
+        """Fala do RADEON pelo servidor (Fish Audio com a chave do servidor). -> bytes WAV."""
+        return self._req("POST", "/api/v1/eu/voz", {"texto": texto, "voz": voz_id}, binario=True, timeout=45)
+
     def enviar_capa(self, dados):
         """Capa do perfil (fundo do cartao do perfil): PNG ou GIF ate 2 MB."""
         tipo = "image/gif" if dados[:3] == b"GIF" else "image/png"

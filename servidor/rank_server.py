@@ -29,6 +29,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import banco  # noqa: E402  (SQLite local ou Turso)
+import fala  # noqa: E402  (voz do RADEON pelo Fish Audio)
 
 PASTA = os.path.dirname(os.path.abspath(__file__))
 VERSAO = "1.1"
@@ -220,6 +221,7 @@ class Servico:
         self.db.executescript(SCHEMA)
         self.falhas = {}          # ip -> [tempos de login errado]
         self.telas = {}           # usuario_id -> (bytes, mime, quando)  (so na memoria: e uma previa ao vivo)
+        self.fala = fala.Fala("")  # main() liga com a chave do Fish (FISH_API_KEY)
 
     # ---- utilidades
     def _q(self, sql, args=(), um=False):
@@ -865,7 +867,7 @@ def rota(metodo, padrao, auth=None):
 @rota("GET", "/api/v1")
 def r_indice(s, h, m, u):
     return {"servico": "RADEON · Ranking", "versao": VERSAO, "docs": "veja API.md",
-            "moedas": list(MOEDAS), "metricas": list(METRICAS), "mes_atual": mes_atual()}
+            "moedas": list(MOEDAS), "metricas": list(METRICAS), "mes_atual": mes_atual(), "voz": s.fala.ligada}
 
 
 @rota("GET", "/api/v1/moedas")
@@ -893,6 +895,15 @@ def r_eu(s, h, m, u):
     d = s.privado(u)
     d["posicoes"] = {"periodo": mes_atual(), **s.posicoes(u["id"], mes_atual())}
     return d
+
+
+@rota("POST", "/api/v1/eu/voz", auth="sessao")
+def r_voz(s, h, m, u):
+    b = h.json() or {}
+    try:
+        return ("raw", s.fala.gerar(u["id"], b.get("texto"), b.get("voz")), "audio/wav")
+    except fala.ErroFala as e:
+        raise ApiErro(e.status, e.msg)
 
 
 @rota("PATCH", "/api/v1/eu", auth="sessao")
@@ -1176,6 +1187,7 @@ def main():
     host = a.host or os.environ.get("HOST") or cfg["host"]
     porta = a.porta or int(os.environ.get("PORT") or cfg["porta"])   # PORT: Render/Railway definem sozinhos
     servico = Servico(os.path.join(a.dados, "ranking.db"), cfg.get("taxas_brl"))
+    servico.fala = fala.de_config(cfg)
     import reserva
     res = reserva.de_config(cfg)
     if res:      # copia de seguranca no Supabase Storage (e restaura sozinho se o banco vier vazio)
@@ -1185,7 +1197,8 @@ def main():
     print(f"Servidor do RADEON rodando em http://{'127.0.0.1' if host in ('0.0.0.0', '') else host}:{porta}",
           flush=True)
     print(f"Banco: {banco.descrever()}" + ("" if banco.turso_configurado() else f" em {a.dados}")
-          + ("  ·  reserva no Supabase" if res else "") + "  ·  Ctrl+C para parar", flush=True)
+          + ("  ·  reserva no Supabase" if res else "") + ("  ·  voz Fish ligada" if servico.fala.ligada else "")
+          + "  ·  Ctrl+C para parar", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

@@ -405,5 +405,140 @@ class TestDiscordPresence(unittest.TestCase):
                          ["Modelando no Blender", "Pintando no Substance Painter", None])
         self.assertEqual(p.usuario, "eu")
 
+
+def _montar_antigo(info, botao_url=""):
+    """Copia do montar_atividade antes dos campos de projeto (referencia de compatibilidade)."""
+    est = info.get("estado")
+    if est == "trabalhando":
+        verbo = (info.get("verbo") or "trabalhando").strip()
+        details = f"{verbo[:1].upper()}{verbo[1:]} no {info.get('app') or 'Blender'}"
+    elif est == "distraido":
+        details = "Procrastinando 👀 (volta pro trabalho!)"
+    elif est == "parado":
+        details = "Planejando as comissões"
+    else:
+        return None
+    partes = []
+    foco = int(info.get("foco_hoje_seg") or 0)
+    if foco >= 60:
+        h, m = divmod(foco // 60, 60)
+        partes.append(f"{h}h{m:02d} de foco hoje" if h else f"{m} min de foco hoje")
+    fila = info.get("fila")
+    if fila:
+        partes.append(f"{fila} na fila")
+    act = {"details": details[:128], "assets": {"large_image": "radeon", "large_text": "RADEON · foco no 3D"}}
+    if partes:
+        act["state"] = " · ".join(partes)[:128]
+    if est == "trabalhando" and info.get("inicio"):
+        act["timestamps"] = {"start": int(info["inicio"])}
+    if botao_url.startswith("https://"):
+        act["buttons"] = [{"label": "Ranking do RADEON", "url": botao_url}]
+    return act
+
+
+class TestDiscordProjeto(unittest.TestCase):
+    BASE = {"estado": "trabalhando", "app": "Blender", "verbo": "esculpindo", "inicio": 1700000000,
+            "foco_hoje_seg": 3900, "fila": 2}
+
+    def test_fmt_tris(self):
+        from discord_rpc import fmt_tris
+        self.assertEqual(fmt_tris(0), "")
+        self.assertEqual(fmt_tris(None), "")
+        self.assertEqual(fmt_tris(-5), "")
+        self.assertEqual(fmt_tris(True), "")
+        self.assertEqual(fmt_tris("123"), "")
+        self.assertEqual(fmt_tris(1), "1 tris")
+        self.assertEqual(fmt_tris(950), "950 tris")
+        self.assertEqual(fmt_tris(999), "999 tris")
+        self.assertEqual(fmt_tris(1000), "1k tris")
+        self.assertEqual(fmt_tris(12_345), "12,3k tris")
+        self.assertEqual(fmt_tris(845_000), "845k tris")
+        self.assertEqual(fmt_tris(999_950), "1M tris")
+        self.assertEqual(fmt_tris(1_234_567), "1,2M tris")
+        self.assertEqual(fmt_tris(25_000_000), "25M tris")
+
+    def test_fmt_horas(self):
+        from discord_rpc import fmt_horas
+        self.assertEqual(fmt_horas(0), "")
+        self.assertEqual(fmt_horas(None), "")
+        self.assertEqual(fmt_horas(59), "")
+        self.assertEqual(fmt_horas(60), "1 min")
+        self.assertEqual(fmt_horas(45 * 60), "45 min")
+        self.assertEqual(fmt_horas(3900), "1h05")
+        self.assertEqual(fmt_horas(45_000), "12h30")
+
+    def test_comissao_com_tudo(self):
+        from discord_rpc import montar_atividade
+        a = montar_atividade({**self.BASE, "projeto": "dragao_final", "tris": 1_234_567,
+                              "projeto_seg": 45_000, "comissao": True}, "https://x.com/r")
+        self.assertEqual(a["details"], "Esculpindo dragao_final")
+        self.assertEqual(a["state"], "💼 Comissão · 1,2M tris · 12h30 no projeto")
+        self.assertEqual(a["assets"], {"large_image": "radeon", "large_text": "Blender · RADEON"})
+        self.assertEqual(a["timestamps"], {"start": 1700000000})
+        self.assertEqual(a["buttons"], [{"label": "Ranking do RADEON", "url": "https://x.com/r"}])
+
+    def test_pessoal_sem_tris(self):
+        from discord_rpc import montar_atividade
+        a = montar_atividade({**self.BASE, "projeto": "estudo_maos", "tris": None,
+                              "projeto_seg": 2700, "comissao": False})
+        self.assertEqual(a["state"], "🎨 Projeto pessoal · 45 min no projeto")
+        a = montar_atividade({**self.BASE, "projeto": "estudo_maos", "tris": 0, "projeto_seg": 30, "comissao": False})
+        self.assertEqual(a["state"], "🎨 Projeto pessoal")
+
+    def test_sem_projeto_mas_com_tris(self):
+        from discord_rpc import montar_atividade
+        a = montar_atividade({**self.BASE, "projeto": "", "tris": 845_000})
+        self.assertEqual(a["details"], "Esculpindo no Blender")
+        self.assertEqual(a["state"], "845k tris")
+        self.assertEqual(a["assets"]["large_text"], "RADEON · foco no 3D")
+
+    def test_projeto_sem_extras_cai_no_estado_antigo(self):
+        from discord_rpc import montar_atividade
+        a = montar_atividade({**self.BASE, "projeto": "cena", "projeto_seg": 10})
+        self.assertEqual(a["details"], "Esculpindo cena")
+        self.assertEqual(a["state"], "1h05 de foco hoje · 2 na fila")
+        self.assertEqual(a["assets"]["large_text"], "Blender · RADEON")
+
+    def test_distraido_e_parado_nao_vazam_projeto(self):
+        from discord_rpc import montar_atividade
+        extra = {"projeto": "segredo_cliente", "tris": 5000, "projeto_seg": 9000, "comissao": True}
+        for est in ("distraido", "parado"):
+            info = {**self.BASE, "estado": est}
+            a = montar_atividade({**info, **extra})
+            self.assertEqual(a, _montar_antigo(info))
+            self.assertNotIn("segredo", str(a))
+
+    def test_limites_de_tamanho(self):
+        from discord_rpc import montar_atividade
+        a = montar_atividade({**self.BASE, "projeto": "x" * 300, "comissao": True, "tris": 10**9,
+                              "projeto_seg": 10**9})
+        self.assertLessEqual(len(a["details"]), 128)
+        self.assertLessEqual(len(a["state"]), 128)
+        a = montar_atividade({"estado": "trabalhando", "verbo": "x" * 300})
+        self.assertEqual(len(a["details"]), 128)
+        self.assertNotIn("state", a)
+        a = montar_atividade({"estado": "trabalhando", "verbo": " ", "projeto": "a"})
+        self.assertGreaterEqual(len(a["details"]), 2)
+        for info in ({"estado": "trabalhando", "fila": 1}, {"estado": "parado", "fila": 3}):
+            st = montar_atividade(info).get("state")
+            self.assertTrue(st is None or 2 <= len(st) <= 128)
+
+    def test_info_antigo_igual_a_antes(self):
+        from discord_rpc import montar_atividade
+        casos = [
+            {"estado": "fora"},
+            {"estado": "trabalhando", "app": "ZBrush", "verbo": "esculpindo o high poly",
+             "foco_hoje_seg": 3900, "inicio": 100, "fila": 2},
+            {"estado": "trabalhando"},
+            {"estado": "trabalhando", "app": "Substance Painter", "verbo": "pintando", "foco_hoje_seg": 59},
+            {"estado": "trabalhando", "verbo": "x" * 200, "foco_hoje_seg": 120, "inicio": 0},
+            {"estado": "distraido", "foco_hoje_seg": 7200, "fila": 0, "inicio": 5},
+            {"estado": "parado", "fila": 4},
+        ]
+        for info in casos:
+            for url in ("", "https://radeon-ranking.onrender.com", "http://inseguro"):
+                self.assertEqual(montar_atividade(info, url), _montar_antigo(info, url), info)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
