@@ -1,4 +1,8 @@
-"""Atualizacao automatica do RADEON pelo GitHub.
+"""Atualizacao automatica do RADEON.
+
+De onde vem a versao nova: do servidor do RADEON ("servidor" no atualizacao.json), que roda a partir do
+repositorio privado e entrega o codigo so para quem tem conta. Se nao tiver servidor, tenta o GitHub
+(so funciona com repositorio publico).
 
 Dois jeitos, escolhidos sozinhos:
 - Pasta com .git (o PC de quem desenvolve): `git fetch` + `git merge --ff-only`. Se tiver mudanca local
@@ -117,6 +121,83 @@ def baixar_zip(repo, sha, destino, progresso=None, timeout=20):
                     progresso(feito, total)
     except (urllib.error.URLError, OSError, TimeoutError) as e:
         raise ErroAtualizacao(f"não consegui baixar ({e})")
+
+
+# ------------------------------------------------------------------ servidor do RADEON (repositorio privado)
+def _servidor(cfg):
+    s = str(cfg.get("servidor") or "").strip().rstrip("/")
+    return s if s.startswith(("https://", "http://127.0.0.1", "http://localhost")) else ""
+
+
+def _token(pasta, servidor):
+    """Token da conta deste PC (conta.json), so se for do mesmo servidor."""
+    dados = os.environ.get("C3D_DATA_DIR") or pasta
+    try:
+        with open(os.path.join(dados, "conta.json"), encoding="utf-8") as f:
+            c = json.load(f)
+    except (OSError, ValueError):
+        return ""
+    if str(c.get("servidor") or "").rstrip("/") not in ("", servidor):
+        return ""
+    return str(c.get("token") or "")
+
+
+def sha_servidor(servidor, timeout=55):
+    """Versao publicada (o servidor gratis pode estar dormindo: ate ~1 min para acordar)."""
+    try:
+        with _get(servidor + "/api/v1/app/versao", timeout, "application/json") as r:
+            sha = str(json.loads(r.read().decode("utf-8")).get("sha") or "")
+    except urllib.error.HTTPError as e:
+        raise ErroAtualizacao(f"o servidor respondeu {e.code}")
+    except (urllib.error.URLError, OSError, TimeoutError, ValueError):
+        raise ErroAtualizacao("servidor fora do ar ou sem internet")
+    if not re.fullmatch(r"[0-9a-f]{7,40}", sha):
+        raise ErroAtualizacao("o servidor ainda não sabe a versão")
+    return sha
+
+
+def baixar_zip_servidor(servidor, token, destino, progresso=None, timeout=60):
+    if not token:
+        raise ErroAtualizacao("entre na sua conta para receber atualizações")
+    req = urllib.request.Request(servidor + "/api/v1/app/pacote",
+                                 headers={"User-Agent": UA, "Authorization": "Bearer " + token})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r, open(destino, "wb") as f:
+            total = int(r.headers.get("Content-Length") or 0)
+            feito = 0
+            while True:
+                bloco = r.read(64 * 1024)
+                if not bloco:
+                    break
+                f.write(bloco)
+                feito += len(bloco)
+                if progresso:
+                    progresso(feito, total)
+    except urllib.error.HTTPError as e:
+        if e.code == 401:
+            raise ErroAtualizacao("entre na sua conta para receber atualizações")
+        raise ErroAtualizacao(f"o servidor respondeu {e.code}")
+    except (urllib.error.URLError, OSError, TimeoutError) as e:
+        raise ErroAtualizacao(f"não consegui baixar ({e})")
+
+
+def sha_publicado(pasta, cfg):
+    """(sha, origem) — servidor do RADEON primeiro, GitHub se nao der."""
+    serv = _servidor(cfg)
+    erro = None
+    if serv:
+        try:
+            return sha_servidor(serv), "servidor"
+        except ErroAtualizacao as e:
+            erro = e
+    if cfg.get("repo"):
+        try:
+            return sha_remoto(cfg["repo"], cfg.get("ramo", "main")), "github"
+        except ErroAtualizacao:
+            if erro:
+                raise erro
+            raise
+    raise erro or ErroAtualizacao("atualização automática desligada")
 
 
 # ------------------------------------------------------------------ aplicar (modo zip)
@@ -242,9 +323,9 @@ def reiniciar_servidor_local(pasta=PASTA):
 def verificar(pasta=PASTA, timeout=6):
     """(tem_nova, sha_remoto) sem mudar nada. Para o aviso com o app aberto."""
     cfg = config(pasta)
-    if not cfg.get("repo"):
+    if not cfg.get("repo") and not _servidor(cfg):
         return False, ""
-    sha = sha_remoto(cfg["repo"], cfg.get("ramo", "main"), timeout)
+    sha, _ = sha_publicado(pasta, cfg)
     return sha != versao_instalada(pasta).get("sha"), sha
 
 
@@ -253,20 +334,24 @@ def atualizar(pasta=PASTA, aviso=None):
     aviso = aviso or (lambda t, f=None: None)
     cfg = config(pasta)
     repo, ramo = cfg.get("repo"), cfg.get("ramo", "main")
-    if not repo:
+    if not repo and not _servidor(cfg):
         return [], "atualização automática desligada"
     if os.path.isdir(os.path.join(pasta, ".git")):
         aviso("Procurando atualização (git)…", None)
         mudou = atualizar_git(pasta, ramo)
     else:
         aviso("Procurando atualização…", None)
-        sha = sha_remoto(repo, ramo)
+        sha, origem = sha_publicado(pasta, cfg)
         if sha == versao_instalada(pasta).get("sha"):
             return [], "você já está na versão mais nova"
         arq = os.path.join(pasta, f"_radeon_{sha[:8]}.zip")
+        prog = lambda f, t: aviso(f"Baixando atualização… {f // 1024} KB", (f / t) if t else None)  # noqa: E731
         try:
-            baixar_zip(repo, sha, arq, lambda f, t: aviso(
-                f"Baixando atualização… {f // 1024} KB", (f / t) if t else None))
+            if origem == "servidor":
+                serv = _servidor(cfg)
+                baixar_zip_servidor(serv, _token(pasta, serv), arq, prog)
+            else:
+                baixar_zip(repo, sha, arq, prog)
             aviso("Instalando atualização…", None)
             mudou = aplicar_zip(pasta, arq, sha, lambda i, n: aviso(f"Instalando atualização… {i}/{n}", i / n))
         finally:

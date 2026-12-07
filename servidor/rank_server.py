@@ -30,6 +30,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import banco  # noqa: E402  (SQLite local ou Turso)
 import fala  # noqa: E402  (voz do RADEON pelo Fish Audio)
+import pacote  # noqa: E402  (atualizacao do app pelo servidor)
 
 PASTA = os.path.dirname(os.path.abspath(__file__))
 VERSAO = "1.1"
@@ -895,6 +896,16 @@ def r_eu(s, h, m, u):
     d = s.privado(u)
     d["posicoes"] = {"periodo": mes_atual(), **s.posicoes(u["id"], mes_atual())}
     return d
+
+
+@rota("GET", "/api/v1/app/versao")
+def r_app_versao(s, h, m, u):
+    return {"sha": pacote.versao()}
+
+
+@rota("GET", "/api/v1/app/pacote", auth="conta")
+def r_app_pacote(s, h, m, u):
+    return ("raw", pacote.montar_zip(), "application/zip")
 
 
 @rota("POST", "/api/v1/eu/voz", auth="sessao")

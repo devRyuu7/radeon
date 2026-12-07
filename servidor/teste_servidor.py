@@ -421,6 +421,25 @@ class ServidorNaTurso(Servidor):
         finally:
             self.serv.fala = antes
 
+    def test_13_atualizacao_pelo_servidor(self):
+        import io, zipfile
+        st, v = self.req("GET", "/api/v1/app/versao")
+        self.assertEqual(st, 200)
+        self.assertIn("sha", v)
+        self.assertEqual(self.req("GET", "/api/v1/app/pacote")[0], 401)
+        tok = self.conta("pacote_3d")
+        st, dados = self.req("GET", "/api/v1/app/pacote", token=tok)
+        self.assertEqual(st, 200)
+        nomes = zipfile.ZipFile(io.BytesIO(dados)).namelist()
+        raiz = nomes[0].split("/", 1)[0] + "/"
+        rel = {n[len(raiz):] for n in nomes}
+        for obrig in ("app.py", "RADEON.pyw", "atualizador.py", "servidor/rank_server.py"):
+            self.assertIn(obrig, rel)
+        for proibido in ("voz.json", "conta.json", "config.json", "dados.json", "memoria.json"):
+            self.assertNotIn(proibido, rel)
+        self.assertFalse(any(r.startswith(("servidor/dados/", ".git/")) or "__pycache__" in r
+                             or r.endswith((".db", ".pyc", ".exe")) for r in rel))
+
     def test_10_lote_numa_requisicao_so(self):
         tok = self.conta("lote_3d")
         antes = self.turso.pedidos
