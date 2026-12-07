@@ -212,11 +212,37 @@ class Api:
         return status, dados, cab
 
     # ---- conta
-    def registrar(self, usuario, senha, nome=""):
-        return self._req("POST", "/api/v1/contas", {"usuario": usuario, "senha": senha, "nome": nome or usuario})
+    def registrar(self, usuario, senha, nome="", email=""):
+        body = {"usuario": usuario, "senha": senha, "nome": nome or usuario}
+        if email:
+            body["email"] = email
+        return self._req("POST", "/api/v1/contas", body)
 
     def entrar(self, usuario, senha):
+        """{token, perfil} ou, com verificacao em 2 etapas, {dois_fatores, desafio, email} (codigo no e-mail)."""
         return self._req("POST", "/api/v1/sessoes", {"usuario": usuario, "senha": senha, "dispositivo": "app"})
+
+    def entrar_codigo(self, desafio, codigo):
+        return self._req("POST", "/api/v1/sessoes/codigo", {"desafio": desafio, "codigo": codigo})
+
+    def esqueci_senha(self, login):
+        return self._req("POST", "/api/v1/senha/esqueci", {"login": login})
+
+    def redefinir_senha(self, login, codigo, nova):
+        return self._req("POST", "/api/v1/senha/redefinir", {"login": login, "codigo": codigo, "nova": nova})
+
+    # ---- e-mail e seguranca da conta
+    def definir_email(self, email):
+        return self._req("PUT", "/api/v1/eu/email", {"email": email}, timeout=30)
+
+    def reenviar_email(self):
+        return self._req("POST", "/api/v1/eu/email/reenviar", timeout=30)
+
+    def verificar_email(self, codigo):
+        return self._req("POST", "/api/v1/eu/email/verificar", {"codigo": codigo})
+
+    def seguranca(self, dois_fatores, senha=""):
+        return self._req("PATCH", "/api/v1/eu/seguranca", {"dois_fatores": bool(dois_fatores), "senha": senha})
 
     def sair(self):
         return self._req("DELETE", "/api/v1/sessoes")

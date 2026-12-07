@@ -1254,6 +1254,95 @@ class RankPanel:
         lb_tok = status(b)
         listar()
 
+        # ---- e-mail e seguranca
+        b = secao("E-MAIL E SEGURANÇA", "recuperar a senha · verificação em 2 etapas")
+        lb_mail_info = tk.Label(b, text="", bg=U.CARD, fg=U.TXT, font=(U.FONT, 10), anchor="w", justify="left",
+                                wraplength=640)
+        lb_mail_info.pack(fill="x", pady=(8, 0))
+        mb = tk.Frame(b, bg=U.CARD)
+        mb.pack(fill="x", pady=(10, 0))
+        lb_mail = None
+        tg_box = tk.Frame(b, bg=U.CARD)
+        tg_box.pack(fill="x", pady=(10, 0))
+
+        def pintar_email():
+            for w in mb.winfo_children() + tg_box.winfo_children():
+                w.destroy()
+            pf = self.perfil or p
+            email, ok_ = pf.get("email") or "", pf.get("email_verificado")
+            if not email:
+                lb_mail_info.configure(text="Sua conta ainda não tem e-mail. Sem ele não dá para recuperar a senha.",
+                                       fg=U.ACCENT_TXT)
+            else:
+                lb_mail_info.configure(text=f"{email}  ·  " + ("✔ confirmado" if ok_ else "⚠ não confirmado"),
+                                       fg=U.GREEN if ok_ else U.ACCENT_TXT)
+            self.pill(mb, "Trocar e-mail" if email else "Colocar e-mail", trocar_email,
+                      kind="ghost" if email else "primary").pack(side="left")
+            if email and not ok_:
+                self.pill(mb, "Confirmar com o código", confirmar).pack(side="left", padx=(8, 0))
+                self.pill(mb, "Mandar código de novo", reenviar).pack(side="left", padx=(8, 0))
+            if ok_:
+                tk.Label(tg_box, text="Verificação em 2 etapas (código no e-mail ao entrar)", bg=U.CARD, fg=U.TXT,
+                         font=(U.FONT, 10)).pack(side="left")
+                U.Toggle(tg_box, bool(pf.get("dois_fatores")), mudar_2fa).pack(side="right")
+
+        def guardar(**campos):
+            self.perfil = dict(self.perfil or p, **campos)
+            pintar_email()
+
+        def trocar_email():
+            novo = simpledialog.askstring("E-mail da conta", "Seu e-mail:", parent=self.root,
+                                          initialvalue=(self.perfil or p).get("email") or "")
+            if not novo or not novo.strip():
+                return
+            api = self.api()
+
+            def ok(r):
+                guardar(email=r.get("email") or novo.strip().lower(), email_verificado=bool(r.get("email_verificado")))
+                if r.get("email_verificado"):
+                    ok_msg(lb_mail, "E-mail confirmado.")
+                else:
+                    ok_msg(lb_mail, "Mandamos um código para o e-mail novo.")
+                    confirmar()
+            lb_mail.configure(text="Mandando o código…", fg=U.MUTED)
+            self.asy.run(lambda: api.definir_email(novo.strip()), ok, erro_msg(lb_mail))
+
+        def confirmar():
+            cod = simpledialog.askstring("Confirmar e-mail", "Código de 6 dígitos que chegou no e-mail:",
+                                         parent=self.root)
+            if not cod:
+                return
+            api = self.api()
+
+            def ok(r):
+                guardar(email_verificado=True, dois_fatores=bool(r.get("dois_fatores")))
+                ok_msg(lb_mail, "E-mail confirmado. A verificação em 2 etapas está ligada.")
+            self.asy.run(lambda: api.verificar_email(cod.strip()), ok, erro_msg(lb_mail))
+
+        def reenviar():
+            api = self.api()
+            self.asy.run(api.reenviar_email, lambda r: ok_msg(lb_mail, "Mandamos um código novo."), erro_msg(lb_mail))
+
+        def mudar_2fa(v):
+            senha = ""
+            if not v:
+                senha = simpledialog.askstring("Desligar verificação em 2 etapas", "Digite sua senha para desligar:",
+                                               show="•", parent=self.root)
+                if not senha:
+                    pintar_email()
+                    return
+            api = self.api()
+
+            def falhou(e):
+                erro_msg(lb_mail)(e)
+                pintar_email()
+            self.asy.run(lambda: api.seguranca(v, senha),
+                         lambda r: (guardar(dois_fatores=bool(r.get("dois_fatores"))),
+                                    ok_msg(lb_mail, "Verificação em 2 etapas " + ("ligada." if v else "desligada."))),
+                         falhou)
+        lb_mail = status(b)
+        pintar_email()
+
         # ---- conta
         b = secao("CONTA", "@" + p["usuario"])
         cb = tk.Frame(b, bg=U.CARD)
@@ -1391,6 +1480,7 @@ class LoginGate:
 
         e_user = self.campo(b, "USUÁRIO", self.conta.usuario if modo == "entrar" else "")
         e_nome = self.campo(b, "NOME QUE APARECE NO RANKING") if modo == "criar" else None
+        e_email = self.campo(b, "E-MAIL  (para confirmar a conta e recuperar a senha)") if modo == "criar" else None
         e_senha = self.campo(b, "SENHA" + ("  (mín. 6)" if modo == "criar" else ""), show="•")
         e_senha2 = self.campo(b, "REPITA A SENHA", show="•") if modo == "criar" else None
         lbl = tk.Label(b, text=erro, bg=U.CARD, fg=U.ACCENT_TXT, font=(U.FONT, 9, "bold"), wraplength=370,
@@ -1406,6 +1496,11 @@ class LoginGate:
             if modo == "criar" and s_ != e_senha2.get():
                 lbl.configure(text="As senhas não são iguais.", fg=U.ACCENT_TXT)
                 return
+            email = e_email.get().strip() if e_email else ""
+            if modo == "criar" and ("@" not in email or "." not in email.split("@")[-1]):
+                lbl.configure(text="Coloque um e-mail válido (é por ele que você recupera a senha).",
+                              fg=U.ACCENT_TXT)
+                return
             if getattr(lbl, "_ocupado", False):
                 return
             lbl._ocupado = True
@@ -1416,10 +1511,16 @@ class LoginGate:
 
             def fn():
                 rc.garantir_servidor(serv, pasta)
-                return api.registrar(u, s_, nome) if modo == "criar" else api.entrar(u, s_)
+                return api.registrar(u, s_, nome, email) if modo == "criar" else api.entrar(u, s_)
 
             def ok(res):
+                if res.get("dois_fatores"):              # verificacao em 2 etapas: codigo no e-mail
+                    self.mostrar_codigo_login(u, s_, res)
+                    return
                 self.conta.entrou(res["perfil"]["usuario"], res["token"])
+                if res.get("verificar_email") or res.get("aviso"):
+                    self.mostrar_verificar_email(res)
+                    return
                 self.app.entrou_no_app(res["perfil"])
 
             def falhou(ex):
@@ -1430,7 +1531,12 @@ class LoginGate:
 
         self.pill(b, "Entrar" if modo == "entrar" else "Criar minha conta", enviar, kind="primary", size=11,
                   pady=9, width=380).pack(pady=(12, 0))
-        for e in (e_user, e_nome, e_senha, e_senha2):
+        if modo == "entrar":
+            esq = tk.Label(b, text="Esqueci minha senha", bg=U.CARD, fg=U.ACCENT_TXT, font=(U.FONT, 9, "bold"),
+                           cursor="hand2")
+            esq.pack(pady=(10, 0))
+            esq.bind("<Button-1>", lambda e: self.mostrar_recuperar(e_user.get().strip()))
+        for e in (e_user, e_nome, e_email, e_senha, e_senha2):
             if e is not None:
                 e.bind("<Return>", enviar)
 
@@ -1469,3 +1575,161 @@ class LoginGate:
             self.mostrar(modo)
         trocar.bind("<Button-1>", mudar)
 
+    # ---- telas extras: codigo do e-mail, confirmar e-mail, esqueci a senha
+    def _cartao(self, titulo, texto):
+        """Limpa a tela e devolve (corpo do cartao, label de mensagem)."""
+        U = self.ui
+        for ch in self.frame.winfo_children():
+            ch.destroy()
+        self.frame.lift()
+        wrap = tk.Frame(self.frame, bg=U.BG)
+        wrap.place(relx=0.5, rely=0.46, anchor="center")
+        marca = tk.Frame(wrap, bg=U.BG)
+        marca.pack(pady=(0, 16))
+        tk.Label(marca, text="RADE", bg=U.BG, fg=U.TXT, font=(U.NUM_FONT, 26, "bold"), bd=0, padx=0).pack(side="left")
+        tk.Label(marca, text="ON", bg=U.BG, fg=U.RED, font=(U.NUM_FONT, 26, "bold"), bd=0, padx=0).pack(side="left")
+        card = U.RoundCard(wrap, padx=30, pady=24, radius=18, hud=True, outer=U.BG)
+        card.configure(width=440)
+        card.pack()
+        b = card.body
+        tk.Label(b, text=titulo, bg=U.CARD, fg=U.TXT, font=(U.TITLE_FONT, 16), anchor="w").pack(fill="x")
+        tk.Label(b, text=texto, bg=U.CARD, fg=U.MUTED, font=(U.FONT, 9), wraplength=370, justify="left",
+                 anchor="w").pack(fill="x", pady=(4, 4))
+        lbl = tk.Label(b, text="", bg=U.CARD, fg=U.ACCENT_TXT, font=(U.FONT, 9, "bold"), wraplength=370,
+                       justify="left")
+        return b, lbl
+
+    def _rodar(self, lbl, fn, ok, carregando="Conferindo…"):
+        if getattr(lbl, "_ocupado", False):
+            return
+        lbl._ocupado = True
+        lbl.configure(text=carregando, fg=self.ui.MUTED)
+
+        def deu(r):
+            lbl._ocupado = False
+            ok(r)
+
+        def falhou(ex):
+            lbl._ocupado = False
+            lbl.configure(text=msg_erro(ex), fg=self.ui.ACCENT_TXT)
+        self.asy.run(fn, deu, falhou)
+
+    def _link(self, master, txt, cmd):
+        U = self.ui
+        lk = tk.Label(master, text=txt, bg=U.CARD, fg=U.ACCENT_TXT, font=(U.FONT, 9, "bold"), cursor="hand2")
+        lk.bind("<Button-1>", lambda e: cmd())
+        return lk
+
+    def mostrar_codigo_login(self, usuario, senha, res):
+        U = self.ui
+        b, lbl = self._cartao("Verificação em 2 etapas",
+                              f"Mandamos um código de 6 dígitos para {res.get('email') or 'o seu e-mail'}. "
+                              "Ele vale por 10 minutos.")
+        e_cod = self.campo(b, "CÓDIGO")
+        lbl.pack(anchor="w", pady=(10, 0))
+        api = rc.Api(self.conta.servidor)
+        estado = {"desafio": res.get("desafio")}
+
+        def entrar(e=None):
+            cod = e_cod.get().strip()
+
+            def ok(r):
+                self.conta.entrou(r["perfil"]["usuario"], r["token"])
+                self.app.entrou_no_app(r["perfil"])
+            self._rodar(lbl, lambda: api.entrar_codigo(estado["desafio"], cod), ok)
+
+        def de_novo():
+            def ok(r):
+                estado["desafio"] = r.get("desafio") or estado["desafio"]
+                lbl.configure(text="Mandamos um código novo.", fg=U.GREEN)
+            self._rodar(lbl, lambda: api.entrar(usuario, senha), ok, "Mandando…")
+        self.pill(b, "Entrar", entrar, kind="primary", size=11, pady=9, width=380).pack(pady=(12, 0))
+        lk = tk.Frame(b, bg=U.CARD)
+        lk.pack(fill="x", pady=(10, 0))
+        self._link(lk, "Mandar o código de novo", de_novo).pack(side="left")
+        self._link(lk, "Voltar", lambda: self.mostrar("entrar")).pack(side="right")
+        e_cod.bind("<Return>", entrar)
+        self.root.after(80, lambda: e_cod.winfo_exists() and e_cod.focus_set())
+
+    def mostrar_verificar_email(self, res):
+        """Logo depois de criar a conta: confirma o e-mail com o codigo (ou deixa para depois)."""
+        U = self.ui
+        perfil = res["perfil"]
+        b, lbl = self._cartao("Confirme seu e-mail",
+                              f"Mandamos um código para {perfil.get('email') or 'o seu e-mail'}. Confirmando, "
+                              "você consegue recuperar a senha e a conta ganha verificação em 2 etapas.")
+        e_cod = self.campo(b, "CÓDIGO")
+        lbl.pack(anchor="w", pady=(10, 0))
+        if res.get("aviso"):
+            lbl.configure(text=res["aviso"], fg=U.ACCENT_TXT)
+        api = rc.Api(self.conta.servidor, self.conta.token)
+
+        def confirmar(e=None):
+            cod = e_cod.get().strip()
+
+            def ok(r):
+                perfil.update(email_verificado=True, dois_fatores=bool(r.get("dois_fatores")))
+                self.app.entrou_no_app(perfil)
+            self._rodar(lbl, lambda: api.verificar_email(cod), ok)
+
+        def de_novo():
+            self._rodar(lbl, api.reenviar_email, lambda r: lbl.configure(text="Mandamos um código novo.",
+                                                                       fg=U.GREEN), "Mandando…")
+        self.pill(b, "Confirmar e-mail", confirmar, kind="primary", size=11, pady=9, width=380).pack(pady=(12, 0))
+        lk = tk.Frame(b, bg=U.CARD)
+        lk.pack(fill="x", pady=(10, 0))
+        self._link(lk, "Mandar o código de novo", de_novo).pack(side="left")
+        self._link(lk, "Fazer depois", lambda: self.app.entrou_no_app(perfil)).pack(side="right")
+        e_cod.bind("<Return>", confirmar)
+        self.root.after(80, lambda: e_cod.winfo_exists() and e_cod.focus_set())
+
+    def mostrar_recuperar(self, login=""):
+        U = self.ui
+        b, lbl = self._cartao("Recuperar a senha",
+                              "Digite seu usuário ou e-mail. Se a conta tiver e-mail confirmado, chega um código "
+                              "para você criar uma senha nova.")
+        e_login = self.campo(b, "USUÁRIO OU E-MAIL", login)
+        passo2 = tk.Frame(b, bg=U.CARD)
+        lbl.pack(anchor="w", pady=(10, 0))
+        campos = {}
+        api = rc.Api(self.conta.servidor)
+
+        def pedir(e=None):
+            lg = e_login.get().strip()
+            if not lg:
+                lbl.configure(text="Digite seu usuário ou e-mail.", fg=U.ACCENT_TXT)
+                return
+
+            def ok(r):
+                lbl.configure(text=(f"Código mandado para {r['email']}." if r.get("email") else r.get("msg", "")),
+                              fg=U.GREEN)
+                if not campos:
+                    passo2.pack(fill="x", before=lbl)
+                    campos["cod"] = self.campo(passo2, "CÓDIGO DO E-MAIL")
+                    campos["nova"] = self.campo(passo2, "SENHA NOVA  (mín. 6)", show="•")
+                    campos["nova2"] = self.campo(passo2, "REPITA A SENHA NOVA", show="•")
+                    bt.set_text("Trocar a senha e entrar")
+                    campos["cod"].focus_set()
+            self._rodar(lbl, lambda: api.esqueci_senha(lg), ok, "Mandando…")
+
+        def trocar(e=None):
+            if not campos:
+                return pedir()
+            nova = campos["nova"].get()
+            if nova != campos["nova2"].get():
+                lbl.configure(text="As senhas não são iguais.", fg=U.ACCENT_TXT)
+                return
+            lg, cod = e_login.get().strip(), campos["cod"].get().strip()
+
+            def ok(r):
+                self.conta.entrou(r["perfil"]["usuario"], r["token"])
+                self.app.entrou_no_app(r["perfil"])
+            self._rodar(lbl, lambda: api.redefinir_senha(lg, cod, nova), ok)
+        bt = self.pill(b, "Mandar código", trocar, kind="primary", size=11, pady=9, width=380)
+        bt.pack(pady=(12, 0))
+        lk = tk.Frame(b, bg=U.CARD)
+        lk.pack(fill="x", pady=(10, 0))
+        self._link(lk, "Mandar o código de novo", pedir).pack(side="left")
+        self._link(lk, "Voltar", lambda: self.mostrar("entrar")).pack(side="right")
+        e_login.bind("<Return>", trocar)
+        self.root.after(80, lambda: e_login.winfo_exists() and e_login.focus_set())

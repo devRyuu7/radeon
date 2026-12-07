@@ -31,6 +31,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import banco  # noqa: E402  (SQLite local ou Turso)
 import fala  # noqa: E402  (voz do RADEON pelo Fish Audio)
 import pacote  # noqa: E402  (atualizacao do app pelo servidor)
+import correio  # noqa: E402  (e-mails: confirmar e-mail, recuperar senha, codigo de entrada)
 
 PASTA = os.path.dirname(os.path.abspath(__file__))
 VERSAO = "1.1"
@@ -43,6 +44,10 @@ MAX_FOTO = 1024 * 1024
 MAX_LADO_FOTO = 2048
 MAX_CAPA = 2 * 1024 * 1024       # capa do perfil (fundo do cartao): PNG ou GIF (animado vale)
 MAX_LADO_CAPA = 4096
+CODIGO_VALIDADE = 600        # codigos por e-mail valem 10 min
+CODIGO_TENTATIVAS = 5        # erros no mesmo codigo antes de ele ser apagado
+ENVIO_INTERVALO = 45         # segundos entre dois e-mails para a mesma conta
+ENVIOS_POR_DIA = 12
 CRYSTAL = "https://crystal.lat/watch/"     # tela ao vivo: sala privada de cada um no Crystal (video direto P2P)
 ONLINE_ATE = 90              # segundos sem sinal = offline
 STATUS = ("online", "ausente", "ocupado", "invisivel")
@@ -98,6 +103,15 @@ CREATE INDEX IF NOT EXISTS amizades_para ON amizades(para_id);
 CREATE TABLE IF NOT EXISTS salas(
   usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
   sala TEXT UNIQUE NOT NULL);
+CREATE TABLE IF NOT EXISTS emails(
+  usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
+  email TEXT NOT NULL, verificado INTEGER NOT NULL DEFAULT 0, dois_fatores INTEGER NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS emails_email ON emails(email);
+CREATE TABLE IF NOT EXISTS codigos(
+  id TEXT PRIMARY KEY,
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  tipo TEXT NOT NULL, hash TEXT NOT NULL, expira REAL NOT NULL, tentativas INTEGER NOT NULL DEFAULT 0,
+  dados TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS capas(
   usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
   dados BLOB NOT NULL, tipo TEXT NOT NULL, ver INTEGER NOT NULL DEFAULT 1);
@@ -204,6 +218,8 @@ class Servico:
         self.db.executescript(SCHEMA)
         self.falhas = {}          # ip -> [tempos de login errado]
         self.salas = {}           # usuario_id -> link da sala no Crystal (cache do banco)
+        self.correio = correio.Correio()   # main() liga com o Gmail (SMTP_USUARIO / SMTP_SENHA)
+        self.envios = {}          # usuario_id -> [(quando, tipo)] dos e-mails mandados (limite de envio)
         self.sessoes = {}         # hash do token -> (linha, tipo, guardado_em, usado_gravado_em)
         self.fala = fala.Fala("")  # main() liga com a chave do Fish (FISH_API_KEY)
         self.supabase_url = ""     # main() preenche (link /baixar do instalador)
@@ -238,6 +254,10 @@ class Servico:
         d["avisar_discord"] = bool(u["avisar_discord"])
         d["capa"] = self.capa_url(u)
         d["sala"] = self.sala(u["id"])
+        e = self._email_de(u["id"])
+        d["email"] = e["email"] if e else ""
+        d["email_verificado"] = bool(e and e["verificado"])
+        d["dois_fatores"] = bool(e and e["verificado"] and e["dois_fatores"])
         return d
 
     def _novo_token(self, uid, tipo, nome=""):
@@ -292,6 +312,11 @@ class Servico:
             raise ApiErro(400, "Usuário: 3 a 20 letras, números, _ ou . (sem espaço).")
         if len(senha) < 6 or len(senha) > 200:
             raise ApiErro(400, "A senha precisa ter pelo menos 6 caracteres.")
+        email = str(body.get("email") or "").strip().lower()
+        if email:
+            if not correio.email_valido(email):
+                raise ApiErro(400, "E-mail inválido.")
+            self._email_livre(email)
         self._checar_limite(ip)
         sal = secrets.token_bytes(16)
         nome = str(body.get("nome") or usuario).strip()[:40]
@@ -301,7 +326,17 @@ class Servico:
         except sqlite3.IntegrityError:
             raise ApiErro(409, "Esse nome de usuário já existe.")
         u = self._usuario_por_nome(usuario)
-        return {"token": self._novo_token(u["id"], "sessao", "app"), "perfil": self.privado(u)}
+        res = {"token": self._novo_token(u["id"], "sessao", "app")}
+        if email:
+            self._q("INSERT OR REPLACE INTO emails(usuario_id, email, verificado, dois_fatores) VALUES(?,?,0,1)",
+                    (u["id"], email))
+            try:
+                self._mandar_codigo(u, "verificar")
+                res["verificar_email"] = True
+            except ApiErro as e:
+                res["aviso"] = e.msg          # a conta foi criada; da pra pedir o codigo de novo depois
+        res["perfil"] = self.privado(u)
+        return res
 
     def entrar(self, body, ip="?"):
         self._checar_limite(ip)
@@ -312,8 +347,152 @@ class Servico:
         if not ok:
             self.falhas.setdefault(ip, []).append(time.time())
             raise ApiErro(401, "Usuário ou senha errados.")
-        return {"token": self._novo_token(u["id"], "sessao", str(body.get("dispositivo") or "app")),
-                "perfil": self.privado(u)}
+        disp = str(body.get("dispositivo") or "app")[:40]
+        e = self._email_de(u["id"])
+        if e and e["verificado"] and e["dois_fatores"] and self.correio.ligado:
+            desafio = self._mandar_codigo(u, "login", disp)
+            return {"dois_fatores": True, "desafio": desafio, "email": correio.mascarar(e["email"])}
+        return {"token": self._novo_token(u["id"], "sessao", disp), "perfil": self.privado(u)}
+
+    def entrar_com_codigo(self, body, ip="?"):
+        """Segunda etapa do login: o codigo que chegou no e-mail."""
+        self._checar_limite(ip)
+        row = self._conferir_codigo(str(body.get("desafio") or ""), body.get("codigo"), "login", ip)
+        u = self._q("SELECT * FROM usuarios WHERE id=?", (row["usuario_id"],), um=True)
+        return {"token": self._novo_token(u["id"], "sessao", row["dados"] or "app"), "perfil": self.privado(u)}
+
+    # ---- e-mail da conta, codigos e recuperacao de senha
+    def _email_de(self, uid):
+        return self._q("SELECT * FROM emails WHERE usuario_id=?", (uid,), um=True)
+
+    def _email_livre(self, email, uid=None):
+        r = self._q("SELECT usuario_id FROM emails WHERE email=? AND verificado=1", (email,), um=True)
+        if r and r["usuario_id"] != uid:
+            raise ApiErro(409, "Esse e-mail já está em uso em outra conta.")
+
+    def _mandar_codigo(self, u, tipo, dados=""):
+        """Cria um codigo de 6 digitos, manda por e-mail e devolve o id dele (o codigo em si so vai no e-mail)."""
+        e = self._email_de(u["id"])
+        if not e:
+            raise ApiErro(400, "Essa conta não tem e-mail.")
+        agora_t = time.time()
+        lst = [(t, k) for t, k in self.envios.get(u["id"], []) if agora_t - t < 86400]
+        ultimo = max((t for t, k in lst if k == tipo), default=0)       # intervalo conta por tipo de e-mail
+        if agora_t - ultimo < ENVIO_INTERVALO:
+            raise ApiErro(429, f"Espere {int(ENVIO_INTERVALO - (agora_t - ultimo)) + 1} s para pedir outro código.")
+        if len(lst) >= ENVIOS_POR_DIA:
+            raise ApiErro(429, "Muitos e-mails hoje. Tente de novo amanhã.")
+        cid = secrets.token_urlsafe(18)
+        codigo = f"{secrets.randbelow(10 ** 6):06d}"
+        self._q("DELETE FROM codigos WHERE (usuario_id=? AND tipo=?) OR expira<?", (u["id"], tipo, agora_t))
+        self._q("INSERT INTO codigos(id, usuario_id, tipo, hash, expira, dados) VALUES(?,?,?,?,?,?)",
+                (cid, u["id"], tipo, hash_token(cid + codigo), agora_t + CODIGO_VALIDADE, dados))
+        try:
+            self.correio.enviar_codigo(e["email"], tipo, u["usuario"], codigo)
+        except correio.ErroCorreio as ex:
+            self._q("DELETE FROM codigos WHERE id=?", (cid,))
+            raise ApiErro(503, str(ex))
+        self.envios[u["id"]] = lst + [(agora_t, tipo)]
+        return cid
+
+    def _conferir_codigo(self, cid, codigo, tipo, ip="?", uid=None):
+        """Linha do codigo se estiver certo (e apaga ele). Erros contam tentativas; 5 erros apagam o codigo."""
+        codigo = re.sub(r"\D", "", str(codigo or ""))
+        if uid is not None:
+            row = self._q("SELECT * FROM codigos WHERE usuario_id=? AND tipo=?", (uid, tipo), um=True)
+        else:
+            row = self._q("SELECT * FROM codigos WHERE id=? AND tipo=?", (cid, tipo), um=True)
+        if not row or row["expira"] < time.time():
+            raise ApiErro(400, "Código vencido. Peça um novo.")
+        if len(codigo) != 6 or not hmac.compare_digest(hash_token(row["id"] + codigo), row["hash"]):
+            self.falhas.setdefault(ip, []).append(time.time())
+            if row["tentativas"] + 1 >= CODIGO_TENTATIVAS:
+                self._q("DELETE FROM codigos WHERE id=?", (row["id"],))
+                raise ApiErro(400, "Código errado de novo. Peça um novo código.")
+            self._q("UPDATE codigos SET tentativas=tentativas+1 WHERE id=?", (row["id"],))
+            raise ApiErro(400, "Código errado.")
+        self._q("DELETE FROM codigos WHERE id=?", (row["id"],))
+        return row
+
+    def definir_email(self, u, body):
+        email = str(body.get("email") or "").strip().lower()
+        if not correio.email_valido(email):
+            raise ApiErro(400, "E-mail inválido.")
+        self._email_livre(email, u["id"])
+        e = self._email_de(u["id"])
+        if e and e["email"] == email and e["verificado"]:
+            return {"ok": True, "email": email, "email_verificado": True}
+        self._q("INSERT OR REPLACE INTO emails(usuario_id, email, verificado, dois_fatores) VALUES(?,?,0,?)",
+                (u["id"], email, e["dois_fatores"] if e else 1))
+        self._mandar_codigo(u, "verificar")
+        return {"ok": True, "email": email, "email_verificado": False}
+
+    def reenviar_verificacao(self, u):
+        e = self._email_de(u["id"])
+        if not e:
+            raise ApiErro(400, "Coloque um e-mail primeiro.")
+        if e["verificado"]:
+            return {"ok": True, "email_verificado": True}
+        self._mandar_codigo(u, "verificar")
+        return {"ok": True}
+
+    def verificar_email(self, u, body, ip="?"):
+        self._checar_limite(ip)
+        self._conferir_codigo("", body.get("codigo"), "verificar", ip, uid=u["id"])
+        e = self._email_de(u["id"])
+        self._email_livre(e["email"], u["id"])
+        self._q("UPDATE emails SET verificado=1 WHERE usuario_id=?", (u["id"],))
+        return {"ok": True, "email_verificado": True, "dois_fatores": bool(e["dois_fatores"])}
+
+    def seguranca(self, u, body):
+        """Liga/desliga a verificacao em 2 etapas (desligar pede a senha)."""
+        liga = bool(body.get("dois_fatores"))
+        e = self._email_de(u["id"])
+        if liga and not (e and e["verificado"]):
+            raise ApiErro(400, "Confirme seu e-mail antes de ligar a verificação em 2 etapas.")
+        if not liga and not hmac.compare_digest(hash_senha(str(body.get("senha") or ""), u["sal"]),
+                                                u["senha_hash"]):
+            raise ApiErro(401, "Senha errada.")
+        if e:
+            self._q("UPDATE emails SET dois_fatores=? WHERE usuario_id=?", (1 if liga else 0, u["id"]))
+        return {"ok": True, "dois_fatores": liga}
+
+    def _usuario_por_login(self, login):
+        """Usuario pelo nome ou pelo e-mail CONFIRMADO."""
+        login = str(login or "").strip().lstrip("@")
+        if "@" in login:
+            r = self._q("SELECT usuario_id FROM emails WHERE email=? AND verificado=1", (login.lower(),), um=True)
+            return self._q("SELECT * FROM usuarios WHERE id=?", (r["usuario_id"],), um=True) if r else None
+        return self._usuario_por_nome(login) if RE_USUARIO.fullmatch(login) else None
+
+    def esqueci_senha(self, body, ip="?"):
+        self._checar_limite(ip)
+        msg = "Se essa conta tiver e-mail confirmado, mandamos um código para ele."
+        u = self._usuario_por_login(body.get("login"))
+        e = self._email_de(u["id"]) if u else None
+        if not (e and e["verificado"]):
+            self.falhas.setdefault(ip, []).append(time.time())     # conta chute de nomes
+            return {"ok": True, "msg": msg}
+        self._mandar_codigo(u, "recuperar")
+        return {"ok": True, "msg": msg, "email": correio.mascarar(e["email"])}
+
+    def redefinir_senha(self, body, ip="?"):
+        self._checar_limite(ip)
+        u = self._usuario_por_login(body.get("login"))
+        if not u:
+            self.falhas.setdefault(ip, []).append(time.time())
+            raise ApiErro(400, "Código vencido. Peça um novo.")
+        nova = str(body.get("nova") or "")
+        if len(nova) < 6 or len(nova) > 200:
+            raise ApiErro(400, "A senha nova precisa ter pelo menos 6 caracteres.")
+        self._conferir_codigo("", body.get("codigo"), "recuperar", ip, uid=u["id"])
+        sal = secrets.token_bytes(16)
+        self._q("UPDATE usuarios SET senha_hash=?, sal=? WHERE id=?", (hash_senha(nova, sal), sal, u["id"]))
+        self._q("DELETE FROM tokens WHERE usuario_id=? AND tipo='sessao'", (u["id"],))
+        self.esquecer_sessoes(u["id"])
+        u = self._q("SELECT * FROM usuarios WHERE id=?", (u["id"],), um=True)
+        # o codigo do e-mail ja provou que e a pessoa: entra direto (sem pedir outro codigo)
+        return {"ok": True, "token": self._novo_token(u["id"], "sessao", "app"), "perfil": self.privado(u)}
 
     def sair(self, token):
         self._q("DELETE FROM tokens WHERE hash=?", (hash_token(token),))
@@ -455,7 +634,8 @@ class Servico:
             for sql in ("DELETE FROM tokens WHERE usuario_id=?", "DELETE FROM stats WHERE usuario_id=?",
                         "DELETE FROM entrada WHERE usuario_id=?", "DELETE FROM dias WHERE usuario_id=?",
                         "DELETE FROM presenca WHERE usuario_id=?", "DELETE FROM capas WHERE usuario_id=?",
-                        "DELETE FROM salas WHERE usuario_id=?",
+                        "DELETE FROM salas WHERE usuario_id=?", "DELETE FROM emails WHERE usuario_id=?",
+                        "DELETE FROM codigos WHERE usuario_id=?",
                         "DELETE FROM amizades WHERE de_id=? OR para_id=?", "DELETE FROM usuarios WHERE id=?"):
                 self.db.execute(sql, (uid,) * sql.count("?"))
             self.db.commit()
@@ -876,6 +1056,41 @@ def r_entrar(s, h, m, u):
     return s.entrar(h.json(), h.ip())
 
 
+@rota("POST", "/api/v1/sessoes/codigo")
+def r_entrar_codigo(s, h, m, u):
+    return s.entrar_com_codigo(h.json(), h.ip())
+
+
+@rota("POST", "/api/v1/senha/esqueci")
+def r_esqueci(s, h, m, u):
+    return s.esqueci_senha(h.json(), h.ip())
+
+
+@rota("POST", "/api/v1/senha/redefinir")
+def r_redefinir(s, h, m, u):
+    return s.redefinir_senha(h.json(), h.ip())
+
+
+@rota("PUT", "/api/v1/eu/email", auth="sessao")
+def r_email(s, h, m, u):
+    return s.definir_email(u, h.json())
+
+
+@rota("POST", "/api/v1/eu/email/reenviar", auth="sessao", muda_conta=False)
+def r_email_reenviar(s, h, m, u):
+    return s.reenviar_verificacao(u)
+
+
+@rota("POST", "/api/v1/eu/email/verificar", auth="sessao")
+def r_email_verificar(s, h, m, u):
+    return s.verificar_email(u, h.json(), h.ip())
+
+
+@rota("PATCH", "/api/v1/eu/seguranca", auth="sessao")
+def r_seguranca(s, h, m, u):
+    return s.seguranca(u, h.json())
+
+
 @rota("DELETE", "/api/v1/sessoes", auth="conta")
 def r_sair(s, h, m, u):
     return s.sair(h.token())
@@ -1195,6 +1410,7 @@ def main():
     porta = a.porta or int(os.environ.get("PORT") or cfg["porta"])   # PORT: Render/Railway definem sozinhos
     servico = Servico(os.path.join(a.dados, "ranking.db"), cfg.get("taxas_brl"))
     servico.fala = fala.de_config(cfg)
+    servico.correio = correio.de_config(cfg)
     servico.supabase_url = cfg.get("supabase_url") or ""
     import reserva
     res = reserva.de_config(cfg)
@@ -1206,6 +1422,7 @@ def main():
           flush=True)
     print(f"Banco: {banco.descrever()}" + ("" if banco.turso_configurado() else f" em {a.dados}")
           + ("  ·  reserva no Supabase" if res else "") + ("  ·  voz Fish ligada" if servico.fala.ligada else "")
+          + ("  ·  e-mail ligado" if servico.correio.ligado else "")
           + "  ·  Ctrl+C para parar", flush=True)
     try:
         srv.serve_forever()

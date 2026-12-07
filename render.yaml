@@ -22,3 +22,7 @@ services:
         sync: false
       - key: FISH_VOZ         # voz escolhida pelo dono (link fish.audio/m/... ou id) - vale para todos; vazio = vozes do app
         sync: false
+      - key: SMTP_USUARIO     # Gmail que manda os e-mails do RADEON (codigos, recuperar senha)
+        sync: false
+      - key: SMTP_SENHA       # senha de app desse Gmail (16 letras) - so aqui, nunca no app
+        sync: false

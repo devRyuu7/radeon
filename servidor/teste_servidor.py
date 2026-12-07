@@ -428,6 +428,73 @@ class ServidorNaTurso(Servidor):
         finally:
             self.serv.fala = antes
 
+    def test_16_email_recuperacao_e_2_etapas(self):
+        import re as _re
+        import correio
+        enviados = []
+
+        def falso(msg):
+            corpo = msg.get_body(("plain",)).get_content()
+            enviados.append((msg["To"], msg["Subject"], _re.search(r"(?<!\d)(\d{6})(?!\d)", corpo).group(1)))
+        antes = self.serv.correio
+        self.serv.correio = correio.Correio("radeon@gmail.com", "abcd efgh ijkl mnop", envio_fn=falso)
+        try:
+            # criar conta com e-mail manda o codigo de confirmacao
+            st, d = self.req("POST", "/api/v1/contas", {"usuario": "mail_3d", "senha": "segredo1",
+                                                         "email": "Mail3D@Exemplo.com"})
+            self.assertEqual((st, d.get("verificar_email")), (201, True))
+            tok = d["token"]
+            self.assertEqual(enviados[-1][0], "mail3d@exemplo.com")
+            eu = self.req("GET", "/api/v1/eu", token=tok)[1]
+            self.assertEqual((eu["email"], eu["email_verificado"], eu["dois_fatores"]),
+                             ("mail3d@exemplo.com", False, False))
+            # codigo errado / certo
+            self.assertEqual(self.req("POST", "/api/v1/eu/email/verificar", {"codigo": "000000"}, token=tok)[0], 400)
+            self.assertEqual(self.req("POST", "/api/v1/eu/email/verificar", {"codigo": enviados[-1][2]},
+                                      token=tok)[0], 200)
+            self.assertTrue(self.req("GET", "/api/v1/eu", token=tok)[1]["dois_fatores"])
+            # outra conta nao pode usar o mesmo e-mail confirmado
+            self.assertEqual(self.req("POST", "/api/v1/contas", {"usuario": "copia_3d", "senha": "segredo1",
+                                                                  "email": "mail3d@exemplo.com"})[0], 409)
+            # login agora pede o codigo do e-mail
+            st, d = self.req("POST", "/api/v1/sessoes", {"usuario": "mail_3d", "senha": "segredo1"})
+            self.assertEqual((st, d["dois_fatores"], "token" in d), (200, True, False))
+            self.assertEqual(d["email"], "ma****@exemplo.com")
+            self.assertEqual(self.req("POST", "/api/v1/sessoes/codigo",
+                                      {"desafio": d["desafio"], "codigo": "111111"})[0], 400)
+            st, d2 = self.req("POST", "/api/v1/sessoes/codigo", {"desafio": d["desafio"], "codigo": enviados[-1][2]})
+            self.assertEqual((st, d2["perfil"]["usuario"]), (200, "mail_3d"))
+            self.assertEqual(self.req("POST", "/api/v1/sessoes/codigo",                 # codigo so vale uma vez
+                                      {"desafio": d["desafio"], "codigo": enviados[-1][2]})[0], 400)
+            # pedir codigo de novo logo em seguida: espera
+            self.serv.envios.clear()
+            # esqueci a senha (pelo e-mail) -> codigo -> senha nova; sessoes antigas caem
+            st, d = self.req("POST", "/api/v1/senha/esqueci", {"login": "MAIL3D@exemplo.com"})
+            self.assertEqual((st, enviados[-1][1]), (200, "Recuperar sua senha do RADEON"))
+            self.assertEqual(self.req("POST", "/api/v1/senha/redefinir",
+                                      {"login": "mail_3d", "codigo": "123456", "nova": "novasenha"})[0], 400)
+            self.assertEqual(self.req("POST", "/api/v1/senha/redefinir",
+                                      {"login": "mail_3d", "codigo": enviados[-1][2], "nova": "novasenha"})[0], 200)
+            self.assertEqual(self.req("GET", "/api/v1/eu", token=tok)[0], 401)
+            # conta sem e-mail: resposta igual (nao entrega quem existe) e nao manda nada
+            n = len(enviados)
+            self.assertEqual(self.req("POST", "/api/v1/senha/esqueci", {"login": "ninguem_3d"})[0], 200)
+            self.assertEqual(len(enviados), n)
+            # desligar as 2 etapas pede a senha
+            self.serv.envios.clear()
+            d = self.req("POST", "/api/v1/sessoes", {"usuario": "mail_3d", "senha": "novasenha"})[1]
+            tok = self.req("POST", "/api/v1/sessoes/codigo", {"desafio": d["desafio"],
+                                                               "codigo": enviados[-1][2]})[1]["token"]
+            self.assertEqual(self.req("PATCH", "/api/v1/eu/seguranca", {"dois_fatores": False, "senha": "x"},
+                                      token=tok)[0], 401)
+            self.assertEqual(self.req("PATCH", "/api/v1/eu/seguranca", {"dois_fatores": False,
+                                                                         "senha": "novasenha"}, token=tok)[0], 200)
+            st, d = self.req("POST", "/api/v1/sessoes", {"usuario": "mail_3d", "senha": "novasenha"})
+            self.assertIn("token", d)
+            self.serv.falhas.clear()
+        finally:
+            self.serv.correio = antes
+
     def test_13_atualizacao_pelo_servidor(self):
         import io, zipfile
         st, v = self.req("GET", "/api/v1/app/versao")
