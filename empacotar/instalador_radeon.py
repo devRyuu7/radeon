@@ -221,9 +221,10 @@ def desinstalar(pasta, apagar_dados=False):
             pass
     if eu and os.path.dirname(eu) == pasta:                # o desinstalador se apaga depois de fechar
         resto = f'"{pasta}"' if apagar_dados else f'"{eu}"'
-        cmd = (f'ping -n 3 127.0.0.1 >nul & del /f /q "{eu}" & '
+        cmd = (f'ping -n 6 127.0.0.1 >nul & del /f /q "{eu}" & '
                + (f'rmdir /s /q {resto}' if apagar_dados else f'rmdir "{pasta}"'))
-        subprocess.Popen(["cmd", "/c", cmd], creationflags=SEM_JANELA | 0x00000008, close_fds=True,
+        # texto direto (lista faria o Python escapar as aspas de um jeito que o cmd nao entende)
+        subprocess.Popen(f'cmd /c "{cmd}"', creationflags=SEM_JANELA | 0x00000008, close_fds=True,
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 

@@ -11,6 +11,22 @@ Dê **dois cliques em `RADEON.pyw`** (o `Comissoes 3D.pyw` antigo também funcio
 - Fechar o painel = minimizar (o overlay continua). Para encerrar: botão **Sair**, ou clique direito no overlay › Sair.
 - Dica: clique direito no `.pyw` › Enviar para › Área de trabalho (criar atalho).
 
+## Instalar em outro PC e atualização automática
+
+- **Baixar:** https://github.com/devRyuu7/radeon/releases/latest/download/RADEON-Instalador.exe
+  (dois cliques; não precisa de administrador nem de Python). Instala em `%LOCALAPPDATA%\Programs\RADEON`,
+  cria atalhos, aparece em "Aplicativos instalados" e tem desinstalador próprio (que pergunta se apaga seus dados).
+- **Toda vez que abre**, a tela de carregamento confere o GitHub (`devRyuu7/radeon`, ramo `main`), baixa e instala o
+  que mudou, liga o servidor do ranking e puxa seu perfil. Com o app aberto, ele confere a cada 30 min e mostra
+  "Reiniciar agora" quando sai versão nova.
+- Seus dados nunca são trocados (`dados.json`, `config.json`, `conta.json`, `voz.json`, `memoria.json`,
+  `servidor/dados/`). Se a versão nova tiver erro de código ela é recusada; a anterior fica em `_versao_anterior/`.
+- **Neste PC (pasta com git)** ele faz `git pull` sozinho só se você não tiver mudança local sem enviar.
+- **Publicar uma versão:** `git commit` + `git push`. O GitHub também gera um instalador novo em Releases
+  (aba Actions). Gerar na mão: `python empacotar/build.py` → `empacotar/saida/RADEON-Instalador.exe`.
+- O Windows pode avisar "O Windows protegeu o computador" (instalador sem assinatura digital):
+  **Mais informações › Executar assim mesmo**.
+
 ## Tela FOCO (a primeira do app)
 
 - O serviço de **agora** em letras grandes, o tempo nele, quanto falta da estimativa e o prazo.
@@ -120,6 +136,8 @@ Testes automáticos (opcional): `python teste_core.py` e `python servidor/teste_
 | Arquivo | O que é |
 |---|---|
 | `RADEON.pyw` | abre o app (`Comissoes 3D.pyw` é o atalho antigo) |
+| `carregamento.py`, `atualizador.py`, `atualizacao.json` | tela de carregamento e atualização pelo GitHub |
+| `empacotar/` | gera o `RADEON.exe` e o instalador personalizado (`build.py`) |
 | `comissoes_addon.py` | add-on do Blender |
 | `dados.json` | suas comissões e horas (faça backup de vez em quando) |
 | `config.json` | ajustes (inclui o webhook; não compartilhe) |
