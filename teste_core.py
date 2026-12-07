@@ -405,6 +405,39 @@ class TestDiscordPresence(unittest.TestCase):
                          ["Modelando no Blender", "Pintando no Substance Painter", None])
         self.assertEqual(p.usuario, "eu")
 
+    def test_log_que_quebra_nao_mata_a_thread(self):
+        """Bug real: o log mexia no Tk fora da thread principal, dava erro e o status nunca aparecia."""
+        import time as _t
+        import discord_rpc as d
+        d.MIN_INTERVALO = 0
+
+        class Falsa:
+            f = None
+
+            def __init__(self):
+                self.enviados = []
+
+            def conectar(self):
+                self.f = True
+                return "eu"
+
+            def atividade(self, act):
+                self.enviados.append(act)
+
+            def fechar(self):
+                self.f = None
+
+        def log_quebrado(msg):
+            raise RuntimeError("main thread is not in main loop")
+        con = Falsa()
+        p = d.Presenca("123", log=log_quebrado, conexao=con)
+        p.iniciar()
+        p.atualizar({"estado": "parado", "foco_hoje_seg": 0})
+        _t.sleep(1.5)
+        p.parar()
+        p._thread.join(3)
+        self.assertEqual([x and x["details"] for x in con.enviados], ["Planejando as comissões", None])
+
 
 def _montar_antigo(info, botao_url=""):
     """Copia do montar_atividade antes dos campos de projeto (referencia de compatibilidade)."""

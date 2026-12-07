@@ -237,51 +237,72 @@ class Presenca:
         self._parar.set()
         self.q.put(("fim", None))
 
+    def _log(self, msg):
+        try:
+            self.log(msg)
+        except Exception:            # o log nunca pode derrubar a thread (ex.: Tk fora da thread principal)
+            pass
+
     def _rodar(self):
         con = self.conexao or Conexao(self.client_id)
-        proxima_tentativa = 0.0
+        self._proxima = 0.0
         while not self._parar.is_set():
             try:
-                k, v = self.q.get(timeout=1.0)
-                if k == "fim":
+                if self._passo(con) == "fim":
                     break
-                self._pendente = ("atv", v)
-            except queue.Empty:
-                pass
-            if self._pendente is None:
-                continue
-            agora = time.time()
-            if con.f is None:
-                if agora < proxima_tentativa:
-                    continue
+            except Exception as e:       # qualquer erro inesperado: reconecta depois, a thread nao morre
+                self.estado, self.erro = "erro", f"Erro no Discord: {e}"
                 try:
-                    self.estado = "conectando"
-                    self.usuario = con.conectar()
-                    self.estado, self.erro = "conectado", ""
-                    self._ultimo = object()          # forca reenviar depois de reconectar
-                    self.log(f"Discord conectado ({self.usuario or 'ok'}).")
-                except ErroDiscord as e:
-                    self.estado = "sem_discord" if "fechado" in str(e) else "erro"
-                    self.erro = str(e)
-                    proxima_tentativa = agora + 30
-                    continue
-            _, act = self._pendente
-            if act == self._ultimo:
-                self._pendente = None
-                continue
-            if agora - self._ultimo_envio < MIN_INTERVALO:
-                continue
-            try:
-                con.atividade(act)
-                self._ultimo, self._ultimo_envio, self._pendente = act, agora, None
-            except ErroDiscord as e:
-                self.estado, self.erro = "sem_discord", str(e)
-                con.fechar()
-                proxima_tentativa = agora + 30
+                    con.fechar()
+                except Exception:
+                    pass
+                self._proxima = time.time() + 30
         try:
             if con.f is not None:
                 con.atividade(None)
-        except ErroDiscord:
+        except Exception:
             pass
-        con.fechar()
+        try:
+            con.fechar()
+        except Exception:
+            pass
         self.estado = "desligado"
+
+    def _passo(self, con):
+        try:
+            k, v = self.q.get(timeout=1.0)
+            if k == "fim":
+                return "fim"
+            self._pendente = ("atv", v)
+        except queue.Empty:
+            pass
+        if self._pendente is None:
+            return
+        agora = time.time()
+        if con.f is None:
+            if agora < self._proxima:
+                return
+            try:
+                self.estado = "conectando"
+                self.usuario = con.conectar()
+                self.estado, self.erro = "conectado", ""
+                self._ultimo = object()          # forca reenviar depois de reconectar
+                self._log(f"Discord conectado ({self.usuario or 'ok'}).")
+            except ErroDiscord as e:
+                self.estado = "sem_discord" if "fechado" in str(e) else "erro"
+                self.erro = str(e)
+                self._proxima = agora + 30
+                return
+        _, act = self._pendente
+        if act == self._ultimo:
+            self._pendente = None
+            return
+        if agora - self._ultimo_envio < MIN_INTERVALO:
+            return
+        try:
+            con.atividade(act)
+            self._ultimo, self._ultimo_envio, self._pendente = act, agora, None
+        except ErroDiscord as e:
+            self.estado, self.erro = "sem_discord", str(e)
+            con.fechar()
+            self._proxima = agora + 30

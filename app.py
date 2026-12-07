@@ -1291,7 +1291,9 @@ class App:
         cid = self.discord_app_id()
         if self.discord is None and cid:
             serv = self.conta.servidor if self.conta.servidor.startswith("https://") else ""
-            self.discord = discord_rpc.Presenca(cid, botao_url=(serv + "/") if serv else "", log=self.log)
+            self._discord_log = []                   # a thread do Discord nao mexe no Tk: o log passa por aqui
+            self.discord = discord_rpc.Presenca(cid, botao_url=(serv + "/") if serv else "",
+                                                log=self._discord_log.append)
             self.discord.iniciar()
         if self.discord is not None:
             self.loop_discord()
@@ -1304,6 +1306,8 @@ class App:
             self.discord.atualizar(self.info_discord())
         except Exception:
             pass
+        while getattr(self, "_discord_log", None):
+            self.log(self._discord_log.pop(0))
         self.paint_discord_rpc()
         self.root.after(5000, self.loop_discord)
 
