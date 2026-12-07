@@ -127,9 +127,11 @@
     contaNaBarra(c);
     if (c.logado) R.carregarConta(); else R.mostrarLogin('entrar');
   });
+  window.radeon.on('irPara', (aba) => irPara(aba));
   R.acao('dados').then((d) => {
     R.dados = d;
     R.aplicarTema(d.cfg.tema_cor);
+    R.aplicarFundo();
     irPara('foco');
     for (const p of Object.values(R.paginas)) if (p.dados) p.dados(d);
   });

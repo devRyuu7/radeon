@@ -7,15 +7,66 @@
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "empacotar": "node scripts/versao.js && electron-builder --win dir nsis"
   },
   "devDependencies": {
-    "electron": "^45.6.1"
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "koffi": "^3.4.1"
   },
   "allowScripts": {
     "koffi@3.4.1": true
+  },
+  "build": {
+    "appId": "com.radeon.app",
+    "productName": "RADEON 2",
+    "asar": false,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json",
+      "versao.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../comissoes_addon.py",
+        "to": "addon/comissoes_addon.py"
+      },
+      {
+        "from": "../LEIA-ME.md",
+        "to": "docs/LEIA-ME.md"
+      },
+      {
+        "from": "../N8N.md",
+        "to": "docs/N8N.md"
+      }
+    ],
+    "win": {
+      "executableName": "RADEON",
+      "icon": "assets/radeon.ico",
+      "target": [
+        "dir",
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "shortcutName": "RADEON",
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "RADEON-Instalador.${ext}",
+      "installerIcon": "assets/radeon.ico",
+      "uninstallerIcon": "assets/radeon.ico",
+      "runAfterFinish": true
+    }
   }
 }

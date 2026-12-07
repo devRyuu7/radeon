@@ -33,6 +33,11 @@ class Motor extends EventEmitter {
     this.logs = [];
     this.snack = null;            // {msg, ate, snap}
     this.pausado = false;         // sem conta: nao conta tempo
+    this.projetos = new core.Projetos(path.join(pasta, 'projetos.json'));
+    this.blenderStatusPath = fontes.blenderStatus || path.join(path.dirname(core.defaultEventsDir()), 'blender_status.json');
+    this.bst = null; this.bstLido = 0;
+    this.projLast = null;
+    this.discordInicio = null;
   }
 
   log(...partes) {
@@ -91,6 +96,9 @@ class Motor extends EventEmitter {
     } else if (ev && ev[0] === 'voltou') {
       this.emit('voltou', { onde: ev[1], seg: ev[2], app: this.tracker.appNome });
     }
+    const fase = this.tracker.estado === 'ativo' ? this.tracker.fase : '';
+    if (fase && fase !== this.faseAntes && this.tracker.cid) this.emit('fase', { classe: this.tracker.classe, c: this.store.get(this.tracker.cid) });
+    if (fase) this.faseAntes = fase;
     this.metas = core.calcMetas(this.store, this.cfg);
     const rec = this.store.dia(null, true);
     if (Math.abs((rec.meta || 0) - this.metas.meta) > 1) { rec.meta = this.metas.meta; this.store.dirty = true; }
@@ -111,7 +119,46 @@ class Motor extends EventEmitter {
       this.n8n('meta_batida', { dia: hojeK, meta_horas: Math.round(this.metas.meta / 36) / 100,
         feito_horas: Math.round(feito / 36) / 100, sequencia_dias: this.streak });
     }
+    this.contarProjeto(agora);
     if (this.store.dirty && Date.now() - this.ultimoSalvo > 30000) this.salvar();
+  }
+
+  /** O que o add-on diz do .blend aberto (lido no maximo a cada 5 s). */
+  blenderStatus() {
+    if (Date.now() - this.bstLido >= 5000) { this.bstLido = Date.now(); this.bst = core.lerBlenderStatus(this.blenderStatusPath); }
+    return this.bst;
+  }
+
+  /** Soma o tempo do projeto pessoal aberto no Blender (sem comissao na fila, sem ocio, sem distracao). */
+  contarProjeto(agora) {
+    const t = this.tracker;
+    const dt = this.projLast === null ? 0 : Math.max(0, Math.min(agora - this.projLast, core.Tracker.MAX_DT));
+    this.projLast = agora;
+    if (t.estado === 'sem_comissao' && t.appNome === 'Blender' && !this.vigia.distraido) {
+      this.projetos.add(core.chaveProjeto(this.blenderStatus()), dt);
+    }
+    this.projetos.save(false);
+  }
+
+  /** Para o Discord e para os amigos. null = nao mostrar nada. */
+  infoDiscord() {
+    const cfg = this.cfg;
+    if (this.pausado || !cfg.discord_presence || cfg.presenca_modo === 'invisivel') return null;
+    const t = this.tracker;
+    let estado;
+    if (this.vigia.distraido) { if (!cfg.discord_procrastinacao) return null; estado = 'distraido'; }
+    else if (t.classe && t.classe.tipo === 'trabalho') estado = 'trabalhando';
+    else estado = 'parado';
+    if (estado === 'trabalhando') this.discordInicio = this.discordInicio || Date.now() / 1000;
+    else if (estado !== 'distraido') this.discordInicio = null;
+    const st = estado === 'trabalhando' && t.appNome === 'Blender' ? this.blenderStatus() : null;
+    let c = t.cid ? this.store.get(t.cid) : null;
+    if (c && c.status !== 'fila') c = null;
+    const projSeg = c ? (c.segundos || 0) + t.pendingFor(c.id) : this.projetos.get(core.chaveProjeto(st));
+    const mostrar = st !== null && cfg.discord_mostrar_projeto;
+    return { estado, app: t.appNome, verbo: t.verbo, inicio: this.discordInicio,
+      foco_hoje_seg: this.store.dia().total + t.pendingTotal(), fila: this.store.fila().length,
+      projeto: mostrar ? st.projeto : '', tris: mostrar ? st.tris : null, projeto_seg: Math.floor(projSeg), comissao: !!c };
   }
 
   // ---------------- o que a interface mostra
@@ -227,7 +274,7 @@ class Motor extends EventEmitter {
     this.log(`✔ Entregue (${origem}): ${core.labelOf(c)} · ${resumo}`);
     this.snack = { msg: `Entregue: ${core.labelOf(c, 34)} · ${prox}`, ate: Date.now() + 15000, snap };
     this.emit('som', 'entregue');
-    this.emit('entregue', { c, resumo, prox, snap });
+    this.emit('entregue', { c, resumo, prox, snap, nxt });
     const url = this.cfg.webhook_url;
     if (this.cfg.discord_ao_concluir && core.validWebhook(url)) {
       const hrs = real / 3600;
@@ -306,7 +353,7 @@ class Motor extends EventEmitter {
     } catch (e) { this.log('erro na pasta de entregas:', e.message); }
   }
 
-  fechar() { this.tracker.commit(); this.salvar(); }
+  fechar() { this.tracker.commit(); this.salvar(); this.projetos.save(true); }
 }
 
 module.exports = { Motor, MODO_TXT };

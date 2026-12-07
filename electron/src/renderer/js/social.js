@@ -120,6 +120,11 @@
     <div class="am-add cartao hud entra"><i class="risco-acc"></i>
       <span class="kick">Adicionar amigo</span>
       <div class="rapido"><input type="text" id="am-novo" placeholder="@usuario" spellcheck="false"><button class="btn primario" id="am-add">Mandar pedido</button></div></div>
+    <div class="cartao hud entra mt am-cfg"><i class="risco-acc"></i><span class="kick">Minha presença</span>
+      <div class="aj-linha"><div class="txt"><b>Mostrar o que estou fazendo</b><small>ex.: “Pintando no Substance”</small></div><div class="toggle" data-sc="mostrar_atividade"></div></div>
+      <div class="aj-linha"><div class="txt"><b>Transmitir minha tela</b><small>só amigos · abre sozinho com o Blender (Crystal, sala privada)</small></div><div class="toggle" data-sc="compartilhar_tela"></div></div>
+      <div class="aj-linha"><div class="txt"><b>Avisar quando amigo entrar</b><small>pop-up no canto da tela</small></div><div class="toggle" data-sc="avisar_amigo_online"></div></div>
+      <div class="aj-bts"><button class="btn peq" id="am-sala">📡 Abrir minha transmissão</button></div></div>
     <div id="am-pedidos" class="entra"></div>
     <div class="am-grade entra" id="am-lista"></div>`;
 
@@ -176,6 +181,12 @@
   R.$$('#am-modo button').forEach((b) => {
     b.onclick = async () => { marcar('am-modo', b.dataset.v); try { await R.acao('setPresenca', b.dataset.v); } catch (e) { R.erro(e); } };
   });
+
+  const pintarSc = (cfg) => R.$$('[data-sc]', pgA).forEach((t) => t.classList.toggle('on', !!cfg[t.dataset.sc]));
+  R.$$('[data-sc]', pgA).forEach((t) => {
+    t.onclick = async () => { try { const cfg = await R.acao('setSocialCfg', t.dataset.sc, !t.classList.contains('on')); R.dados.cfg = cfg; pintarSc(cfg); } catch (e) { R.erro(e); } };
+  });
+  R.$('#am-sala').onclick = () => R.acao('abrirMinhaSala').then((ok) => { if (!ok) R.aviso('Sem sala', 'Entre na conta para transmitir.'); }).catch(R.erro);
 
   // ======================================================== perfil de outra pessoa
   R.heatmap = (dias, semanas = 26) => {
@@ -239,7 +250,7 @@
   // ======================================================== ligacao
   R.paginas.rank = { estado() {}, abrir: carregarRanking };
   R.paginas.amigos = { estado() {}, abrir: () => { if (R.conta.logado) R.acao('amigos').then(pintarAmigos).catch(() => {}); } };
-  R.paginas.amigos.dados = (d) => { if (amigosUlt) marcar('am-modo', d.cfg.presenca_modo || 'auto'); };
+  R.paginas.amigos.dados = (d) => { if (amigosUlt) marcar('am-modo', d.cfg.presenca_modo || 'auto'); pintarSc(d.cfg); };
 
   R.contaMudou = (c) => {
     const antes = R.conta;

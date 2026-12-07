@@ -82,6 +82,8 @@ class Api {
   // comissoes que chegaram pelo n8n
   async entrada() { return (await this.req('GET', '/api/v1/eu/comissoes/entrada', { timeout: 8 })).itens; }
   confirmarEntrada(ids) { return this.req('POST', '/api/v1/eu/comissoes/entrada/confirmar', { body: { ids }, timeout: 8 }); }
+  // voz do RADEON (Fish Audio pela chave do servidor) -> WAV
+  voz(texto, vozId) { return this.req('POST', '/api/v1/eu/voz', { body: { texto, voz: vozId }, timeout: 45, binario: true }); }
   // amigos
   presenca(status = 'online', atividade = {}) { return this.req('PUT', '/api/v1/eu/presenca', { body: { status, atividade } }); }
   ficarOffline() { return this.req('DELETE', '/api/v1/eu/presenca', { timeout: 3 }); }

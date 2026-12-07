@@ -5,7 +5,7 @@
   const pg = R.$('#pg-hist');
   pg.innerHTML = `
     <div class="cab entra"><h1><small>01 · Trabalho</small>Histórico</h1>
-      <div class="dir"><input type="text" class="busca" id="hs-busca" placeholder="buscar…" spellcheck="false"></div></div>
+      <div class="dir"><input type="text" class="busca" id="hs-busca" placeholder="buscar…" spellcheck="false"><button class="btn peq" id="hs-resumo">Enviar resumo ao Discord</button></div></div>
     <div class="grade g5 entra">
       <div class="cartao hud tile"><small>Entregues</small><b id="hs-qtd">0</b><span>comissões</span></div>
       <div class="cartao hud tile"><small>Horas</small><b id="hs-horas">0h</b><span>trabalhadas nelas</span></div>
@@ -48,4 +48,5 @@
     });
   }
   R.paginas.hist = { dados: pintar };
+  R.$('#hs-resumo').onclick = () => R.acao('resumoDiscord').then((m) => R.aviso('Discord', m || 'Resumo enviado.', 'ok')).catch(R.erro);
 })();

@@ -600,3 +600,38 @@ input.codigo { font: 700 26px var(--f-num); letter-spacing: 12px; text-align: ce
 .pf-edit .aj-linha > div:first-child { flex: 1; display: flex; flex-direction: column; gap: 3px; }
 .pf-edit .aj-linha span { font-size: 12px; }
 .pf-nome { padding-bottom: 0; }
+
+/* ================================================================ FASE 3: conversa, voz, aparencia */
+.conversa { position: fixed; top: 38px; right: 0; bottom: 26px; width: 380px; z-index: 55; background: rgba(16, 16, 18, .98);
+  border-left: 1px solid var(--borda); display: flex; flex-direction: column; transform: translateX(105%);
+  transition: transform .4s var(--ease); box-shadow: -20px 0 40px rgba(0, 0, 0, .4); }
+.conversa.aberta { transform: none; }
+.cv-topo { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--borda); }
+.cv-topo > div { flex: 1; display: flex; flex-direction: column; }
+.cv-topo b { font: 700 18px var(--f-tit); letter-spacing: 2px; }
+.cv-onda { display: flex; gap: 3px; align-items: center; height: 24px; width: 26px; }
+.cv-onda i { width: 4px; height: 6px; background: var(--acc); transition: height .2s; }
+.cv-onda.on i { animation: onda .8s infinite ease-in-out; }
+.cv-onda.on i:nth-child(2) { animation-delay: .15s; } .cv-onda.on i:nth-child(3) { animation-delay: .3s; } .cv-onda.on i:nth-child(4) { animation-delay: .45s; }
+@keyframes onda { 50% { height: 22px; } }
+.cv-msgs { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.cv-msg { max-width: 85%; padding: 9px 12px; line-height: 1.45; font-size: 13px; animation: pop .25s var(--ease); white-space: pre-wrap; user-select: text; }
+.cv-msg.ele { align-self: flex-start; background: var(--card2); border-left: 2px solid var(--acc); }
+.cv-msg.eu { align-self: flex-end; background: var(--acc-fundo); border: 1px solid rgba(255, 68, 23, .35); }
+.cv-msg.pensando { display: flex; gap: 4px; }
+.cv-msg.pensando i { width: 6px; height: 6px; border-radius: 50%; background: var(--mudo); animation: pisca 1s infinite; }
+.cv-msg.pensando i:nth-child(2) { animation-delay: .2s; } .cv-msg.pensando i:nth-child(3) { animation-delay: .4s; }
+.cv-sug { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 10px; }
+.cv-sug button { border: 1px solid var(--linha); background: transparent; color: var(--mudo); padding: 4px 9px; font-size: 11px; cursor: pointer; }
+.cv-sug button:hover { color: var(--txt); border-color: var(--acc); }
+.cv-envio { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--borda); }
+.cv-envio input { flex: 1; }
+.aj-linha input[type=range] { accent-color: var(--acc); width: 140px; }
+.aj-status { font-size: 11px; color: var(--mudo); margin-top: 8px; }
+.aj-status.verde { color: var(--verde); } .aj-status.laranja { color: var(--laranja); } .aj-status.acc { color: var(--acc-claro); }
+.aj-bts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.fundo-img { position: fixed; top: 38px; left: 0; right: 0; height: 220px; z-index: 0; pointer-events: none; background-size: cover;
+  background-position: center; mask-image: linear-gradient(180deg, #000 0, transparent 100%); }
+.am-cfg .aj-linha { display: flex; align-items: center; gap: 14px; padding: 8px 0; }
+.am-cfg .aj-linha .txt { flex: 1; display: flex; flex-direction: column; }
+.am-cfg .aj-linha small { color: var(--mudo); font-size: 11px; }

@@ -9,7 +9,7 @@ const PRESENCA_MS = 30 * 1000;
 const ENTRADA_MS = 20 * 1000;
 const AUSENTE_APOS = 5 * 60;
 
-function criarSocial({ motor, pasta, enviar, notificar, ocio }) {
+function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abrirLink, popup, ao = {} }) {
   const conta = new Conta(pasta);
   const st = { enviando: false, erroEnvio: '', amigos: null, avisadosOnline: new Set(), pedidosVistos: null, perfil: null };
   motor.pausado = !conta.logado;
@@ -59,6 +59,7 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio }) {
         enviar('festa', { tipo: 'rank', titulo: 'SUBIU NO RANKING', texto: partes.join(' · ') });
         enviar('som', 'meta');
         notificar('🏆 Você subiu no ranking!', partes.join(', '));
+        if (ao.subiu) ao.subiu(subiu);
         motor.n8n('subiu_ranking', { periodo: conta.posicoes.periodo, subiu, posicoes: conta.posicoes });
       }
       return res;
@@ -77,8 +78,32 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio }) {
     if (modo !== 'auto') return modo;
     return ocio() >= AUSENTE_APOS ? 'ausente' : 'online';
   }
+  // ---------------- tela ao vivo (Crystal): sala privada so dos amigos; abre sozinha quando o Blender vem pra frente
+  const blenderNaFrente = () => motor.tracker.classe && motor.tracker.classe.tipo === 'trabalho' && motor.tracker.estado !== 'fora'
+    && motor.tracker.appNome === 'Blender';
+  const compartilhando = () => !!(motor.cfg.compartilhar_tela && statusAtual() !== 'invisivel' && blenderNaFrente());
+  let pidBlender = null, minhaSala = '';
+  async function abrirMinhaSala(aviso = false) {
+    if (!minhaSala) { try { minhaSala = (await api().eu()).sala || ''; } catch (_) { return false; } }
+    if (!minhaSala) return false;
+    abrirLink(minhaSala);
+    if (aviso && popup) {
+      popup('Transmissão aberta no navegador', 'Clique em compartilhar tela e escolha a janela do Blender. Só ela aparece para os amigos; fechou o Blender, a transmissão acaba.',
+        'info', { seg: 12, tag: 'tela' });
+    }
+    return true;
+  }
+  function conferirTela() {
+    try {
+      if (conta.logado && compartilhando()) {
+        const { pid } = janelaEmFoco();
+        if (pid && pid !== pidBlender) { pidBlender = pid; abrirMinhaSala(true); }
+      }
+    } catch (_) { /* ok */ }
+  }
+
   function atividade() {
-    const a = { tela: false };
+    const a = { tela: compartilhando() };
     if (!motor.cfg.mostrar_atividade) return a;
     const t = motor.tracker;
     if (motor.vigia.distraido) a.estado = 'distraido';
@@ -171,6 +196,7 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio }) {
     loops.push(setInterval(enviarStats, STATS_MS));
     loops.push(setInterval(presenca, PRESENCA_MS));
     loops.push(setInterval(entrada, ENTRADA_MS));
+    loops.push(setInterval(conferirTela, 1000));
     motor.on('entregue', () => setTimeout(enviarStats, 1500));
     motor.on('mudou', () => { /* nada: o envio e periodico */ });
   }
@@ -187,6 +213,7 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio }) {
     st.perfil = res.perfil || null;
     motor.log(`Entrou como @${conta.usuario}.`);
     mudou();
+    if (ao.entrou) ao.entrou(res.perfil || { usuario: conta.usuario });
     setTimeout(() => { enviarStats(); presenca(); }, 500);
     return { entrou: true, perfil: res.perfil };
   }
@@ -235,6 +262,13 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio }) {
     aceitarAmigo: async (u) => { const r = await guard(api().aceitarAmigo(u)); await carregarAmigos(); return r; },
     removerAmigo: async (u) => { const r = await guard(api().removerAmigo(u)); await carregarAmigos(); return r; },
     setPresenca: async (modo) => { motor.setCfg('presenca_modo', modo); await presenca(); return modo; },
+    setSocialCfg: async (k, v) => {
+      if (!['mostrar_atividade', 'compartilhar_tela', 'avisar_amigo_online'].includes(k)) throw new Error('ajuste desconhecido');
+      motor.setCfg(k, !!v);
+      if (k === 'compartilhar_tela' && v) pidBlender = null;      // abre a sala da proxima vez que o Blender vier pra frente
+      presenca();
+      return motor.cfg;
+    },
     atualizarPerfil: (campos) => guard(api().atualizar(campos)),
     enviarFoto: (dados, tipo) => guard(api().enviarFoto(Buffer.from(dados), tipo)),
     removerFoto: () => guard(api().removerFoto()),
@@ -252,7 +286,7 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio }) {
     },
   };
 
-  return { conta, acoes, iniciar, parar, info, enviarStats };
+  return { conta, acoes, iniciar, parar, info, enviarStats, abrirMinhaSala };
 }
 
 module.exports = { criarSocial };

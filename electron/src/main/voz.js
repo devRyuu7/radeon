@@ -1,0 +1,214 @@
+// Voz do RADEON: fala realista (Fish Audio, pelo servidor do RADEON ou chave propria) e, sem isso, a voz do Windows.
+// Mesmas vozes, mesmo voz.json e mesmo cache do app antigo (voz.py). O audio toca na janela do painel.
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { spawn } = require('child_process');
+const core = require('./core');
+
+const FISH_URL = 'https://api.fish.audio/v1/tts';
+const TAXA = 24000;
+// Vozes genericas em PT-BR da biblioteca do Fish (sem imitacao de pessoas reais ou personagens).
+const VOZES = {
+  F: [['0e26d2df0d0848e3b34099bfb55fd6ea', 'Beatriz'], ['302d4d27c9344460a815ee46efdd5cf0', 'Mulher'],
+    ['2d37e2c0457740079ed9eb1ddcaf0630', 'Menina do grupo'], ['148da69cf74b4530b1c41d5c1e87c688', 'Mulher comum'],
+    ['5b5a485751824c1993e210602cee16cb', 'Voz feminina'], ['eb81775a43bc469dafda02de59d13cb7', 'Julia'],
+    ['85a38b8e90444d358329dd156d650a4b', 'Myra'], ['ceaf7f569bef42c7bd322d88e3a356b7', 'Clara']],
+  M: [['0ffee1af32254090b3630823baade12b', 'Rafael'], ['7344de0f70a84483975a5163f2a21837', 'Caio'],
+    ['d8178b2723e845d2a3995fe99112faa5', 'Narrador'], ['0ba1afd27db44eb2b4cb27fd331b93aa', 'Bruno'],
+    ['a7f67c4e2d94440aad9c5a82365d9d92', 'Alex']],
+};
+const PADRAO = { ligada: true, fish_key: '', fish_modelo: 's3-pro', genero_voz: 'auto', voz_id: '', frequencia: 'normal',
+  ia_key: '', ia_ligada: false };
+
+// ---------------- nome -> genero (igual ao voz.py)
+const FEM_SEM_A = new Set(('raquel isabel mabel beatriz ines rute ruth carmen ester esther liz alice lais thais tais iris miriam agnes gisele ' +
+  'michele nicole simone denise elaine aline rachel sophie emily kelly nathaly nataly evelyn jennifer karen lauren megan pietra yasmin ' +
+  'jasmin ingrid suellen ellen helen hellen irene lourdes mercedes dolores lucy nancy betty sabrina joyce rose ivy noemi abigail zoe ' +
+  'chloe eloise manu babi bel lu mel dani gabi isa bia duda nath carol cris lari vivi ju rafa').split(' '));
+const MASC_COM_A = new Set('luca lucca nicola joshua mustafa andrea sasha misha nikita jonah elisha noa juca zeca tuca dudu kaka jota costa batista garcia'.split(' '));
+const AMBOS = new Set('rafa dani cris gabi lu ju isa'.split(' '));
+const FEM_FINAIS = ['ane', 'ine', 'elle', 'ele', 'ise', 'ice', 'iane', 'ene', 'ly', 'lyn', 'ynn', 'ah', 'ete', 'ette'];
+
+const plano = (t) => String(t || '').toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '');
+function primeiroNome(nome) {
+  for (const parte of plano(nome).replace(/[_.]/g, ' ').split(/\s+/)) {
+    const p = [...parte].filter((c) => /\p{L}/u.test(c)).join('');
+    if (p.length >= 2) return p;
+  }
+  return '';
+}
+function generoDoNome(nome) {
+  const n = primeiroNome(nome);
+  if (!n || AMBOS.has(n)) return null;
+  if (FEM_SEM_A.has(n)) return 'F';
+  if (MASC_COM_A.has(n)) return 'M';
+  if (n.endsWith('a') || FEM_FINAIS.some((f) => n.endsWith(f))) return 'F';
+  return n.length >= 3 ? 'M' : null;
+}
+/** Sorteio fixo: a mesma pessoa sempre cai na mesma voz. */
+function escolherVoz(usuario, genero) {
+  const pool = VOZES[genero] || [...VOZES.F, ...VOZES.M];
+  const h = BigInt('0x' + crypto.createHash('sha1').update('radeon:' + String(usuario || '').toLowerCase()).digest('hex'));
+  return pool[Number(h % BigInt(pool.length))];
+}
+function nomeDaVoz(vid) {
+  for (const [g, lst] of Object.entries(VOZES)) for (const [i, n] of lst) if (i === vid) return [n, g];
+  return ['personalizada', null];
+}
+
+function pcmParaWav(pcm, taxa = TAXA) {
+  const cab = Buffer.alloc(44);
+  cab.write('RIFF', 0); cab.writeUInt32LE(36 + pcm.length, 4); cab.write('WAVE', 8); cab.write('fmt ', 12);
+  cab.writeUInt32LE(16, 16); cab.writeUInt16LE(1, 20); cab.writeUInt16LE(1, 22); cab.writeUInt32LE(taxa, 24);
+  cab.writeUInt32LE(taxa * 2, 28); cab.writeUInt16LE(2, 32); cab.writeUInt16LE(16, 34); cab.write('data', 36); cab.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([cab, pcm]);
+}
+
+async function fishTts(texto, chave, vozId, modelo = 's3-pro') {
+  const body = { text: texto, format: 'pcm', sample_rate: TAXA, latency: 'normal', normalize: true };
+  if (vozId) body.reference_id = vozId;
+  for (let tent = 0; tent < 4; tent++) {
+    let r;
+    try {
+      r = await fetch(FISH_URL, { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(40000),
+        headers: { Authorization: `Bearer ${chave}`, 'Content-Type': 'application/json', model: modelo || 's3-pro' } });
+    } catch (_) { throw new Error('sem conexão com o Fish'); }
+    if (r.status === 429 && tent < 3) { await new Promise((ok) => setTimeout(ok, 1500 * (tent + 1))); continue; }
+    if (r.status === 401 || r.status === 403) throw new Error('chave do Fish inválida');
+    if (r.status === 402) throw new Error('sem crédito no Fish');
+    if (r.status >= 400) throw new Error(`o Fish respondeu erro ${r.status}`);
+    const pcm = Buffer.from(await r.arrayBuffer());
+    if (pcm.length < 400) throw new Error('o Fish devolveu um áudio vazio');
+    return pcmParaWav(pcm);
+  }
+  throw new Error('o Fish está ocupado (muitas falas seguidas)');
+}
+
+const PS_FALA = `
+Add-Type -AssemblyName System.Speech
+$s = New-Object System.Speech.Synthesis.SpeechSynthesizer
+try { $s.SelectVoiceByHints([System.Speech.Synthesis.VoiceGender]::$env:RADEON_GEN, [System.Speech.Synthesis.VoiceAge]::Adult, 0, [Globalization.CultureInfo]'pt-BR') } catch {}
+$s.Rate = 1
+$s.Speak($env:RADEON_TXT)
+`;
+
+class Voz {
+  /**
+   * @param {string} pasta  dados (voz.json, voz_cache/)
+   * @param {{tocar: (wav: Buffer, gen: number) => Promise<void>, calar: () => void, servidor: (texto, vid) => Promise<Buffer>|null, log}} io
+   */
+  constructor(pasta, io) {
+    this.path = path.join(pasta, 'voz.json');
+    this.cache = path.join(pasta, 'voz_cache');
+    this.io = io;
+    this.cfg = { ...PADRAO };
+    try { Object.assign(this.cfg, core.loadJson(this.path, {})); } catch (_) { /* padrao */ }
+    this.usuario = ''; this.generoDono = null;
+    this.fila = []; this.falando = false; this.ultimoErro = ''; this.motor = '';
+    this.gen = 0; this.ps = null;
+  }
+  salvar() { core.atomicWriteJson(this.path, this.cfg); }
+  definirDono(usuario, nome) { this.usuario = usuario || ''; this.generoDono = generoDoNome(nome) || generoDoNome(usuario); }
+  generoVoz() {
+    const g = this.cfg.genero_voz || 'auto';
+    return g === 'masculina' ? 'M' : g === 'feminina' ? 'F' : this.generoDono;
+  }
+  /** [id, nome, genero] */
+  vozAtual() {
+    if (this.cfg.voz_id) { const [n, g] = nomeDaVoz(this.cfg.voz_id); return [this.cfg.voz_id, n, g]; }
+    const [vid, n] = escolherVoz(this.usuario, this.generoVoz());
+    return [vid, n, nomeDaVoz(vid)[1]];
+  }
+  realista() { return !!(this.io.servidor() || String(this.cfg.fish_key || '').trim()); }
+
+  falar(texto, forcar = false) {
+    texto = String(texto || '').split(/\s+/).join(' ').trim().slice(0, 600);
+    if (!texto || (!this.cfg.ligada && !forcar)) return false;
+    this.fila.push([this.gen, texto]);
+    this.rodar();
+    return true;
+  }
+  calar() {
+    this.gen++;
+    this.fila = [];
+    this.io.calar();
+    if (this.ps) { try { this.ps.kill(); } catch (_) { /* ok */ } this.ps = null; }
+  }
+
+  async rodar() {
+    if (this.falando) return;
+    while (this.fila.length) {
+      const [gen, texto] = this.fila.shift();
+      if (gen !== this.gen) continue;
+      this.falando = true;
+      try { await this.tocar(texto, gen); } catch (e) { this.ultimoErro = e.message; }
+      this.falando = false;
+    }
+  }
+
+  arquivo(vid, texto) {
+    fs.mkdirSync(this.cache, { recursive: true });
+    const h = crypto.createHash('sha1').update(`${vid}|${this.cfg.fish_modelo}|${texto}`).digest('hex').slice(0, 20);
+    return path.join(this.cache, `${h}.wav`);
+  }
+  limparCache(maximo = 250) {
+    try {
+      const arqs = fs.readdirSync(this.cache).filter((f) => f.endsWith('.wav')).map((f) => path.join(this.cache, f))
+        .map((f) => [f, fs.statSync(f).mtimeMs]).sort((a, b) => a[1] - b[1]);
+      for (const [f] of arqs.slice(0, Math.max(0, arqs.length - maximo))) fs.unlinkSync(f);
+    } catch (_) { /* ok */ }
+  }
+  async gerar(texto, vid) {
+    const chave = String(this.cfg.fish_key || '').trim();
+    if (chave) return fishTts(texto, chave, vid, this.cfg.fish_modelo);
+    const fn = this.io.servidor();
+    if (!fn) throw new Error('entre na sua conta do RADEON para usar a voz realista');
+    return fn(texto.slice(0, 400), vid);
+  }
+  async tocar(texto, gen) {
+    const [vid, , g] = this.vozAtual();
+    if (this.realista()) {
+      const arq = this.arquivo(vid, texto);
+      try {
+        let wav;
+        if (!fs.existsSync(arq)) {
+          wav = await this.gerar(texto, vid);
+          fs.writeFileSync(`${arq}.tmp`, wav); fs.renameSync(`${arq}.tmp`, arq);
+          this.limparCache();
+        } else { wav = fs.readFileSync(arq); const t = new Date(); fs.utimesSync(arq, t, t); }
+        this.motor = 'fish'; this.ultimoErro = '';
+        if (gen === this.gen) await this.io.tocar(wav, gen);
+        return;
+      } catch (e) {
+        this.ultimoErro = e.message;
+        this.io.log(`voz: ${e.message} — usando a voz do Windows`);
+      }
+    }
+    if (gen !== this.gen) return;
+    this.motor = 'windows';
+    await this.falaWindows(texto, g || this.generoDono);
+  }
+  falaWindows(texto, genero) {
+    return new Promise((ok) => {
+      const env = { ...process.env, RADEON_TXT: texto, RADEON_GEN: genero === 'F' ? 'Female' : 'Male' };
+      const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', PS_FALA],
+        { env, windowsHide: true, stdio: 'ignore' });
+      this.ps = p;
+      const t = setTimeout(() => { try { p.kill(); } catch (_) { /* ok */ } }, 90000);
+      p.on('exit', () => { clearTimeout(t); if (this.ps === p) this.ps = null; ok(); });
+      p.on('error', () => { clearTimeout(t); ok(); });
+    });
+  }
+  info() {
+    const [vid, nome, g] = this.vozAtual();
+    return { cfg: { ...this.cfg, fish_key: this.cfg.fish_key ? '•••' : '', ia_key: this.cfg.ia_key ? '•••' : '' },
+      temFish: !!this.cfg.fish_key, temIa: !!this.cfg.ia_key, vozId: vid, vozNome: nome, genero: g,
+      realista: this.realista(), ultimoErro: this.ultimoErro, falando: this.falando,
+      vozes: Object.entries(VOZES).flatMap(([gg, l]) => l.map(([id, n]) => ({ id, nome: n, genero: gg }))) };
+  }
+}
+
+module.exports = { Voz, VOZES, generoDoNome, escolherVoz, nomeDaVoz, primeiroNome, pcmParaWav };

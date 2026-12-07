@@ -32,3 +32,4 @@ _radeon_*.zip
 # Electron
 electron/node_modules/
 electron/dist/
+electron/versao.json
