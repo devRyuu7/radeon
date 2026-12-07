@@ -1,0 +1,131 @@
+// Conta no servidor do RADEON (ranking, amigos, perfil): cliente da API + conta.json + envio das estatisticas.
+// Mesmo servidor e mesmo conta.json do app antigo (Python).
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const core = require('./core');
+
+const SERVIDOR_PADRAO = 'https://radeon-ranking.onrender.com';
+
+class ErroApi extends Error {
+  constructor(status, msg) { super(msg); this.status = status; }
+}
+
+const local = (url) => {
+  try { return ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname); } catch (_) { return false; }
+};
+
+class Api {
+  constructor(base, token = '') {
+    this.base = String(base || SERVIDOR_PADRAO).trim().replace(/\/+$/, '');
+    this.token = token || '';
+  }
+
+  async req(metodo, caminho, { body, raw, tipo = 'application/json', timeout = 12, binario = false } = {}) {
+    const h = { Accept: 'application/json', 'User-Agent': 'RADEON-App/2.0' };
+    let data;
+    if (raw !== undefined) { data = raw; h['Content-Type'] = tipo; }
+    else if (body !== undefined) { data = JSON.stringify(body); h['Content-Type'] = 'application/json'; }
+    if (this.token) h.Authorization = `Bearer ${this.token}`;
+    if (!local(this.base)) timeout = Math.max(timeout, 40);       // servidor gratis pode estar "acordando"
+    let r;
+    try {
+      r = await fetch(this.base + caminho, { method: metodo, headers: h, body: data, signal: AbortSignal.timeout(timeout * 1000) });
+    } catch (_) {
+      throw new ErroApi(0, `Não consegui falar com o servidor do RADEON (${this.base}). Confira a internet.`);
+    }
+    if (r.status >= 400) {
+      let msg = `O servidor respondeu erro ${r.status}.`;
+      try { msg = (await r.json()).erro || msg; } catch (_) { /* sem json */ }
+      throw new ErroApi(r.status, msg);
+    }
+    if (r.status === 204) return binario ? Buffer.alloc(0) : {};
+    if (binario) return Buffer.from(await r.arrayBuffer());
+    const txt = await r.text();
+    try { return txt ? JSON.parse(txt) : {}; } catch (_) { throw new ErroApi(0, 'O servidor mandou uma resposta estranha.'); }
+  }
+
+  // conta
+  registrar(usuario, senha, nome = '', email = '') {
+    const body = { usuario, senha, nome: nome || usuario };
+    if (email) body.email = email;
+    return this.req('POST', '/api/v1/contas', { body });
+  }
+  entrar(usuario, senha) { return this.req('POST', '/api/v1/sessoes', { body: { usuario, senha, dispositivo: 'app' } }); }
+  entrarCodigo(desafio, codigo) { return this.req('POST', '/api/v1/sessoes/codigo', { body: { desafio, codigo } }); }
+  esqueciSenha(login) { return this.req('POST', '/api/v1/senha/esqueci', { body: { login } }); }
+  redefinirSenha(login, codigo, nova) { return this.req('POST', '/api/v1/senha/redefinir', { body: { login, codigo, nova } }); }
+  definirEmail(email) { return this.req('PUT', '/api/v1/eu/email', { body: { email }, timeout: 30 }); }
+  reenviarEmail() { return this.req('POST', '/api/v1/eu/email/reenviar', { timeout: 30 }); }
+  verificarEmail(codigo) { return this.req('POST', '/api/v1/eu/email/verificar', { body: { codigo } }); }
+  seguranca(dois_fatores, senha = '') { return this.req('PATCH', '/api/v1/eu/seguranca', { body: { dois_fatores: !!dois_fatores, senha } }); }
+  sair() { return this.req('DELETE', '/api/v1/sessoes'); }
+  eu() { return this.req('GET', '/api/v1/eu'); }
+  atualizar(campos) { return this.req('PATCH', '/api/v1/eu', { body: campos, timeout: 25 }); }
+  enviarFoto(dados, tipo) { return this.req('PUT', '/api/v1/eu/foto', { raw: dados, tipo, timeout: 30 }); }
+  removerFoto() { return this.req('DELETE', '/api/v1/eu/foto'); }
+  enviarCapa(dados, tipo) { return this.req('PUT', '/api/v1/eu/capa', { raw: dados, tipo, timeout: 45 }); }
+  removerCapa() { return this.req('DELETE', '/api/v1/eu/capa'); }
+  trocarSenha(atual, nova) { return this.req('POST', '/api/v1/eu/senha', { body: { atual, nova } }); }
+  excluirConta(senha) { return this.req('DELETE', '/api/v1/eu', { body: { senha } }); }
+  // ranking
+  enviarStats(meses, dias) { return this.req('PUT', '/api/v1/eu/stats', { body: { meses, substituir: true, dias } }); }
+  ranking(periodo, por = 'foco', moeda = 'BRL', limite = 100) {
+    const q = new URLSearchParams(Object.entries({ periodo, por, moeda, limite }).filter(([, v]) => v));
+    return this.req('GET', `/api/v1/ranking?${q}`);
+  }
+  perfil(usuario, periodo) {
+    return this.req('GET', `/api/v1/usuarios/${encodeURIComponent(usuario)}${periodo ? `?periodo=${periodo}` : ''}`);
+  }
+  async moedas() { return (await this.req('GET', '/api/v1/moedas')).taxas_brl; }
+  // comissoes que chegaram pelo n8n
+  async entrada() { return (await this.req('GET', '/api/v1/eu/comissoes/entrada', { timeout: 8 })).itens; }
+  confirmarEntrada(ids) { return this.req('POST', '/api/v1/eu/comissoes/entrada/confirmar', { body: { ids }, timeout: 8 }); }
+  // amigos
+  presenca(status = 'online', atividade = {}) { return this.req('PUT', '/api/v1/eu/presenca', { body: { status, atividade } }); }
+  ficarOffline() { return this.req('DELETE', '/api/v1/eu/presenca', { timeout: 3 }); }
+  amigos() { return this.req('GET', '/api/v1/eu/amigos'); }
+  adicionarAmigo(usuario) { return this.req('POST', '/api/v1/eu/amigos', { body: { usuario } }); }
+  aceitarAmigo(usuario) { return this.req('POST', `/api/v1/eu/amigos/${encodeURIComponent(usuario)}/aceitar`); }
+  removerAmigo(usuario) { return this.req('DELETE', `/api/v1/eu/amigos/${encodeURIComponent(usuario)}`); }
+}
+
+class Conta {
+  constructor(pasta) {
+    this.path = path.join(pasta, 'conta.json');
+    let d = {};
+    try { d = core.loadJson(this.path, {}); } catch (_) { d = {}; }
+    this.servidor = d.servidor || SERVIDOR_PADRAO;
+    this.servidorEscolhido = !!d.servidor_escolhido;
+    if (!this.servidorEscolhido && local(this.servidor)) this.servidor = SERVIDOR_PADRAO;
+    this.usuario = d.usuario || '';
+    this.token = d.token || '';
+    this.ultimoEnvio = d.ultimo_envio || '';
+    this.posicoes = d.posicoes || {};
+  }
+  get logado() { return !!(this.token && this.usuario); }
+  api() { return new Api(this.servidor, this.token); }
+  salvar() {
+    core.atomicWriteJson(this.path, { servidor: this.servidor, servidor_escolhido: this.servidorEscolhido,
+      usuario: this.usuario, token: this.token, ultimo_envio: this.ultimoEnvio, posicoes: this.posicoes });
+  }
+  entrou(usuario, token) { this.usuario = usuario; this.token = token; this.salvar(); }
+  saiu() { this.usuario = ''; this.token = ''; this.posicoes = {}; this.salvar(); }
+}
+
+/** Descricao da atividade para os amigos (igual ao app antigo). */
+function descreverAtividade(a, status) {
+  if (status === 'offline') return '';
+  a = a || {};
+  let txt = '';
+  if (a.estado === 'distraido') txt = 'Procrastinando';
+  else if (a.estado === 'trabalhando' && a.app) {
+    const v = String(a.verbo || 'trabalhando').trim();
+    txt = `${v[0].toUpperCase()}${v.slice(1)} no ${a.app}`;
+  } else if (a.estado === 'parado') txt = 'Com o RADEON aberto';
+  if (a.foco_hoje_seg) txt += `${txt ? '  ·  ' : ''}${core.fmtHm(a.foco_hoje_seg)} de foco hoje`;
+  return txt;
+}
+
+module.exports = { Api, Conta, ErroApi, SERVIDOR_PADRAO, descreverAtividade };

@@ -28,3 +28,7 @@ dist/
 empacotar/saida/
 *.spec
 _radeon_*.zip
+
+# Electron
+electron/node_modules/
+electron/dist/

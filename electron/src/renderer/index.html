@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' data: blob: https: http://127.0.0.1:*; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https:">
+  <title>RADEON</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="grao"></div>
+
+  <!-- barra de titulo (arrasta a janela; os botoes do Windows ficam na direita) -->
+  <header class="titulo">
+    <div class="marca">
+      <svg class="globo" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="16" r="13"/><ellipse cx="16" cy="16" rx="6" ry="13"/>
+        <line class="eq" x1="3" y1="16" x2="29" y2="16"/>
+      </svg>
+      <span class="logo" data-txt="RADEON">RADE<b>ON</b></span>
+      <span class="sub">COMISSÕES<br>3D</span>
+    </div>
+    <div class="titulo-meio">
+      <span class="cruz">✛</span><i class="risco"></i>
+      <span id="topo-frase">FOCO · ENTREGA · RANKING</span>
+      <i class="risco"></i><span class="cruz">✛</span>
+    </div>
+    <div class="titulo-dir">
+      <div id="ao-vivo" class="ao-vivo fora"><i></i><span>FORA DO TRABALHO</span></div>
+    </div>
+  </header>
+
+  <div class="corpo">
+    <!-- menu por categorias -->
+    <nav class="menu" id="menu">
+      <div class="menu-marca"><span class="cruz">✛</span><i class="risco"></i></div>
+      <div class="cat" data-cat="trabalho">
+        <div class="cat-nome"><em>01</em>TRABALHO</div>
+        <a data-aba="foco"><span>Foco</span><kbd>1</kbd></a>
+        <a data-aba="fila"><span>Fila</span><b class="conta" id="n-fila"></b><kbd>2</kbd></a>
+        <a data-aba="hoje"><span>Hoje e metas</span><kbd>3</kbd></a>
+        <a data-aba="hist"><span>Histórico</span><kbd>4</kbd></a>
+      </div>
+      <div class="cat" data-cat="social">
+        <div class="cat-nome"><em>02</em>SOCIAL</div>
+        <a data-aba="rank"><span>Ranking</span><kbd>5</kbd></a>
+        <a data-aba="amigos"><span>Amigos</span><b class="conta" id="n-amigos"></b><kbd>6</kbd></a>
+      </div>
+      <div class="cat" data-cat="conta">
+        <div class="cat-nome"><em>03</em>CONTA</div>
+        <a data-aba="perfil"><span>Meu perfil</span><kbd>7</kbd></a>
+        <a data-aba="ajustes"><span>Ajustes</span><kbd>8</kbd></a>
+      </div>
+      <i class="menu-ind" id="menu-ind"></i>
+      <div class="menu-pe">
+        <div class="mini-meta">
+          <div class="mm-tit">HOJE</div>
+          <div class="mm-num"><b id="mm-hoje">0h00</b> / <span id="mm-meta">—</span></div>
+          <div class="mm-barra"><i id="mm-barra"></i></div>
+          <div class="mm-seq" id="mm-seq"></div>
+        </div>
+        <button class="btn primario largo" id="btn-entregar-menu" title="Ctrl+Alt+Shift+C">✔ ENTREGUEI</button>
+      </div>
+    </nav>
+
+    <main id="paginas">
+      <section class="pagina" id="pg-foco"></section>
+      <section class="pagina" id="pg-fila"></section>
+      <section class="pagina" id="pg-hoje"></section>
+      <section class="pagina" id="pg-hist"></section>
+      <section class="pagina" id="pg-rank"></section>
+      <section class="pagina" id="pg-amigos"></section>
+      <section class="pagina" id="pg-perfil"></section>
+      <section class="pagina" id="pg-ajustes"></section>
+    </main>
+  </div>
+
+  <footer class="status" id="status">
+    <span id="sb-app">○ fora do trabalho</span><i>│</i>
+    <span id="sb-arq">ARQUIVO —</span><i>│</i>
+    <span id="sb-ocio">ÓCIO 0s</span><i>│</i>
+    <span id="sb-blender">ADD-ON —</span><i>│</i>
+    <span id="sb-rank">RANK —</span>
+    <span class="dir">CTRL+N NOVA · CTRL+ENTER ENTREGAR · CTRL+1…8 ABAS</span>
+  </footer>
+
+  <div id="avisos" class="avisos"></div>
+  <div id="modal" class="modal escondido"></div>
+  <div id="festa" class="festa escondido"></div>
+  <canvas id="confete"></canvas>
+
+  <script src="js/util.js"></script>
+  <script src="js/sons.js"></script>
+  <script src="js/foco.js"></script>
+  <script src="js/fila.js"></script>
+  <script src="js/hoje.js"></script>
+  <script src="js/hist.js"></script>
+  <script src="js/ajustes.js"></script>
+  <script src="js/login.js"></script>
+  <script src="js/social.js"></script>
+  <script src="js/perfil.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,133 @@
+// Testes do motor (sem Electron): node --test test/
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const core = require('../src/main/core');
+const { Motor } = require('../src/main/motor');
+
+function novo(cfg = {}) {
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'radeon-'));
+  fs.writeFileSync(path.join(pasta, 'config.json'), JSON.stringify({ pasta_eventos: path.join(pasta, 'ev'), ...cfg }));
+  const f = { titulo: '', exe: '', ocio: 0 };
+  const m = new Motor(pasta, { janela: () => ({ titulo: f.titulo, exe: f.exe }), ocio: () => f.ocio });
+  return { m, f, pasta };
+}
+const BL = 'C:/Steam/blender.exe';
+
+test('conta tempo so com o Blender em foco e sem ocio', () => {
+  const { m, f } = novo();
+  const a = m.adicionarRapido('Ana dragao 850 sexta 12h');
+  f.titulo = 'dragao.blend - Blender 4.5'; f.exe = BL;
+  for (let t = 0; t <= 60; t++) m.tick(1000 + t);
+  assert.strictEqual(Math.round(m.store.get(a.id).segundos), 60);
+  assert.strictEqual(m.estado().estado, 'ativo');
+  f.titulo = 'YouTube - Brave'; f.exe = 'C:/x/brave.exe';
+  for (let t = 61; t <= 80; t++) m.tick(1000 + t);
+  assert.strictEqual(Math.round(m.store.get(a.id).segundos), 60);
+  f.titulo = 'dragao.blend - Blender 4.5'; f.exe = BL; f.ocio = 500;
+  for (let t = 81; t <= 90; t++) m.tick(1000 + t);
+  assert.strictEqual(m.estado().estado, 'ocioso');
+  assert.strictEqual(Math.round(m.store.get(a.id).segundos), 60);
+});
+
+test('ocio curto fica pendente e conta quando volta', () => {
+  const { m, f } = novo();
+  const a = m.adicionarRapido('Ana dragao 850 sexta 12h');
+  f.titulo = 'dragao.blend - Blender 4.5'; f.exe = BL;
+  m.tick(0);
+  f.ocio = 30;
+  for (let t = 1; t <= 30; t++) m.tick(t);
+  assert.strictEqual(Math.round(m.store.get(a.id).segundos), 0);
+  assert.strictEqual(Math.round(m.estado().atual.segundos), 30);       // pendente aparece na tela
+  f.ocio = 0;
+  m.tick(31);
+  assert.strictEqual(Math.round(m.store.get(a.id).segundos), 31);
+});
+
+test('acha a comissao pelo nome do arquivo', () => {
+  const { m, f } = novo();
+  m.adicionarRapido('Ana dragao 850 sexta 12h');
+  const b = m.adicionarRapido('Bruno rig robo 400 +2 5h');
+  f.titulo = 'C:/jobs/robo_v3.blend - Blender 4.5'; f.exe = BL;
+  for (let t = 0; t <= 10; t++) m.tick(t);
+  assert.strictEqual(Math.round(m.store.get(b.id).segundos), 10);
+  assert.ok(m.estado().peloArquivo);
+});
+
+test('entregar, desfazer e festa', () => {
+  const { m } = novo();
+  const a = m.adicionarRapido('Ana dragao 850 sexta 12h');
+  const b = m.adicionarRapido('Bruno rig robo 400 +2 5h');
+  const eventos = [];
+  m.on('entregue', (e) => eventos.push(e));
+  m.concluirAtual();
+  assert.strictEqual(m.store.get(a.id).status, 'feito');
+  assert.strictEqual(m.store.atual().id, b.id);
+  assert.strictEqual(eventos.length, 1);
+  assert.ok(m.estado().snack);
+  assert.ok(m.desfazer());
+  assert.strictEqual(m.store.get(a.id).status, 'fila');
+  assert.strictEqual(m.store.atual().id, a.id);
+});
+
+test('eventos do add-on: render pergunta, entregue conclui, auto conclui', () => {
+  const { m, pasta } = novo({ ao_exportar: 'auto' });
+  const a = m.adicionarRapido('Ana dragao 850 sexta 12h');
+  const b = m.adicionarRapido('Bruno rig robo 400 +2 5h');
+  const perguntas = [];
+  m.on('perguntar', (p) => perguntas.push(p));
+  const ev = path.join(pasta, 'ev');
+  fs.mkdirSync(ev, { recursive: true });
+  fs.writeFileSync(path.join(ev, '1.json'), JSON.stringify({ tipo: 'render', arquivo: 'C:/j/robo.blend', nome_blend: 'robo.blend' }));
+  m.lerEventos();
+  assert.strictEqual(perguntas.length, 1);
+  assert.strictEqual(perguntas[0].cid, b.id);
+  assert.strictEqual(fs.readdirSync(ev).length, 0);
+  fs.writeFileSync(path.join(ev, '2.json'), JSON.stringify({ tipo: 'export', formato: 'FBX', arquivo: 'C:/j/robo.blend' }));
+  m.lerEventos();
+  assert.strictEqual(m.store.get(b.id).status, 'feito');
+  fs.writeFileSync(path.join(ev, '3.json'), JSON.stringify({ tipo: 'entregue', arquivo: 'C:/j/dragao_final.blend' }));
+  m.lerEventos();
+  assert.strictEqual(m.store.get(a.id).status, 'feito');
+});
+
+test('reordenar a fila arrastando e salvar no dados.json', () => {
+  const { m, pasta } = novo();
+  const a = m.adicionarRapido('Ana dragao 850 sexta 12h');
+  const b = m.adicionarRapido('Bruno rig robo 400 +2 5h');
+  const c = m.adicionarRapido('Carla render garrafa 300 15/12 4h');
+  m.concluir(b.id, 'manual');
+  m.reordenar([c.id, a.id]);
+  assert.deepStrictEqual(m.store.fila().map((x) => x.id), [c.id, a.id]);
+  const salvo = JSON.parse(fs.readFileSync(path.join(pasta, 'dados.json'), 'utf-8'));
+  assert.deepStrictEqual(salvo.comissoes.filter((x) => x.status === 'fila').map((x) => x.id), [c.id, a.id]);
+  assert.strictEqual(salvo.comissoes.length, 3);
+});
+
+test('meta do dia batida dispara uma vez', () => {
+  const { m, f } = novo({ meta_minima_h: 0.01, dias_trabalho: [0, 1, 2, 3, 4, 5, 6] });
+  m.adicionarRapido('Ana dragao 850 12h');
+  let metas = 0;
+  m.on('meta', () => { metas += 1; });
+  f.titulo = 'dragao.blend - Blender 4.5'; f.exe = BL;
+  for (let t = 0; t <= 80; t++) m.tick(t);
+  assert.strictEqual(metas, 1);
+});
+
+test('le dados.json do app antigo (Python) sem perder nada', () => {
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'radeon-'));
+  const antigo = { versao: 1, atual_id: 'abc', extra_do_python: 42, comissoes: [{ id: 'abc', cliente: 'X', status: 'fila', segundos: 10 }],
+    dias: { '2026-12-01': { total: 100, por: { abc: 100 }, meta: 0 } } };
+  fs.writeFileSync(path.join(pasta, 'dados.json'), JSON.stringify(antigo));
+  const s = new core.Store(path.join(pasta, 'dados.json'));
+  s.addTime('abc', 5, new Date(2026, 11, 1));
+  s.save();
+  const d = JSON.parse(fs.readFileSync(path.join(pasta, 'dados.json'), 'utf-8'));
+  assert.strictEqual(d.extra_do_python, 42);
+  assert.strictEqual(d.comissoes[0].segundos, 15);
+  assert.strictEqual(d.dias['2026-12-01'].total, 105);
+});
