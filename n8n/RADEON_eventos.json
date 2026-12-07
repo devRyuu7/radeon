@@ -1,0 +1,49 @@
+{
+  "name": "RADEON - eventos do app",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "radeon",
+        "options": {}
+      },
+      "id": "6864c781-ab96-41f9-a610-e561ce511c9d",
+      "name": "RADEON (Webhook)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "c18a68b7-ba1d-4384-bb2f-a3ef75b9af91"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Confere o segredo (Ajustes > n8n > Copiar segredo) e monta uma mensagem pronta.\nconst SEGREDO = 'COLE_O_SEGREDO_AQUI';\nconst out = [];\nfor (const item of $input.all()) {\n  const h = item.json.headers || {};\n  if (SEGREDO !== 'COLE_O_SEGREDO_AQUI' && h['x-radeon-segredo'] !== SEGREDO) {\n    throw new Error('Segredo errado: isso nao veio do seu RADEON');\n  }\n  const b = item.json.body || {};\n  const d = b.dados || {};\n  const c = d.comissao || {};\n  const nome = [c.cliente, c.descricao].filter(Boolean).join(' - ') || 'comissao';\n  let mensagem = '';\n  switch (b.evento) {\n    case 'comissao_entregue':\n      mensagem = `Entregue: ${nome} (${c.valor_texto || ''}) em ${c.horas_trabalhadas}h` +\n                 (d.proxima ? ` | Proxima: ${d.proxima.cliente} - ${d.proxima.descricao}` : ' | Fila vazia');\n      break;\n    case 'comissao_adicionada': mensagem = `Nova comissao: ${nome} (${c.valor_texto || 'sem valor'})`; break;\n    case 'comissao_desfeita':   mensagem = `Entrega desfeita: ${nome}`; break;\n    case 'entrega_detectada':   mensagem = `${d.motivo} - foi a entrega de ${nome}?`; break;\n    case 'meta_batida':         mensagem = `Meta do dia batida: ${d.feito_horas}h de ${d.meta_horas}h (sequencia ${d.sequencia_dias} dias)`; break;\n    case 'subiu_ranking':       mensagem = `Subiu no ranking: ` + Object.entries(d.subiu || {}).map(([k, v]) => `#${v.agora} em ${k}`).join(', '); break;\n    case 'teste':               mensagem = 'RADEON conectado ao n8n!'; break;\n    default:                    mensagem = `Evento ${b.evento}`;\n  }\n  out.push({ json: { evento: b.evento, usuario: b.usuario, quando: b.quando, mensagem, dados: d } });\n}\nreturn out;\n"
+      },
+      "id": "a7f1f3bc-ae3c-4a8b-b8b0-aba607030fb7",
+      "name": "Conferir segredo e montar mensagem",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "RADEON (Webhook)": {
+      "main": [
+        [
+          {
+            "node": "Conferir segredo e montar mensagem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {},
+  "pinData": {}
+}

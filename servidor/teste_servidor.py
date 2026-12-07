@@ -1,0 +1,217 @@
+"""Testes do servidor de ranking (sobe um servidor de verdade numa porta livre, com Roblox/Discord simulados).
+
+    python teste_servidor.py
+"""
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import rank_server as rs  # noqa: E402
+
+PNG_1PX = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+                        "1f15c4890000000d49444154789c6360f8cfc0f01f0005000201e2b1a96b0000000049454e44ae426082")
+MES = rs.mes_atual()
+
+
+class Servidor(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp()
+        cls.discord = []
+        roblox = {"builderman": {"id": 156, "usuario": "builderman", "nome": "Builder"}}
+        cls.serv = rs.Servico(os.path.join(cls.tmp, "r.db"),
+                              roblox_buscar_fn=lambda n: roblox.get(n.lower()),
+                              roblox_foto_fn=lambda i: PNG_1PX,
+                              discord_fn=lambda url, p: cls.discord.append((url, p)) or 204,
+                              discord_async=False)
+        cls.srv = rs.criar_servidor("127.0.0.1", 0, cls.serv, silencioso=True)
+        cls.base = f"http://127.0.0.1:{cls.srv.server_address[1]}"
+        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown()
+        cls.srv.server_close()
+        cls.serv.db.close()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def req(self, metodo, caminho, body=None, token=None, raw=None, ctype="application/json"):
+        data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
+        h = {"Content-Type": ctype}
+        if token:
+            h["Authorization"] = "Bearer " + token
+        r = urllib.request.Request(self.base + caminho, data=data, method=metodo, headers=h)
+        try:
+            with urllib.request.urlopen(r, timeout=10) as resp:
+                dados = resp.read()
+                tipo = resp.headers.get("Content-Type", "")
+                return resp.status, (json.loads(dados) if "json" in tipo else dados)
+        except urllib.error.HTTPError as e:
+            with e:
+                return e.code, json.loads(e.read() or b"{}")
+
+    def conta(self, nome, senha="segredo1"):
+        st, d = self.req("POST", "/api/v1/contas", {"usuario": nome, "senha": senha, "nome": nome.title()})
+        self.assertEqual(st, 201, d)
+        return d["token"]
+
+    def test_01_conta_login_e_erros(self):
+        tok = self.conta("ana_3d")
+        self.assertEqual(self.req("POST", "/api/v1/contas", {"usuario": "ANA_3D", "senha": "outra123"})[0], 409)
+        self.assertEqual(self.req("POST", "/api/v1/contas", {"usuario": "a b", "senha": "123456"})[0], 400)
+        self.assertEqual(self.req("POST", "/api/v1/contas", {"usuario": "curta", "senha": "123"})[0], 400)
+        self.assertEqual(self.req("POST", "/api/v1/sessoes", {"usuario": "ana_3d", "senha": "errada"})[0], 401)
+        st, d = self.req("POST", "/api/v1/sessoes", {"usuario": "ana_3d", "senha": "segredo1"})
+        self.assertEqual(st, 200)
+        st, eu = self.req("GET", "/api/v1/eu", token=d["token"])
+        self.assertEqual((st, eu["usuario"], eu["nome"]), (200, "ana_3d", "Ana_3D"))
+        self.assertEqual(self.req("GET", "/api/v1/eu")[0], 401)
+        self.assertEqual(self.req("DELETE", "/api/v1/sessoes", token=tok)[0], 200)
+        self.assertEqual(self.req("GET", "/api/v1/eu", token=tok)[0], 401)      # saiu = token morto
+
+    def test_02_perfil_foto_roblox_webhook(self):
+        tok = self.conta("bruno")
+        st, p = self.req("PATCH", "/api/v1/eu", {"nome": "Bruno Rigs", "bio": "rigger", "cor": "#7C4DFF",
+                                                  "roblox": "Builderman",
+                                                  "discord_webhook": "https://discord.com/api/webhooks/1/abc"},
+                         token=tok)
+        self.assertEqual(st, 200, p)
+        self.assertEqual(p["roblox"]["usuario"], "builderman")
+        self.assertTrue(p["discord_webhook_configurado"])
+        self.assertNotIn("abc", json.dumps(p))                      # o link do webhook nunca volta
+        self.assertEqual(p["cor"], "#7c4dff")
+        st, img = self.req("GET", "/api/v1/usuarios/bruno/avatar")
+        self.assertEqual((st, img[:4]), (200, b"\x89PNG"))          # rosto do Roblox
+        self.assertEqual(self.req("PATCH", "/api/v1/eu", {"roblox": "naoexiste123"}, token=tok)[0], 404)
+        self.assertEqual(self.req("PATCH", "/api/v1/eu", {"discord_webhook": "https://evil.com/x"}, token=tok)[0], 400)
+        # foto propria: so PNG/GIF
+        self.assertEqual(self.req("PUT", "/api/v1/eu/foto", raw=b"JFIF....", token=tok, ctype="image/jpeg")[0], 415)
+        st, p = self.req("PUT", "/api/v1/eu/foto", raw=PNG_1PX, token=tok, ctype="image/png")
+        self.assertEqual(st, 200)
+        self.assertIn("v=1-156", p["avatar"])
+        self.assertEqual(self.req("POST", "/api/v1/eu/discord/teste", token=tok)[0], 200)
+        self.assertTrue(any("conectado" in json.dumps(x[1]) for x in self.discord))
+
+    def test_03_ranking_moedas_e_aviso_discord(self):
+        a = self.conta("carla")
+        b = self.conta("davi")
+        self.req("PATCH", "/api/v1/eu", {"discord_webhook": "https://discord.com/api/webhooks/2/xyz"}, token=a)
+        self.discord.clear()
+        mes = {"foco_seg": 3600 * 10, "entregas": 2, "faturamento": {"BRL": 300, "USD": 0, "ROBUX": 10000}}
+        self.assertEqual(self.req("PUT", "/api/v1/eu/stats", {"meses": {MES: mes}}, token=a)[0], 200)
+        self.assertTrue(self.discord, "deveria avisar no Discord ao entrar no ranking")
+        st, d = self.req("PUT", "/api/v1/eu/stats", {"meses": {MES: {"foco_seg": 3600 * 20, "entregas": 1,
+                                                                      "faturamento": {"USD": 100}}}}, token=b)
+        self.assertEqual(st, 200)
+        st, r = self.req("GET", f"/api/v1/ranking?periodo={MES}&por=foco", token=a)
+        self.assertEqual([i["usuario"] for i in r["itens"]][:2], ["davi", "carla"])
+        self.assertEqual(r["eu"]["pos"], 2)
+        st, r = self.req("GET", f"/api/v1/ranking?periodo={MES}&por=entregas")
+        self.assertEqual(r["itens"][0]["usuario"], "carla")
+        # faturamento convertido: carla = 300 + 10000*0,0189 = 489 BRL; davi = 100*5,40 = 540 BRL
+        st, r = self.req("GET", f"/api/v1/ranking?periodo={MES}&por=faturamento&moeda=BRL")
+        tops = {i["usuario"]: i["valor"] for i in r["itens"]}
+        self.assertAlmostEqual(tops["carla"], 489.0, places=1)
+        self.assertAlmostEqual(tops["davi"], 540.0, places=1)
+        self.assertEqual(r["itens"][0]["usuario"], "davi")
+        st, r = self.req("GET", f"/api/v1/ranking?periodo={MES}&por=faturamento&moeda=USD")
+        self.assertAlmostEqual({i["usuario"]: i["valor"] for i in r["itens"]}["davi"], 100.0, places=1)
+        self.assertEqual(self.req("GET", "/api/v1/ranking?por=xx")[0], 400)
+        # carla passa o davi em foco -> aviso de subida no Discord
+        self.discord.clear()
+        self.req("PUT", "/api/v1/eu/stats", {"meses": {MES: dict(mes, foco_seg=3600 * 30)}}, token=a)
+        self.assertTrue(any("subiu" in json.dumps(p, ensure_ascii=False) for _, p in self.discord))
+        # limites: foco maior que o mes inteiro e cortado
+        self.req("PUT", "/api/v1/eu/stats", {"meses": {"2026-02": {"foco_seg": 10 ** 9}}}, token=b)
+        st, p = self.req("GET", "/api/v1/usuarios/davi?periodo=2026-02")
+        self.assertEqual(p["mes"]["foco_seg"], 28 * 86400)
+        self.assertEqual(self.req("PUT", "/api/v1/eu/stats", {"meses": {"2026-13": {}}}, token=b)[0], 400)
+
+    def test_04_tokens_de_api(self):
+        tok = self.conta("eva")
+        st, t = self.req("POST", "/api/v1/eu/tokens", {"nome": "bot"}, token=tok)
+        self.assertEqual(st, 201)
+        api = t["token"]
+        self.assertTrue(api.startswith("c3d_"))
+        self.assertEqual(self.req("PUT", "/api/v1/eu/stats", {"meses": {MES: {"entregas": 1}}}, token=api)[0], 200)
+        self.assertEqual(self.req("GET", "/api/v1/eu", token=api)[0], 200)
+        self.assertEqual(self.req("PATCH", "/api/v1/eu", {"nome": "x"}, token=api)[0], 403)   # so o app muda perfil
+        st, lst = self.req("GET", "/api/v1/eu/tokens", token=tok)
+        self.assertEqual(len(lst["tokens"]), 1)
+        self.req("DELETE", f"/api/v1/eu/tokens/{lst['tokens'][0]['id']}", token=tok)
+        self.assertEqual(self.req("GET", "/api/v1/eu", token=api)[0], 401)
+
+    def test_05_senha_excluir_e_pagina(self):
+        tok = self.conta("fabio")
+        self.assertEqual(self.req("POST", "/api/v1/eu/senha", {"atual": "errada", "nova": "novasenha"}, token=tok)[0],
+                         401)
+        self.assertEqual(self.req("POST", "/api/v1/eu/senha", {"atual": "segredo1", "nova": "novasenha"},
+                                  token=tok)[0], 200)
+        self.assertEqual(self.req("POST", "/api/v1/sessoes", {"usuario": "fabio", "senha": "novasenha"})[0], 200)
+        self.assertEqual(self.req("DELETE", "/api/v1/eu", {"senha": "novasenha"}, token=tok)[0], 200)
+        self.assertEqual(self.req("GET", "/api/v1/usuarios/fabio")[0], 404)
+        st, html = self.req("GET", "/")
+        self.assertEqual(st, 200)
+        self.assertIn(b"Ranking", html)
+        self.assertEqual(self.req("GET", "/nada")[0], 404)
+
+    def test_06_limite_de_tentativas(self):
+        self.serv.falhas.clear()
+        self.conta("gabi")
+        for _ in range(10):
+            self.req("POST", "/api/v1/sessoes", {"usuario": "gabi", "senha": "errada"})
+        self.assertEqual(self.req("POST", "/api/v1/sessoes", {"usuario": "gabi", "senha": "segredo1"})[0], 429)
+        self.serv.falhas.clear()
+
+    def test_07_foco_por_dia_no_perfil(self):
+        import datetime as dt
+        tok = self.conta("heitor")
+        hoje = dt.date.today()
+        dias = {hoje.isoformat(): 3 * 3600, (hoje - dt.timedelta(days=10)).isoformat(): 1800,
+                (hoje - dt.timedelta(days=500)).isoformat(): 999, (hoje - dt.timedelta(days=3)).isoformat(): 10 ** 7}
+        st, d = self.req("PUT", "/api/v1/eu/stats", {"meses": {}, "dias": dias}, token=tok)
+        self.assertEqual(st, 200, d)
+        st, p = self.req("GET", "/api/v1/usuarios/heitor")
+        self.assertEqual(p["dias"][hoje.isoformat()], 3 * 3600)
+        self.assertEqual(p["dias"][(hoje - dt.timedelta(days=3)).isoformat()], 86400)     # dia tem 24h no maximo
+        self.assertNotIn((hoje - dt.timedelta(days=500)).isoformat(), p["dias"])            # mais de 1 ano: ignora
+        self.assertEqual(self.req("PUT", "/api/v1/eu/stats", {"meses": {}, "dias": {"ontem": 5}}, token=tok)[0], 400)
+
+    def test_08_comissoes_vindas_do_n8n(self):
+        tok = self.conta("iara")
+        api = self.req("POST", "/api/v1/eu/tokens", {"nome": "n8n"}, token=tok)[1]["token"]
+        outro = self.conta("joao")
+        self.assertEqual(self.req("POST", "/api/v1/eu/comissoes", {"texto": "x"})[0], 401)          # sem token
+        st, d = self.req("POST", "/api/v1/eu/comissoes", {"texto": "Ana dragão 850 sexta 12h"}, token=api)
+        self.assertEqual(st, 201, d)
+        st, d = self.req("POST", "/api/v1/eu/comissoes", {"comissoes": [
+            {"cliente": "Bob", "valor": 49.9, "moeda": "USD", "extra": "ignorado"},
+            {"descricao": "x" * 500, "horas_est": 3}]}, token=api)
+        self.assertEqual((st, d["pendentes"]), (201, 3))
+        self.assertEqual(self.req("POST", "/api/v1/eu/comissoes", {"valor": 5}, token=api)[0], 400)
+        self.assertEqual(self.req("POST", "/api/v1/eu/comissoes", {"cliente": {"a": 1}}, token=api)[0], 400)
+        self.assertEqual(self.req("POST", "/api/v1/eu/comissoes", {"comissoes": []}, token=api)[0], 400)
+        itens = self.req("GET", "/api/v1/eu/comissoes/entrada", token=tok)[1]["itens"]
+        self.assertEqual([i["dados"].get("cliente") for i in itens], [None, "Bob", None])
+        self.assertNotIn("extra", itens[1]["dados"])
+        self.assertEqual(len(itens[2]["dados"]["descricao"]), 120)
+        self.assertEqual(itens[2]["dados"]["horas"], 3)
+        self.assertEqual(self.req("GET", "/api/v1/eu/comissoes/entrada", token=outro)[1]["itens"], [])  # so a sua
+        self.req("POST", "/api/v1/eu/comissoes/entrada/confirmar", {"ids": [itens[0]["id"]]}, token=outro)
+        self.assertEqual(len(self.req("GET", "/api/v1/eu/comissoes/entrada", token=tok)[1]["itens"]), 3)
+        st, d = self.req("POST", "/api/v1/eu/comissoes/entrada/confirmar", {"ids": [i["id"] for i in itens[:2]]},
+                         token=api)
+        self.assertEqual((st, d["removidos"]), (200, 2))
+        self.assertEqual(len(self.req("GET", "/api/v1/eu/comissoes/entrada", token=tok)[1]["itens"]), 1)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

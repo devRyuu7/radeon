@@ -1,0 +1,353 @@
+"""Add-on do Blender que avisa o app "Comissoes 3D".
+
+Escreve um evento .json numa pasta compartilhada quando:
+  - um render termina (F12 / Ctrl+F12)            -> tipo "render"
+  - voce exporta (FBX, glTF, OBJ, USD, STL...)     -> tipo "export"
+  - voce clica em "Marcar como entregue"           -> tipo "entregue" (conclui na hora)
+  - voce clica em "Testar conexao"                 -> tipo "teste"
+
+O app le a pasta e decide (perguntar / concluir sozinho / ignorar).
+Instalar: Edit > Preferences > Add-ons > (seta no canto) > Install from Disk... > este arquivo.
+"""
+
+bl_info = {
+    "name": "RADEON (conector)",
+    "author": "RADEON",
+    "version": (1, 0, 0),
+    "blender": (3, 0, 0),
+    "location": "Vista 3D > barra lateral (N) > aba RADEON",
+    "description": "Avisa o app RADEON quando um render termina, quando algo é exportado "
+                   "ou quando você marca a comissão como entregue",
+    "category": "System",
+}
+
+import json
+import os
+import time
+import types
+import uuid
+
+import bpy
+from bpy.app.handlers import persistent
+from bpy.props import BoolProperty, StringProperty
+
+
+def default_dir():
+    base = os.environ.get("APPDATA") or os.path.expanduser("~")
+    return os.path.join(base, "Comissoes3D", "eventos")
+
+
+# ------------------------------------------------------------------ preferencias
+class C3D_Preferences(bpy.types.AddonPreferences):
+    bl_idname = __name__
+
+    pasta: StringProperty(
+        name="Pasta de eventos",
+        description="Mesma pasta configurada no app (vazio = %APPDATA%\\Comissoes3D\\eventos)",
+        subtype="DIR_PATH", default="")
+    no_render: BoolProperty(name="Avisar quando o render terminar", default=True)
+    no_export: BoolProperty(name="Avisar quando exportar", default=True)
+
+    def draw(self, context):
+        col = self.layout.column()
+        col.prop(self, "pasta")
+        col.label(text="Pasta em uso: " + events_dir())
+        col.prop(self, "no_render")
+        col.prop(self, "no_export")
+        col.operator("comissoes.testar", icon="PLUGIN")
+
+
+def prefs():
+    try:
+        a = bpy.context.preferences.addons.get(__name__)
+        return a.preferences if a else None
+    except Exception:
+        return None
+
+
+def events_dir():
+    p = prefs()
+    if p and p.pasta.strip():
+        return bpy.path.abspath(p.pasta.strip())
+    return default_dir()
+
+
+def write_event(tipo, **extra):
+    """Grava o evento de forma atomica (.tmp -> .json) pro app nao ler arquivo pela metade."""
+    folder = events_dir()
+    os.makedirs(folder, exist_ok=True)
+    arquivo = bpy.data.filepath
+    ev = {
+        "versao": 1,
+        "tipo": tipo,
+        "arquivo": arquivo,
+        "nome_blend": os.path.basename(arquivo),
+        "quando": time.time(),
+        "blender": bpy.app.version_string,
+    }
+    ev.update(extra)
+    name = f"{time.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}_{tipo}.json"
+    tmp = os.path.join(folder, name + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(ev, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, os.path.join(folder, name))
+    print(f"[Comissoes 3D] evento '{tipo}' -> {name}")
+    return os.path.join(folder, name)
+
+
+# ------------------------------------------------------------------ render
+@persistent
+def on_render_complete(scene, *args):
+    p = prefs()
+    if p and not p.no_render:
+        return
+    try:
+        write_event("render",
+                    saida=bpy.path.abspath(scene.render.filepath),
+                    frame=scene.frame_current,
+                    frames=[scene.frame_start, scene.frame_end],
+                    cena=scene.name)
+    except Exception as e:
+        print("[Comissoes 3D] erro no evento de render:", e)
+
+
+# ------------------------------------------------------------------ export
+# O Blender nao tem um "handler de export". Entao:
+#  1) exportadores feitos em Python (FBX, glTF, ...): embrulhamos o execute() deles;
+#  2) exportadores em C (OBJ, USD, STL, PLY, Alembic...): olhamos o historico de operadores.
+_wrapped = {}           # nome da classe -> execute original
+_seen_ops = set()
+_last_export = [None, 0.0]
+
+
+def _formato(idname):
+    s = idname.lower()
+    for key, nome in (("fbx", "FBX"), ("gltf", "glTF"), ("obj", "OBJ"), ("usd", "USD"), ("stl", "STL"),
+                      ("ply", "PLY"), ("abc", "Alembic"), ("alembic", "Alembic"), ("x3d", "X3D"),
+                      ("svg", "SVG"), ("collada", "DAE"), ("dae", "DAE")):
+        if key in s:
+            return nome
+    return idname
+
+
+def _on_export(idname, filepath=""):
+    p = prefs()
+    if p and not p.no_export:
+        return
+    key = filepath or idname
+    if _last_export[0] == key and time.time() - _last_export[1] < 3:
+        return
+    _last_export[:] = [key, time.time()]
+    try:
+        write_event("export", operador=idname, formato=_formato(idname), saida=filepath or "")
+    except Exception as e:
+        print("[Comissoes 3D] erro no evento de export:", e)
+
+
+def _make_execute(orig, idname):
+    def execute(self, context):
+        res = orig(self, context)
+        try:
+            if "FINISHED" in res:
+                _on_export(idname, getattr(self, "filepath", "") or "")
+        except Exception:
+            pass
+        return res
+    execute._c3d_orig = orig
+    return execute
+
+
+# exportadores que nao sao "entrega" (atalhos, layout de UV, keying sets...)
+_SKIP = ("PREFERENCES_OT", "ANIM_OT_keying_set", "UV_OT_export_layout", "WM_OT_collection_export_all")
+
+
+def wrap_python_exporters():
+    for name in dir(bpy.types):
+        if "_OT_" not in name or "export" not in name.lower() or name in _wrapped or name.startswith(_SKIP):
+            continue
+        cls = getattr(bpy.types, name, None)
+        ex = getattr(cls, "execute", None) if cls else None
+        if not isinstance(ex, types.FunctionType) or getattr(ex, "_c3d_orig", None):
+            continue      # operador em C (sem execute em Python) ou ja embrulhado
+        own = "execute" in cls.__dict__
+        try:
+            cls.execute = _make_execute(ex, name)
+            _wrapped[name] = (cls, ex if own else None)
+        except Exception:
+            pass
+
+
+def unwrap_python_exporters():
+    for name, (cls, ex) in list(_wrapped.items()):
+        try:
+            if ex:
+                cls.execute = ex
+            else:
+                del cls.execute     # era herdado da classe base: volta a usar o dela
+        except Exception:
+            pass
+    _wrapped.clear()
+
+
+def check_operator_history():
+    try:
+        wm = bpy.context.window_manager
+        ops = list(wm.operators) if wm else []
+    except Exception:
+        return
+    for op in ops:
+        ptr = op.as_pointer()
+        if ptr in _seen_ops:
+            continue
+        _seen_ops.add(ptr)
+        idname = op.bl_idname
+        if "export" in idname.lower() and idname not in _wrapped:
+            try:
+                fp = getattr(op.properties, "filepath", "") or ""
+            except Exception:
+                fp = ""
+            _on_export(idname, fp)
+
+
+# exportadores em C (wm.obj_export, wm.stl_export...): o Blender guarda o ultimo arquivo usado
+_c_last = {}
+_start = [time.time()]
+
+
+def _c_export_ops():
+    try:
+        return [f"wm.{n}" for n in dir(bpy.ops.wm) if "export" in n and n != "collection_export_all"]
+    except Exception:
+        return []
+
+
+def _last_file(opid):
+    try:
+        props = bpy.context.window_manager.operator_properties_last(opid)
+        fp = bpy.path.abspath(getattr(props, "filepath", "") or "") if props else ""
+    except Exception:
+        return None
+    if not fp:
+        return None
+    try:
+        return (fp, os.path.getmtime(fp))
+    except OSError:
+        return (fp, 0.0)
+
+
+def snapshot_c_exports():
+    _start[0] = time.time()
+    for op in _c_export_ops():
+        _c_last[op] = _last_file(op)
+
+
+def check_c_exports():
+    for op in _c_export_ops():
+        cur = _last_file(op)
+        if cur and cur[1] and cur != _c_last.get(op) and cur[1] >= _start[0] - 1:
+            _on_export(op, cur[0])
+        _c_last[op] = cur
+
+
+def _mark_history_seen():
+    try:
+        for op in bpy.context.window_manager.operators:
+            _seen_ops.add(op.as_pointer())
+    except Exception:
+        pass
+
+
+def _timer():
+    wrap_python_exporters()     # pega exportadores de add-ons ligados depois
+    check_operator_history()
+    check_c_exports()
+    return 2.0
+
+
+@persistent
+def on_load_post(*args):
+    _seen_ops.clear()
+    _mark_history_seen()
+    snapshot_c_exports()
+
+
+# ------------------------------------------------------------------ painel
+class COMISSOES_OT_entregue(bpy.types.Operator):
+    bl_idname = "comissoes.entregue"
+    bl_label = "Marcar como entregue"
+    bl_description = "Avisa o app RADEON que esta comissão foi entregue (conclui e avança a fila)"
+
+    def execute(self, context):
+        try:
+            write_event("entregue")
+        except Exception as e:
+            self.report({"ERROR"}, f"Não consegui avisar o app: {e}")
+            return {"CANCELLED"}
+        self.report({"INFO"}, "RADEON: entregue! Veja o próximo serviço no overlay.")
+        return {"FINISHED"}
+
+
+class COMISSOES_OT_testar(bpy.types.Operator):
+    bl_idname = "comissoes.testar"
+    bl_label = "Testar conexão"
+    bl_description = "Manda um evento de teste para o app RADEON"
+
+    def execute(self, context):
+        try:
+            write_event("teste")
+        except Exception as e:
+            self.report({"ERROR"}, f"Erro: {e}")
+            return {"CANCELLED"}
+        self.report({"INFO"}, "Evento de teste enviado — deve aparecer no overlay em ~2 s.")
+        return {"FINISHED"}
+
+
+class COMISSOES_PT_painel(bpy.types.Panel):
+    bl_label = "RADEON"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "RADEON"
+
+    def draw(self, context):
+        lay = self.layout
+        nome = os.path.basename(bpy.data.filepath) or "(arquivo não salvo)"
+        lay.label(text=nome, icon="FILE_BLEND")
+        lay.operator("comissoes.entregue", icon="CHECKMARK")
+        lay.operator("comissoes.testar", icon="PLUGIN")
+        p = prefs()
+        if p:
+            lay.prop(p, "no_render", text="Avisar ao renderizar")
+            lay.prop(p, "no_export", text="Avisar ao exportar")
+
+
+classes = (C3D_Preferences, COMISSOES_OT_entregue, COMISSOES_OT_testar, COMISSOES_PT_painel)
+
+
+def register():
+    for c in classes:
+        bpy.utils.register_class(c)
+    if on_render_complete not in bpy.app.handlers.render_complete:
+        bpy.app.handlers.render_complete.append(on_render_complete)
+    if on_load_post not in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.append(on_load_post)
+    wrap_python_exporters()
+    _mark_history_seen()
+    snapshot_c_exports()
+    if not bpy.app.timers.is_registered(_timer):
+        bpy.app.timers.register(_timer, first_interval=2.0, persistent=True)
+
+
+def unregister():
+    if bpy.app.timers.is_registered(_timer):
+        bpy.app.timers.unregister(_timer)
+    for lst, fn in ((bpy.app.handlers.render_complete, on_render_complete),
+                    (bpy.app.handlers.load_post, on_load_post)):
+        if fn in lst:
+            lst.remove(fn)
+    unwrap_python_exporters()
+    for c in reversed(classes):
+        bpy.utils.unregister_class(c)
+
+
+if __name__ == "__main__":
+    register()

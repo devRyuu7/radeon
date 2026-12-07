@@ -1,0 +1,893 @@
+"""Servidor do RANKING do Comissoes 3D: contas, perfil, ranking mensal e API para integrar.
+
+So usa a biblioteca padrao do Python (nada para instalar).
+
+    python rank_server.py                       -> http://127.0.0.1:8765
+    python rank_server.py --host 0.0.0.0 --porta 8765 --dados C:\\pasta\\dos\\dados
+
+Documentacao da API: API.md (nesta pasta). Pagina publica do ranking: GET /
+Na internet, rode atras de HTTPS (Render, Railway, Caddy, nginx...): senhas e tokens viajam no corpo/cabecalho.
+"""
+
+import argparse
+import calendar
+import datetime as dt
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import sqlite3
+import sys
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+PASTA = os.path.dirname(os.path.abspath(__file__))
+VERSAO = "1.0"
+MOEDAS = ("BRL", "USD", "ROBUX")
+# quanto vale 1 unidade em reais (edite no config_servidor.json). Robux = taxa DevEx (US$ 0,0035) x dolar.
+TAXAS_PADRAO = {"BRL": 1.0, "USD": 5.40, "ROBUX": 0.0189}
+METRICAS = ("foco", "entregas", "faturamento")
+MAX_BODY = 2 * 1024 * 1024
+MAX_FOTO = 1024 * 1024
+MAX_LADO_FOTO = 2048
+PBKDF2_ITER = 240_000
+RE_USUARIO = re.compile(r"[A-Za-z0-9_.]{3,20}")
+RE_MES = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
+RE_ROBLOX = re.compile(r"[A-Za-z0-9_]{3,20}")
+RE_COR = re.compile(r"#[0-9a-fA-F]{6}")
+WEBHOOK_PREFIXOS = ("https://discord.com/api/webhooks/", "https://discordapp.com/api/webhooks/",
+                    "https://ptb.discord.com/api/webhooks/", "https://canary.discord.com/api/webhooks/")
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS usuarios(
+  id INTEGER PRIMARY KEY,
+  usuario TEXT UNIQUE COLLATE NOCASE NOT NULL,
+  senha_hash BLOB NOT NULL, sal BLOB NOT NULL,
+  nome TEXT NOT NULL DEFAULT '', bio TEXT NOT NULL DEFAULT '', cor TEXT NOT NULL DEFAULT '#e0182d',
+  foto BLOB, foto_tipo TEXT, foto_ver INTEGER NOT NULL DEFAULT 0,
+  roblox_id INTEGER, roblox_usuario TEXT, roblox_nome TEXT, roblox_img BLOB, roblox_img_em REAL,
+  discord_webhook TEXT NOT NULL DEFAULT '', avisar_discord INTEGER NOT NULL DEFAULT 1,
+  criado TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS tokens(
+  id INTEGER PRIMARY KEY,
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  hash TEXT UNIQUE NOT NULL, tipo TEXT NOT NULL, nome TEXT NOT NULL DEFAULT '',
+  criado TEXT NOT NULL, usado TEXT);
+CREATE TABLE IF NOT EXISTS stats(
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  mes TEXT NOT NULL,
+  foco_seg INTEGER NOT NULL DEFAULT 0, entregas INTEGER NOT NULL DEFAULT 0,
+  fat_brl REAL NOT NULL DEFAULT 0, fat_usd REAL NOT NULL DEFAULT 0, fat_robux REAL NOT NULL DEFAULT 0,
+  atualizado TEXT NOT NULL,
+  PRIMARY KEY(usuario_id, mes));
+CREATE TABLE IF NOT EXISTS entrada(
+  id INTEGER PRIMARY KEY,
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  dados TEXT NOT NULL, origem TEXT NOT NULL DEFAULT '', criado TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS dias(
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  dia TEXT NOT NULL,
+  foco_seg INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(usuario_id, dia));
+"""
+
+
+class ApiErro(Exception):
+    def __init__(self, status, msg):
+        super().__init__(msg)
+        self.status, self.msg = status, msg
+
+
+def agora():
+    return dt.datetime.now().isoformat(timespec="seconds")
+
+
+def mes_atual():
+    return dt.date.today().strftime("%Y-%m")
+
+
+def nome_mes(mes):
+    nomes = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro",
+             "outubro", "novembro", "dezembro"]
+    try:
+        a, m = mes.split("-")
+        return f"{nomes[int(m) - 1]} de {a}"
+    except (ValueError, IndexError):
+        return mes
+
+
+def hash_token(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def hash_senha(senha, sal):
+    return hashlib.pbkdf2_hmac("sha256", senha.encode(), sal, PBKDF2_ITER)
+
+
+def tipo_imagem(dados):
+    """So PNG e GIF (o app em tkinter mostra os dois sem bibliotecas extras). Retorna (mime, largura, altura)."""
+    if dados[:8] == b"\x89PNG\r\n\x1a\n" and dados[12:16] == b"IHDR":
+        return "image/png", int.from_bytes(dados[16:20], "big"), int.from_bytes(dados[20:24], "big")
+    if dados[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif", int.from_bytes(dados[6:8], "little"), int.from_bytes(dados[8:10], "little")
+    return None, 0, 0
+
+
+# ------------------------------------------------------------------ Roblox (so leitura de dados publicos)
+def _get_json(url, data=None, timeout=8):
+    req = urllib.request.Request(url, data=json.dumps(data).encode() if data is not None else None,
+                                 method="POST" if data is not None else "GET",
+                                 headers={"Content-Type": "application/json", "Accept": "application/json",
+                                          "User-Agent": "Comissoes3D-Ranking/1.0"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.load(r)
+
+
+def roblox_buscar(usuario):
+    """Nome de usuario do Roblox -> {'id', 'usuario', 'nome'} ou None se nao existir."""
+    j = _get_json("https://users.roblox.com/v1/usernames/users",
+                  {"usernames": [usuario], "excludeBannedUsers": True})
+    data = j.get("data") or []
+    if not data:
+        return None
+    d = data[0]
+    return {"id": int(d["id"]), "usuario": d.get("name") or usuario, "nome": d.get("displayName") or d.get("name")}
+
+
+def roblox_foto(roblox_id):
+    """PNG 150x150 do rosto do avatar (ou None)."""
+    j = _get_json(f"https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds={int(roblox_id)}"
+                  f"&size=150x150&format=Png&isCircular=false")
+    url = ((j.get("data") or [{}])[0]).get("imageUrl") or ""
+    host = urllib.parse.urlparse(url).hostname or ""
+    if not url.startswith("https://") or not host.endswith(".rbxcdn.com"):
+        return None
+    req = urllib.request.Request(url, headers={"User-Agent": "Comissoes3D-Ranking/1.0"})
+    with urllib.request.urlopen(req, timeout=8) as r:
+        dados = r.read(MAX_FOTO + 1)
+    return dados if len(dados) <= MAX_FOTO and tipo_imagem(dados)[0] else None
+
+
+def discord_postar(url, payload):
+    req = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST", headers={
+        "Content-Type": "application/json", "User-Agent": "DiscordBot (comissoes_3d_ranking, 1.0)"})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return r.status
+
+
+# ------------------------------------------------------------------ regras do servico
+class Servico:
+    """Tudo que o servidor faz, sem HTTP (da pra testar direto)."""
+
+    def __init__(self, arquivo_db, taxas=None, roblox_buscar_fn=None, roblox_foto_fn=None, discord_fn=None,
+                 discord_async=True):
+        self.taxas = dict(TAXAS_PADRAO)
+        self.taxas.update({k: float(v) for k, v in (taxas or {}).items() if k in MOEDAS and float(v) > 0})
+        self.roblox_buscar = roblox_buscar_fn or roblox_buscar
+        self.roblox_foto = roblox_foto_fn or roblox_foto
+        self.discord = discord_fn or discord_postar
+        self.discord_async = discord_async
+        self.lock = threading.RLock()
+        self.db = sqlite3.connect(arquivo_db, check_same_thread=False, timeout=10)
+        self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA foreign_keys=ON")
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.executescript(SCHEMA)
+        self.falhas = {}          # ip -> [tempos de login errado]
+
+    # ---- utilidades
+    def _q(self, sql, args=(), um=False):
+        with self.lock:
+            cur = self.db.execute(sql, args)
+            rows = cur.fetchall()
+            self.db.commit()
+            return (rows[0] if rows else None) if um else rows
+
+    def _usuario_por_nome(self, usuario):
+        return self._q("SELECT * FROM usuarios WHERE usuario=?", (usuario,), um=True)
+
+    def avatar_url(self, u):
+        tem_foto = u["tem_foto"] if "tem_foto" in u.keys() else u["foto"] is not None
+        if tem_foto or u["roblox_id"]:
+            return f"/api/v1/usuarios/{u['usuario']}/avatar?v={u['foto_ver']}-{u['roblox_id'] or 0}"
+        return None
+
+    def publico(self, u):
+        return {"usuario": u["usuario"], "nome": u["nome"] or u["usuario"], "bio": u["bio"], "cor": u["cor"],
+                "avatar": self.avatar_url(u),
+                "roblox": ({"id": u["roblox_id"], "usuario": u["roblox_usuario"], "nome": u["roblox_nome"]}
+                           if u["roblox_id"] else None),
+                "desde": u["criado"][:10]}
+
+    def privado(self, u):
+        d = self.publico(u)
+        d["discord_webhook_configurado"] = bool(u["discord_webhook"])   # o link nunca volta pela API
+        d["avisar_discord"] = bool(u["avisar_discord"])
+        return d
+
+    def _novo_token(self, uid, tipo, nome=""):
+        token = ("c3d_" if tipo == "api" else "") + secrets.token_urlsafe(32)
+        self._q("INSERT INTO tokens(usuario_id, hash, tipo, nome, criado) VALUES(?,?,?,?,?)",
+                (uid, hash_token(token), tipo, nome[:40], agora()))
+        return token
+
+    # ---- autenticacao
+    def autenticar(self, token):
+        if not token:
+            return None, None
+        row = self._q("SELECT t.id tid, t.tipo, u.* FROM tokens t JOIN usuarios u ON u.id=t.usuario_id "
+                      "WHERE t.hash=?", (hash_token(token),), um=True)
+        if not row:
+            return None, None
+        self._q("UPDATE tokens SET usado=? WHERE id=?", (agora(), row["tid"]))
+        return row, row["tipo"]
+
+    def _checar_limite(self, ip):
+        t = time.time()
+        lst = [x for x in self.falhas.get(ip, []) if t - x < 600]
+        self.falhas[ip] = lst
+        if len(lst) >= 10:
+            raise ApiErro(429, "Muitas tentativas erradas. Espere uns minutos e tente de novo.")
+
+    def registrar(self, body, ip="?"):
+        usuario = str(body.get("usuario") or "").strip()
+        senha = str(body.get("senha") or "")
+        if not RE_USUARIO.fullmatch(usuario):
+            raise ApiErro(400, "Usuário: 3 a 20 letras, números, _ ou . (sem espaço).")
+        if len(senha) < 6 or len(senha) > 200:
+            raise ApiErro(400, "A senha precisa ter pelo menos 6 caracteres.")
+        self._checar_limite(ip)
+        sal = secrets.token_bytes(16)
+        nome = str(body.get("nome") or usuario).strip()[:40]
+        try:
+            self._q("INSERT INTO usuarios(usuario, senha_hash, sal, nome, criado) VALUES(?,?,?,?,?)",
+                    (usuario, hash_senha(senha, sal), sal, nome, agora()))
+        except sqlite3.IntegrityError:
+            raise ApiErro(409, "Esse nome de usuário já existe.")
+        u = self._usuario_por_nome(usuario)
+        return {"token": self._novo_token(u["id"], "sessao", "app"), "perfil": self.privado(u)}
+
+    def entrar(self, body, ip="?"):
+        self._checar_limite(ip)
+        usuario = str(body.get("usuario") or "").strip()
+        senha = str(body.get("senha") or "")
+        u = self._usuario_por_nome(usuario) if RE_USUARIO.fullmatch(usuario) else None
+        ok = u is not None and hmac.compare_digest(hash_senha(senha, u["sal"]), u["senha_hash"])
+        if not ok:
+            self.falhas.setdefault(ip, []).append(time.time())
+            raise ApiErro(401, "Usuário ou senha errados.")
+        return {"token": self._novo_token(u["id"], "sessao", str(body.get("dispositivo") or "app")),
+                "perfil": self.privado(u)}
+
+    def sair(self, token):
+        self._q("DELETE FROM tokens WHERE hash=?", (hash_token(token),))
+        return {"ok": True}
+
+    # ---- perfil
+    def atualizar_perfil(self, u, body):
+        campos = {}
+        if "nome" in body:
+            nome = str(body["nome"] or "").strip()
+            if not 1 <= len(nome) <= 40:
+                raise ApiErro(400, "Nome de exibição: 1 a 40 caracteres.")
+            campos["nome"] = nome
+        if "bio" in body:
+            campos["bio"] = str(body["bio"] or "").strip()[:160]
+        if "cor" in body:
+            cor = str(body["cor"] or "")
+            if not RE_COR.fullmatch(cor):
+                raise ApiErro(400, "Cor no formato #rrggbb.")
+            campos["cor"] = cor.lower()
+        if "avisar_discord" in body:
+            campos["avisar_discord"] = 1 if body["avisar_discord"] else 0
+        if "discord_webhook" in body:
+            url = str(body["discord_webhook"] or "").strip()
+            if url and not url.startswith(WEBHOOK_PREFIXOS):
+                raise ApiErro(400, "Isso não parece um link de webhook do Discord.")
+            campos["discord_webhook"] = url
+        if "roblox" in body:
+            nome = str(body["roblox"] or "").strip().lstrip("@")
+            if not nome:
+                campos.update(roblox_id=None, roblox_usuario=None, roblox_nome=None, roblox_img=None,
+                              roblox_img_em=None)
+            else:
+                if not RE_ROBLOX.fullmatch(nome):
+                    raise ApiErro(400, "Usuário do Roblox: 3 a 20 letras, números ou _.")
+                try:
+                    r = self.roblox_buscar(nome)
+                except Exception:
+                    raise ApiErro(502, "Não consegui falar com o Roblox agora. Tente de novo.")
+                if not r:
+                    raise ApiErro(404, f"Não achei o usuário \"{nome}\" no Roblox.")
+                try:
+                    img = self.roblox_foto(r["id"])
+                except Exception:
+                    img = None
+                campos.update(roblox_id=r["id"], roblox_usuario=r["usuario"], roblox_nome=r["nome"],
+                              roblox_img=img, roblox_img_em=time.time() if img else None)
+        if campos:
+            sets = ", ".join(f"{k}=?" for k in campos)
+            self._q(f"UPDATE usuarios SET {sets} WHERE id=?", (*campos.values(), u["id"]))
+        return self.privado(self._q("SELECT * FROM usuarios WHERE id=?", (u["id"],), um=True))
+
+    def salvar_foto(self, u, dados):
+        if not dados:
+            raise ApiErro(400, "Mande a imagem no corpo da requisição.")
+        if len(dados) > MAX_FOTO:
+            raise ApiErro(413, "Foto grande demais (máximo 1 MB).")
+        mime, w, h = tipo_imagem(dados)
+        if not mime:
+            raise ApiErro(415, "A foto precisa ser PNG ou GIF.")
+        if not (1 <= w <= MAX_LADO_FOTO and 1 <= h <= MAX_LADO_FOTO):
+            raise ApiErro(400, f"Foto com no máximo {MAX_LADO_FOTO}x{MAX_LADO_FOTO} pixels.")
+        self._q("UPDATE usuarios SET foto=?, foto_tipo=?, foto_ver=foto_ver+1 WHERE id=?", (dados, mime, u["id"]))
+        return self.privado(self._q("SELECT * FROM usuarios WHERE id=?", (u["id"],), um=True))
+
+    def remover_foto(self, u):
+        self._q("UPDATE usuarios SET foto=NULL, foto_tipo=NULL, foto_ver=foto_ver+1 WHERE id=?", (u["id"],))
+        return self.privado(self._q("SELECT * FROM usuarios WHERE id=?", (u["id"],), um=True))
+
+    def avatar(self, usuario):
+        """(bytes, mime) da foto enviada; senao o rosto do avatar do Roblox (renovado 1x por dia)."""
+        u = self._usuario_por_nome(usuario)
+        if not u:
+            raise ApiErro(404, "Usuário não encontrado.")
+        if u["foto"] is not None:
+            return bytes(u["foto"]), u["foto_tipo"]
+        if u["roblox_id"]:
+            img = u["roblox_img"]
+            if img is None or time.time() - (u["roblox_img_em"] or 0) > 86400:
+                try:
+                    novo = self.roblox_foto(u["roblox_id"])
+                except Exception:
+                    novo = None
+                if novo:
+                    img = novo
+                    self._q("UPDATE usuarios SET roblox_img=?, roblox_img_em=? WHERE id=?",
+                            (img, time.time(), u["id"]))
+            if img is not None:
+                return bytes(img), "image/png"
+        raise ApiErro(404, "Sem foto.")
+
+    def trocar_senha(self, u, body):
+        if not hmac.compare_digest(hash_senha(str(body.get("atual") or ""), u["sal"]), u["senha_hash"]):
+            raise ApiErro(401, "Senha atual errada.")
+        nova = str(body.get("nova") or "")
+        if len(nova) < 6:
+            raise ApiErro(400, "A senha nova precisa ter pelo menos 6 caracteres.")
+        sal = secrets.token_bytes(16)
+        self._q("UPDATE usuarios SET senha_hash=?, sal=? WHERE id=?", (hash_senha(nova, sal), sal, u["id"]))
+        self._q("DELETE FROM tokens WHERE usuario_id=? AND tipo='sessao' AND id<>?", (u["id"], u["tid"]))
+        return {"ok": True}
+
+    def excluir_conta(self, u, body):
+        if not hmac.compare_digest(hash_senha(str(body.get("senha") or ""), u["sal"]), u["senha_hash"]):
+            raise ApiErro(401, "Senha errada.")
+        self._q("DELETE FROM usuarios WHERE id=?", (u["id"],))
+        return {"ok": True}
+
+    # ---- tokens de API (para bots, sites, planilhas...)
+    def listar_tokens(self, u):
+        rows = self._q("SELECT id, nome, criado, usado FROM tokens WHERE usuario_id=? AND tipo='api' ORDER BY id",
+                       (u["id"],))
+        return {"tokens": [dict(r) for r in rows]}
+
+    def criar_token(self, u, body):
+        if self._q("SELECT COUNT(*) n FROM tokens WHERE usuario_id=? AND tipo='api'", (u["id"],), um=True)["n"] >= 10:
+            raise ApiErro(400, "Máximo de 10 tokens de API. Apague algum.")
+        nome = str(body.get("nome") or "integração").strip()[:40]
+        return {"token": self._novo_token(u["id"], "api", nome), "nome": nome,
+                "aviso": "Guarde agora: o token não aparece de novo."}
+
+    def apagar_token(self, u, tid):
+        self._q("DELETE FROM tokens WHERE id=? AND usuario_id=? AND tipo='api'", (tid, u["id"]))
+        return {"ok": True}
+
+    # ---- comissoes que chegam de fora (n8n, bots...) e esperam o app buscar
+    CAMPOS_ENTRADA = {"texto": 200, "cliente": 60, "descricao": 120, "tipo": 30, "valor": 30, "moeda": 10,
+                      "prazo": 40, "horas": 20, "apelido": 40}
+
+    def nova_entrada(self, u, body, origem=""):
+        itens = body.get("comissoes") if isinstance(body.get("comissoes"), list) else [body]
+        if not 1 <= len(itens) <= 20:
+            raise ApiErro(400, "Mande 1 a 20 comissões por vez.")
+        limpos = []
+        for it in itens:
+            if not isinstance(it, dict):
+                raise ApiErro(400, "Cada comissão é um objeto JSON.")
+            d = {}
+            for k, lim in self.CAMPOS_ENTRADA.items():
+                v = it.get(k, it.get("horas_est") if k == "horas" else None)
+                if v is None or v == "":
+                    continue
+                if isinstance(v, bool) or not isinstance(v, (str, int, float)):
+                    raise ApiErro(400, f"Campo {k}: texto ou número.")
+                d[k] = v if isinstance(v, (int, float)) else str(v).strip()[:lim]
+            if not (d.get("texto") or d.get("cliente") or d.get("descricao")):
+                raise ApiErro(400, "Mande pelo menos texto, cliente ou descricao.")
+            limpos.append(d)
+        n = self._q("SELECT COUNT(*) n FROM entrada WHERE usuario_id=?", (u["id"],), um=True)["n"]
+        if n + len(limpos) > 100:
+            raise ApiErro(429, "Já tem 100 comissões esperando o app buscar. Abra o RADEON.")
+        ids = []
+        with self.lock:
+            for d in limpos:
+                cur = self.db.execute("INSERT INTO entrada(usuario_id, dados, origem, criado) VALUES(?,?,?,?)",
+                                      (u["id"], json.dumps(d, ensure_ascii=False), origem[:40], agora()))
+                ids.append(cur.lastrowid)
+            self.db.commit()
+        return {"ok": True, "ids": ids, "pendentes": n + len(ids),
+                "obs": "O RADEON coloca na fila quando estiver aberto (confere a cada ~20 s)."}
+
+    def listar_entrada(self, u):
+        rows = self._q("SELECT id, dados, origem, criado FROM entrada WHERE usuario_id=? ORDER BY id LIMIT 50",
+                       (u["id"],))
+        return {"itens": [{"id": r["id"], "dados": json.loads(r["dados"]), "origem": r["origem"],
+                           "criado": r["criado"]} for r in rows]}
+
+    def confirmar_entrada(self, u, body):
+        ids = [int(i) for i in (body.get("ids") or []) if isinstance(i, int) and not isinstance(i, bool)][:100]
+        if ids:
+            self._q(f"DELETE FROM entrada WHERE usuario_id=? AND id IN ({','.join('?' * len(ids))})",
+                    (u["id"], *ids))
+        return {"ok": True, "removidos": len(ids)}
+
+    # ---- estatisticas e ranking
+    def salvar_stats(self, u, body):
+        meses = body.get("meses")
+        if not isinstance(meses, dict) or len(meses) > 600:
+            raise ApiErro(400, "Mande {\"meses\": {\"2026-12\": {\"foco_seg\": ..., \"entregas\": ..., "
+                               "\"faturamento\": {\"BRL\": ..., \"USD\": ..., \"ROBUX\": ...}}}}")
+        limpo = {}
+        for mes, v in meses.items():
+            if not RE_MES.fullmatch(str(mes)) or not isinstance(v, dict):
+                raise ApiErro(400, f"Mês inválido: {mes!r} (use AAAA-MM).")
+            a, m = map(int, mes.split("-"))
+            max_seg = calendar.monthrange(a, m)[1] * 86400
+            fat = v.get("faturamento") or {}
+            if not isinstance(fat, dict):
+                raise ApiErro(400, "faturamento deve ser um objeto {BRL, USD, ROBUX}.")
+            try:
+                limpo[mes] = (int(min(max_seg, max(0, float(v.get("foco_seg") or 0)))),
+                              int(min(10000, max(0, float(v.get("entregas") or 0)))),
+                              *(round(min(1e9, max(0.0, float(fat.get(k) or 0))), 2) for k in MOEDAS))
+            except (TypeError, ValueError):
+                raise ApiErro(400, f"Números inválidos em {mes}.")
+        # foco por dia (opcional): alimenta o mapa de quadradinhos do perfil (ultimo ano)
+        dias_in = body.get("dias") or {}
+        if not isinstance(dias_in, dict) or len(dias_in) > 400:
+            raise ApiErro(400, "dias = {\"AAAA-MM-DD\": segundos_de_foco} (no máximo 400 dias).")
+        hoje = dt.date.today()
+        dias = {}
+        for k, v in dias_in.items():
+            try:
+                d = dt.date.fromisoformat(str(k))
+                seg = int(min(86400, max(0, float(v or 0))))
+            except (TypeError, ValueError):
+                raise ApiErro(400, f"Dia inválido: {k!r} (use AAAA-MM-DD).")
+            if (hoje - d).days <= 400 and d <= hoje + dt.timedelta(days=1):
+                dias[d.isoformat()] = seg
+        antes = self.posicoes(u["id"], mes_atual())
+        with self.lock:
+            if body.get("substituir"):
+                self.db.execute("DELETE FROM stats WHERE usuario_id=?", (u["id"],))
+                if dias:
+                    self.db.execute("DELETE FROM dias WHERE usuario_id=?", (u["id"],))
+            for dia, seg in dias.items():
+                self.db.execute("INSERT INTO dias(usuario_id, dia, foco_seg) VALUES(?,?,?) ON CONFLICT(usuario_id, dia) "
+                                "DO UPDATE SET foco_seg=excluded.foco_seg", (u["id"], dia, seg))
+            for mes, (foco, ent, brl, usd, rbx) in limpo.items():
+                self.db.execute(
+                    "INSERT INTO stats(usuario_id, mes, foco_seg, entregas, fat_brl, fat_usd, fat_robux, atualizado) "
+                    "VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(usuario_id, mes) DO UPDATE SET foco_seg=excluded.foco_seg, "
+                    "entregas=excluded.entregas, fat_brl=excluded.fat_brl, fat_usd=excluded.fat_usd, "
+                    "fat_robux=excluded.fat_robux, atualizado=excluded.atualizado",
+                    (u["id"], mes, foco, ent, brl, usd, rbx, agora()))
+            self.db.commit()
+        depois = self.posicoes(u["id"], mes_atual())
+        subiu = {k: (antes.get(k), p) for k, p in depois.items() if p and (antes.get(k) is None or p < antes[k])}
+        if subiu:
+            self._avisar_subida(u, subiu)
+        return {"ok": True, "meses": len(limpo), "posicoes": depois,
+                "subiu": {k: {"antes": a, "agora": p} for k, (a, p) in subiu.items()}}
+
+    def _avisar_subida(self, u, subiu):
+        if not (u["discord_webhook"] and u["avisar_discord"]):
+            return
+        rot = {"foco": "⏱ Tempo de foco", "entregas": "✔ Comissões entregues", "faturamento": "💰 Faturamento"}
+        campos = [{"name": rot[k], "value": f"**#{p}**" + (f"  (era #{a})" if a else ""), "inline": True}
+                  for k, (a, p) in subiu.items()]
+        self._discord_async(u["discord_webhook"], {
+            "username": "RADEON · Ranking",
+            "embeds": [{"title": f"🏆 {u['nome'] or u['usuario']} subiu no ranking de {nome_mes(mes_atual())}!",
+                        "color": int(u["cor"][1:], 16) if RE_COR.fullmatch(u["cor"] or "") else 0xE0182D,
+                        "fields": campos,
+                        "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()) + "Z"}]})
+
+    def _discord_async(self, url, payload):
+        def run():
+            for _ in range(3):
+                try:
+                    self.discord(url, payload)
+                    return
+                except urllib.error.HTTPError as e:
+                    if e.code != 429:
+                        return
+                    time.sleep(2)
+                except Exception:
+                    time.sleep(2)
+        if self.discord_async:
+            threading.Thread(target=run, daemon=True).start()
+        else:
+            run()
+
+    def testar_discord(self, u):
+        if not u["discord_webhook"]:
+            raise ApiErro(400, "Salve o link do webhook do Discord primeiro.")
+        try:
+            self.discord(u["discord_webhook"], {"username": "RADEON · Ranking", "embeds": [{
+                "title": "✅ Webhook conectado ao ranking", "color": 0x22DD55,
+                "description": f"Avisos de **{u['nome'] or u['usuario']}** vão chegar aqui."}]})
+        except urllib.error.HTTPError as e:
+            raise ApiErro(502, f"O Discord recusou (erro {e.code}). Confira o link do webhook.")
+        except Exception:
+            raise ApiErro(502, "Não consegui falar com o Discord.")
+        return {"ok": True}
+
+    def _linhas(self, periodo):
+        where, args = ("", ()) if periodo == "total" else ("WHERE s.mes=?", (periodo,))
+        return self._q(
+            "SELECT u.id, u.usuario, u.nome, u.cor, u.foto IS NOT NULL tem_foto, u.foto_ver, u.roblox_id, "
+            "u.roblox_usuario, u.roblox_nome, "
+            "SUM(s.foco_seg) foco, SUM(s.entregas) entregas, SUM(s.fat_brl) brl, SUM(s.fat_usd) usd, "
+            f"SUM(s.fat_robux) robux FROM usuarios u JOIN stats s ON s.usuario_id=u.id {where} GROUP BY u.id", args)
+
+    def total_em(self, brl, usd, rbx, moeda):
+        reais = brl * self.taxas["BRL"] + usd * self.taxas["USD"] + rbx * self.taxas["ROBUX"]
+        return reais / self.taxas[moeda]
+
+    def ranking(self, periodo=None, por="foco", moeda="BRL", limite=50, eu=None):
+        periodo = periodo or mes_atual()
+        if periodo != "total" and not RE_MES.fullmatch(periodo):
+            raise ApiErro(400, "periodo = AAAA-MM ou total")
+        if por not in METRICAS:
+            raise ApiErro(400, "por = foco, entregas ou faturamento")
+        moeda = (moeda or "BRL").upper()
+        if moeda not in MOEDAS:
+            raise ApiErro(400, "moeda = BRL, USD ou ROBUX")
+        itens = []
+        for r in self._linhas(periodo):
+            fat = {"BRL": round(r["brl"] or 0, 2), "USD": round(r["usd"] or 0, 2), "ROBUX": round(r["robux"] or 0)}
+            total = self.total_em(fat["BRL"], fat["USD"], fat["ROBUX"], moeda)
+            valor = {"foco": r["foco"] or 0, "entregas": r["entregas"] or 0, "faturamento": round(total, 2)}[por]
+            if valor <= 0:
+                continue
+            itens.append({"usuario": r["usuario"], "nome": r["nome"] or r["usuario"], "cor": r["cor"],
+                          "avatar": self.avatar_url(r),
+                          "roblox": r["roblox_usuario"], "foco_seg": r["foco"] or 0, "entregas": r["entregas"] or 0,
+                          "faturamento": fat, "faturamento_total": round(total, 2), "valor": valor, "_id": r["id"]})
+        itens.sort(key=lambda x: (-x["valor"], x["nome"].lower()))
+        pos, ult = 0, None
+        for i, it in enumerate(itens):
+            if it["valor"] != ult:
+                pos, ult = i + 1, it["valor"]
+            it["pos"] = pos
+        meu = None
+        for it in itens:
+            if eu is not None and it["_id"] == eu:
+                meu = dict(it)
+            it.pop("_id")
+        if meu:
+            meu.pop("_id")
+        limite = max(1, min(200, int(limite or 50)))
+        return {"periodo": periodo, "por": por, "moeda": moeda, "taxas_brl": self.taxas,
+                "participantes": len(itens), "itens": itens[:limite], "eu": meu}
+
+    def posicoes(self, uid, periodo):
+        out = {}
+        for por in METRICAS:
+            r = self.ranking(periodo, por, "BRL", 200, eu=uid)
+            out[por] = r["eu"]["pos"] if r["eu"] else None
+        return out
+
+    def perfil_publico(self, usuario, periodo=None):
+        u = self._usuario_por_nome(usuario)
+        if not u:
+            raise ApiErro(404, "Usuário não encontrado.")
+        d = self.publico(u)
+        periodo = periodo or mes_atual()
+        d["posicoes"] = {"periodo": periodo, **self.posicoes(u["id"], periodo)}
+        tot = self._q("SELECT SUM(foco_seg) foco, SUM(entregas) entregas, SUM(fat_brl) brl, SUM(fat_usd) usd, "
+                      "SUM(fat_robux) robux FROM stats WHERE usuario_id=?", (u["id"],), um=True)
+        mes = self._q("SELECT * FROM stats WHERE usuario_id=? AND mes=?", (u["id"], periodo), um=True)
+
+        def pack(r, a, b, c, e, f):
+            return {"foco_seg": (r[a] or 0) if r else 0, "entregas": (r[b] or 0) if r else 0,
+                    "faturamento": {"BRL": (r[c] or 0) if r else 0, "USD": (r[e] or 0) if r else 0,
+                                    "ROBUX": (r[f] or 0) if r else 0}}
+        d["mes"] = pack(mes, "foco_seg", "entregas", "fat_brl", "fat_usd", "fat_robux")
+        d["total"] = pack(tot, "foco", "entregas", "brl", "usd", "robux")
+        desde = (dt.date.today() - dt.timedelta(days=371)).isoformat()
+        d["dias"] = {r["dia"]: r["foco_seg"] for r in self._q(
+            "SELECT dia, foco_seg FROM dias WHERE usuario_id=? AND dia>=? AND foco_seg>0 ORDER BY dia", (u["id"], desde))}
+        return d
+
+
+# ------------------------------------------------------------------ HTTP
+ROTAS = []
+
+
+def rota(metodo, padrao, auth=None):
+    """auth: None = publico, 'opcional', 'conta' (sessao ou token de API), 'sessao' (so login, nao token de API)."""
+    def deco(fn):
+        ROTAS.append((metodo, re.compile("^" + padrao + "$"), fn, auth))
+        return fn
+    return deco
+
+
+@rota("GET", "/api/v1")
+def r_indice(s, h, m, u):
+    return {"servico": "RADEON · Ranking", "versao": VERSAO, "docs": "veja API.md",
+            "moedas": list(MOEDAS), "metricas": list(METRICAS), "mes_atual": mes_atual()}
+
+
+@rota("GET", "/api/v1/moedas")
+def r_moedas(s, h, m, u):
+    return {"taxas_brl": s.taxas, "obs": "quanto 1 unidade vale em reais; usado para somar faturamentos"}
+
+
+@rota("POST", "/api/v1/contas")
+def r_registrar(s, h, m, u):
+    return 201, s.registrar(h.json(), h.ip())
+
+
+@rota("POST", "/api/v1/sessoes")
+def r_entrar(s, h, m, u):
+    return s.entrar(h.json(), h.ip())
+
+
+@rota("DELETE", "/api/v1/sessoes", auth="conta")
+def r_sair(s, h, m, u):
+    return s.sair(h.token())
+
+
+@rota("GET", "/api/v1/eu", auth="conta")
+def r_eu(s, h, m, u):
+    d = s.privado(u)
+    d["posicoes"] = {"periodo": mes_atual(), **s.posicoes(u["id"], mes_atual())}
+    return d
+
+
+@rota("PATCH", "/api/v1/eu", auth="sessao")
+def r_perfil(s, h, m, u):
+    return s.atualizar_perfil(u, h.json())
+
+
+@rota("DELETE", "/api/v1/eu", auth="sessao")
+def r_excluir(s, h, m, u):
+    return s.excluir_conta(u, h.json())
+
+
+@rota("PUT", "/api/v1/eu/foto", auth="sessao")
+def r_foto(s, h, m, u):
+    return s.salvar_foto(u, h.corpo)
+
+
+@rota("DELETE", "/api/v1/eu/foto", auth="sessao")
+def r_foto_del(s, h, m, u):
+    return s.remover_foto(u)
+
+
+@rota("POST", "/api/v1/eu/senha", auth="sessao")
+def r_senha(s, h, m, u):
+    return s.trocar_senha(u, h.json())
+
+
+@rota("POST", "/api/v1/eu/discord/teste", auth="sessao")
+def r_discord(s, h, m, u):
+    return s.testar_discord(u)
+
+
+@rota("PUT", "/api/v1/eu/stats", auth="conta")
+def r_stats(s, h, m, u):
+    return s.salvar_stats(u, h.json())
+
+
+@rota("POST", "/api/v1/eu/comissoes", auth="conta")
+def r_entrada_nova(s, h, m, u):
+    return 201, s.nova_entrada(u, h.json(), h.headers.get("User-Agent", ""))
+
+
+@rota("GET", "/api/v1/eu/comissoes/entrada", auth="conta")
+def r_entrada(s, h, m, u):
+    return s.listar_entrada(u)
+
+
+@rota("POST", "/api/v1/eu/comissoes/entrada/confirmar", auth="conta")
+def r_entrada_ok(s, h, m, u):
+    return s.confirmar_entrada(u, h.json())
+
+
+@rota("GET", "/api/v1/eu/tokens", auth="sessao")
+def r_tokens(s, h, m, u):
+    return s.listar_tokens(u)
+
+
+@rota("POST", "/api/v1/eu/tokens", auth="sessao")
+def r_token_novo(s, h, m, u):
+    return 201, s.criar_token(u, h.json())
+
+
+@rota("DELETE", r"/api/v1/eu/tokens/(\d+)", auth="sessao")
+def r_token_del(s, h, m, u):
+    return s.apagar_token(u, int(m.group(1)))
+
+
+@rota("GET", "/api/v1/ranking", auth="opcional")
+def r_ranking(s, h, m, u):
+    q = h.query()
+    return s.ranking(q.get("periodo"), q.get("por", "foco"), q.get("moeda", "BRL"), q.get("limite", 50),
+                     eu=u["id"] if u else None)
+
+
+@rota("GET", r"/api/v1/usuarios/([A-Za-z0-9_.]{3,20})")
+def r_usuario(s, h, m, u):
+    return s.perfil_publico(m.group(1), h.query().get("periodo"))
+
+
+@rota("GET", r"/api/v1/usuarios/([A-Za-z0-9_.]{3,20})/avatar")
+def r_avatar(s, h, m, u):
+    dados, mime = s.avatar(m.group(1))
+    return ("raw", dados, mime)
+
+
+@rota("GET", "/")
+def r_pagina(s, h, m, u):
+    with open(os.path.join(PASTA, "pagina.html"), "rb") as f:
+        return ("raw", f.read(), "text/html; charset=utf-8")
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "RADEON-Ranking/" + VERSAO
+    servico = None      # definido em criar_servidor
+    corpo = b""
+
+    def log_message(self, fmt, *args):
+        if not getattr(self.server, "silencioso", False):
+            sys.stderr.write(f"{self.log_date_time_string()} {self.address_string()} {fmt % args}\n")
+
+    def ip(self):
+        return self.client_address[0]
+
+    def token(self):
+        a = self.headers.get("Authorization", "")
+        return a[7:].strip() if a.lower().startswith("bearer ") else ""
+
+    def query(self):
+        return {k: v[-1] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).items()}
+
+    def json(self):
+        if not self.corpo:
+            return {}
+        try:
+            d = json.loads(self.corpo.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            raise ApiErro(400, "JSON inválido.")
+        if not isinstance(d, dict):
+            raise ApiErro(400, "Mande um objeto JSON.")
+        return d
+
+    def _enviar(self, status, dados, mime="application/json; charset=utf-8"):
+        if not isinstance(dados, (bytes, bytearray)):
+            dados = json.dumps(dados, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(dados)))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if mime.startswith("image/"):
+            self.send_header("Cache-Control", "public, max-age=3600")
+        else:
+            self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(dados)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+        self.send_header("Access-Control-Max-Age", "86400")
+        self.end_headers()
+
+    def _tratar(self):
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > MAX_BODY:
+                raise ApiErro(413, "Requisição grande demais.")
+            self.corpo = self.rfile.read(n) if n > 0 else b""
+            caminho = urllib.parse.urlparse(self.path).path.rstrip("/") or "/"
+            achou_caminho = False
+            for metodo, padrao, fn, auth in ROTAS:
+                m = padrao.match(caminho)
+                if not m:
+                    continue
+                achou_caminho = True
+                if metodo != self.command and not (metodo == "GET" and self.command == "HEAD"):
+                    continue
+                u = None
+                if auth:
+                    u, tipo = self.servico.autenticar(self.token())
+                    if auth in ("conta", "sessao") and not u:
+                        raise ApiErro(401, "Entre na sua conta (token ausente ou expirado).")
+                    if auth == "sessao" and tipo != "sessao":
+                        raise ApiErro(403, "Tokens de API não podem fazer isso; use o app.")
+                res = fn(self.servico, self, m, u)
+                if isinstance(res, tuple) and res and res[0] == "raw":
+                    return self._enviar(200, res[1], res[2])
+                status, dados = res if isinstance(res, tuple) else (200, res)
+                return self._enviar(status, dados)
+            raise ApiErro(405 if achou_caminho else 404, "Método não permitido." if achou_caminho else "Não existe.")
+        except ApiErro as e:
+            self._enviar(e.status, {"erro": e.msg})
+        except Exception as e:      # nunca derruba o servidor
+            sys.stderr.write(f"ERRO {self.command} {self.path}: {e!r}\n")
+            self._enviar(500, {"erro": "Erro interno do servidor."})
+
+    do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = _tratar
+
+
+def carregar_config(pasta_dados):
+    path = os.path.join(pasta_dados, "config_servidor.json")
+    cfg = {"host": "127.0.0.1", "porta": 8765, "taxas_brl": dict(TAXAS_PADRAO)}
+    if os.path.exists(path):
+        try:
+            with open(path, encoding="utf-8") as f:
+                cfg.update(json.load(f))
+        except (OSError, ValueError):
+            pass
+    else:
+        os.makedirs(pasta_dados, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(cfg, f, indent=2, ensure_ascii=False)
+    return cfg
+
+
+def criar_servidor(host, porta, servico, silencioso=False):
+    handler = type("H", (Handler,), {"servico": servico})
+    srv = ThreadingHTTPServer((host, porta), handler)
+    srv.daemon_threads = True
+    srv.silencioso = silencioso
+    return srv
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Servidor do RADEON (contas e ranking)")
+    ap.add_argument("--host")
+    ap.add_argument("--porta", type=int)
+    ap.add_argument("--dados", default=os.environ.get("C3D_RANK_DADOS") or os.path.join(PASTA, "dados"))
+    a = ap.parse_args()
+    cfg = carregar_config(a.dados)
+    host = a.host or os.environ.get("HOST") or cfg["host"]
+    porta = a.porta or int(os.environ.get("PORT") or cfg["porta"])   # PORT: Render/Railway definem sozinhos
+    servico = Servico(os.path.join(a.dados, "ranking.db"), cfg.get("taxas_brl"))
+    srv = criar_servidor(host, porta, servico)
+    print(f"Servidor do RADEON rodando em http://{'127.0.0.1' if host in ('0.0.0.0', '') else host}:{porta}")
+    print(f"Dados em {a.dados}  ·  Ctrl+C para parar")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        srv.server_close()
+
+
+if __name__ == "__main__":
+    main()

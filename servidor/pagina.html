@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ranking · RADEON</title>
+<style>
+  :root { --bg:#0b0b0d; --card:#151518; --card2:#1d1d21; --line:#2a2a30; --red:#e0182d; --red2:#ff4d5e;
+          --txt:#f2f2f2; --muted:#8a8a93; --gold:#ffcc33; --silver:#c9d1dc; --bronze:#d08a4a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:15px "Segoe UI", system-ui, sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:32px 18px 60px; }
+  h1 { font:600 26px "Segoe UI Semibold", "Segoe UI", sans-serif; margin:0; }
+  h1 b { color:var(--red); }
+  .kick { font:700 11px "Cascadia Mono", Consolas, monospace; color:var(--red2); letter-spacing:.06em; margin-top:4px; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; margin:22px 0 14px; }
+  .bar button { background:var(--card); color:var(--muted); border:1px solid var(--line); border-radius:10px;
+                padding:7px 14px; font:600 13px "Segoe UI", sans-serif; cursor:pointer; }
+  .bar button.on { background:var(--red); border-color:var(--red); color:#fff; }
+  .bar .sep { width:1px; background:var(--line); margin:0 4px; }
+  .row { display:flex; align-items:center; gap:14px; background:var(--card); border:1px solid #24242a;
+         border-radius:14px; padding:12px 16px; margin-bottom:8px; }
+  .pos { width:42px; text-align:center; font:700 20px Bahnschrift, "Segoe UI", sans-serif; color:var(--muted); }
+  .p1 .pos { color:var(--gold); } .p2 .pos { color:var(--silver); } .p3 .pos { color:var(--bronze); }
+  .p1 { border-color:#4a3c0d; }
+  .av { width:46px; height:46px; border-radius:50%; object-fit:cover; background:var(--card2); flex:none;
+        display:flex; align-items:center; justify-content:center; font:600 18px "Segoe UI Semibold"; color:#fff; }
+  .who { flex:1; min-width:0; }
+  .who .n { font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .who .s { color:var(--muted); font-size:12px; }
+  .val { font:700 20px Bahnschrift, "Segoe UI", sans-serif; text-align:right; }
+  .val small { display:block; font:400 11px "Segoe UI", sans-serif; color:var(--muted); }
+  .empty { color:var(--muted); padding:30px 0; text-align:center; }
+  footer { color:#5a5a63; font:11px "Cascadia Mono", Consolas, monospace; margin-top:24px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🏆 Ranking <b>RADEON</b></h1>
+  <div class="kick" id="sub">▸ CARREGANDO…</div>
+  <div class="bar" id="per"></div>
+  <div class="bar" id="met"></div>
+  <div id="list"></div>
+  <footer>API: /api/v1/ranking?periodo=AAAA-MM|total&amp;por=foco|entregas|faturamento&amp;moeda=BRL|USD|ROBUX</footer>
+</main>
+<script>
+const st = { periodo: null, por: "foco", moeda: "BRL" };
+const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+const hoje = new Date();
+const ym = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+const per = [[ym(hoje), "Este mês"], [ym(new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1)), "Mês passado"], ["total", "Geral"]];
+st.periodo = per[0][0];
+const met = [["foco", "⏱ Foco"], ["entregas", "✔ Entregas"], ["faturamento", "💰 Faturamento"]];
+const moedas = [["BRL", "R$"], ["USD", "US$"], ["ROBUX", "Robux"]];
+
+function btns(el, items, key) {
+  for (const [v, t] of items) {
+    const b = document.createElement("button");
+    b.textContent = t; b.dataset.v = v; b.dataset.k = key;
+    b.onclick = () => { st[key] = v; draw(); load(); };
+    el.appendChild(b);
+  }
+}
+btns(document.getElementById("per"), per, "periodo");
+const m = document.getElementById("met");
+btns(m, met, "por");
+const sep = document.createElement("span"); sep.className = "sep"; m.appendChild(sep);
+btns(m, moedas, "moeda");
+
+function draw() {
+  document.querySelectorAll(".bar button").forEach(b => {
+    b.classList.toggle("on", st[b.dataset.k] === b.dataset.v);
+    if (b.dataset.k === "moeda") b.style.display = st.por === "faturamento" ? "" : "none";
+  });
+  sep.style.display = st.por === "faturamento" ? "" : "none";
+}
+const hm = s => { s = Math.floor(s); return Math.floor(s / 3600) + "h" + String(Math.floor(s % 3600 / 60)).padStart(2, "0"); };
+const money = (v, c) => c === "ROBUX" ? Math.round(v).toLocaleString("pt-BR") + " Robux"
+  : (c === "USD" ? "US$ " : "R$ ") + v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const COLORS = ["#e0182d","#ff7a1a","#c2185b","#7c4dff","#00a88f","#2979ff","#b8860b"];
+
+async function load() {
+  const list = document.getElementById("list");
+  const r = await fetch(`/api/v1/ranking?periodo=${st.periodo}&por=${st.por}&moeda=${st.moeda}&limite=100`).then(x => x.json());
+  const nomeP = st.periodo === "total" ? "GERAL" : MESES[+st.periodo.slice(5) - 1].toUpperCase() + " " + st.periodo.slice(0, 4);
+  document.getElementById("sub").textContent = `▸ ${nomeP} · ${r.participantes || 0} PARTICIPANTES`;
+  list.replaceChildren();
+  if (!r.itens || !r.itens.length) {
+    const e = document.createElement("div"); e.className = "empty"; e.textContent = "Ninguém pontuou aqui ainda."; list.appendChild(e); return;
+  }
+  for (const it of r.itens) {
+    const row = document.createElement("div"); row.className = "row" + (it.pos <= 3 ? " p" + it.pos : "");
+    const pos = document.createElement("div"); pos.className = "pos"; pos.textContent = "#" + it.pos;
+    let av;
+    if (it.avatar) { av = document.createElement("img"); av.src = it.avatar; av.alt = ""; }
+    else { av = document.createElement("div"); av.textContent = (it.nome || "?")[0].toUpperCase();
+           av.style.background = COLORS[[...it.nome].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length]; }
+    av.className = "av"; av.style.outline = "2px solid " + it.cor; av.style.outlineOffset = "2px";
+    const who = document.createElement("div"); who.className = "who";
+    const n = document.createElement("div"); n.className = "n"; n.textContent = it.nome;
+    const s = document.createElement("div"); s.className = "s";
+    s.textContent = "@" + it.usuario + (it.roblox ? " · Roblox: " + it.roblox : "") + ` · ${hm(it.foco_seg)} foco · ${it.entregas} entregas`;
+    who.append(n, s);
+    const val = document.createElement("div"); val.className = "val";
+    val.textContent = st.por === "foco" ? hm(it.valor) : st.por === "entregas" ? it.valor : money(it.valor, st.moeda);
+    const sm = document.createElement("small");
+    sm.textContent = st.por === "foco" ? "de foco no Blender" : st.por === "entregas" ? "comissões entregues" : "faturado";
+    val.appendChild(sm);
+    row.append(pos, av, who, val); list.appendChild(row);
+  }
+}
+draw(); load();
+</script>
+</body>
+</html>

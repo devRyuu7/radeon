@@ -1,0 +1,30 @@
+# Dados e chaves de quem usa o app: NUNCA sobem pro GitHub
+dados.json
+config.json
+conta.json
+voz.json
+memoria.json
+erro.log
+*.tmp
+*.bak
+
+# Gerados pelo app
+voz_cache/
+sons/
+__pycache__/
+*.pyc
+
+# Banco e config do servidor do ranking (contas, senhas com hash, tokens)
+servidor/dados/
+
+# Controle do atualizador (versão instalada e cópia da versão anterior)
+.radeon_versao.json
+_versao_anterior/
+_atualizando/
+
+# Build do instalador (gerado por empacotar/build.py)
+build/
+dist/
+empacotar/saida/
+*.spec
+_radeon_*.zip

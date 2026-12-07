@@ -1,0 +1,54 @@
+# A cada push no main: gera o RADEON-Instalador.exe e publica em Releases (sempre no mesmo link).
+# Quem ja tem o app instalado nem precisa disso: ele se atualiza sozinho ao abrir.
+name: Instalador
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: instalador
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Ferramentas
+        run: pip install pyinstaller numpy anthropic
+
+      - name: Testes
+        run: |
+          python teste_core.py
+          python servidor/teste_servidor.py
+
+      - name: Gerar o instalador
+        run: python empacotar/build.py
+
+      - name: Mover a tag do instalador para este commit
+        shell: bash
+        run: |
+          git tag -f instalador
+          git push -f origin instalador
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: instalador
+          name: RADEON (instalador)
+          make_latest: true
+          body: |
+            Baixe o **RADEON-Instalador.exe** abaixo e dê dois cliques.
+            Não precisa de administrador nem de Python. Depois de instalado, o RADEON se atualiza sozinho toda vez que abre.
+
+            Versão: ${{ github.sha }}
+          files: empacotar/saida/RADEON-Instalador.exe

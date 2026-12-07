@@ -1,0 +1,58 @@
+{
+  "name": "RADEON - criar comissao na fila",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "3c88c38e-b479-4123-b83a-a53670b2836b",
+      "name": "Quando clicar em Test workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8765/api/v1/eu/comissoes",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer COLE_SEU_TOKEN_c3d_AQUI"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"cliente\": \"Ana\",\n  \"descricao\": \"dragao low poly\",\n  \"valor\": 850,\n  \"moeda\": \"BRL\",\n  \"prazo\": \"+5\",\n  \"horas\": \"12h\"\n}",
+        "options": {}
+      },
+      "id": "323b8db7-9f05-410d-88a3-8c13a5ea22ae",
+      "name": "Mandar pro RADEON",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Quando clicar em Test workflow": {
+      "main": [
+        [
+          {
+            "node": "Mandar pro RADEON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {},
+  "pinData": {}
+}
