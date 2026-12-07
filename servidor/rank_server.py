@@ -223,6 +223,7 @@ class Servico:
         self.falhas = {}          # ip -> [tempos de login errado]
         self.telas = {}           # usuario_id -> (bytes, mime, quando)  (so na memoria: e uma previa ao vivo)
         self.fala = fala.Fala("")  # main() liga com a chave do Fish (FISH_API_KEY)
+        self.supabase_url = ""     # main() preenche (link /baixar do instalador)
 
     # ---- utilidades
     def _q(self, sql, args=(), um=False):
@@ -898,6 +899,15 @@ def r_eu(s, h, m, u):
     return d
 
 
+@rota("GET", "/baixar")
+def r_baixar(s, h, m, u):
+    """Link fixo do instalador (o arquivo fica num bucket publico do Supabase; o GitHub e privado)."""
+    base = (os.environ.get("SUPABASE_URL") or s.supabase_url or "").strip().rstrip("/")
+    if not base.startswith("https://"):
+        raise ApiErro(404, "O download ainda não foi configurado neste servidor.")
+    return ("redirect", f"{base}/storage/v1/object/public/radeon-download/RADEON-Instalador.exe")
+
+
 @rota("GET", "/api/v1/app/versao")
 def r_app_versao(s, h, m, u):
     return {"sha": pacote.versao()}
@@ -1152,6 +1162,13 @@ class Handler(BaseHTTPRequestHandler):
                 res = fn(self.servico, self, m, u)
                 if isinstance(res, tuple) and res and res[0] == "raw":
                     return self._enviar(200, res[1], res[2])
+                if isinstance(res, tuple) and res and res[0] == "redirect":
+                    self.send_response(302)
+                    self.send_header("Location", res[1])
+                    self.send_header("Content-Length", "0")
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    return None
                 status, dados = res if isinstance(res, tuple) else (200, res)
                 return self._enviar(status, dados)
             raise ApiErro(405 if achou_caminho else 404, "Método não permitido." if achou_caminho else "Não existe.")
@@ -1199,6 +1216,7 @@ def main():
     porta = a.porta or int(os.environ.get("PORT") or cfg["porta"])   # PORT: Render/Railway definem sozinhos
     servico = Servico(os.path.join(a.dados, "ranking.db"), cfg.get("taxas_brl"))
     servico.fala = fala.de_config(cfg)
+    servico.supabase_url = cfg.get("supabase_url") or ""
     import reserva
     res = reserva.de_config(cfg)
     if res:      # copia de seguranca no Supabase Storage (e restaura sozinho se o banco vier vazio)

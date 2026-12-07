@@ -440,6 +440,25 @@ class ServidorNaTurso(Servidor):
         self.assertFalse(any(r.startswith(("servidor/dados/", ".git/")) or "__pycache__" in r
                              or r.endswith((".db", ".pyc", ".exe")) for r in rel))
 
+    def test_14_link_do_instalador(self):
+        import http.client
+        antes = self.serv.supabase_url
+        try:
+            self.serv.supabase_url = ""
+            if not os.environ.get("SUPABASE_URL"):
+                self.assertEqual(self.req("GET", "/baixar")[0], 404)
+            self.serv.supabase_url = "https://exemplo.supabase.co"
+            host, porta = self.base.split("//")[1].split(":")
+            c = http.client.HTTPConnection(host, int(porta), timeout=5)
+            c.request("GET", "/baixar")
+            r = c.getresponse()
+            self.assertEqual(r.status, 302)
+            self.assertTrue(r.getheader("Location").endswith("/storage/v1/object/public/radeon-download/"
+                                                             "RADEON-Instalador.exe"))
+            c.close()
+        finally:
+            self.serv.supabase_url = antes
+
     def test_10_lote_numa_requisicao_so(self):
         tok = self.conta("lote_3d")
         antes = self.turso.pedidos

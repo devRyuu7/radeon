@@ -6,7 +6,7 @@
 3. RADEON-Instalador.exe (um arquivo so) com a interface do instalador e o payload dentro.
 
 No GitHub isso roda sozinho (.github/workflows/build.yml) e publica o instalador em Releases.
-Precisa: pip install pyinstaller numpy pillow  (anthropic opcional, para a IA vir junto)
+Precisa: pip install pyinstaller pillow  (anthropic opcional, para a IA vir junto)
 """
 
 import importlib.util
@@ -98,6 +98,8 @@ def main():
         print("Pillow vai junto (imagem do tema e prévia da tela pros amigos)")
     else:
         print("AVISO: Pillow não instalado; sem imagem de tema e sem prévia da tela (pip install pillow)")
+    # fora: numpy (o Pillow puxa junto, o app nao usa) e o AVIF do Pillow -> instalador cabe nos 50 MB do Supabase
+    cmd += ["--exclude-module", "numpy", "--exclude-module", "PIL._avif", "--exclude-module", "PIL.AvifImagePlugin"]
     rodar(cmd + [os.path.join(AQUI, "radeon_exe.py")])
     exe_dir = os.path.join(TRAB, "dist", "RADEON")
 

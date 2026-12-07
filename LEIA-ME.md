@@ -13,7 +13,7 @@ Dê **dois cliques em `RADEON.pyw`** (o `Comissoes 3D.pyw` antigo também funcio
 
 ## Instalar em outro PC e atualização automática
 
-- **Baixar:** https://github.com/devRyuu7/radeon/releases/latest/download/RADEON-Instalador.exe
+- **Baixar:** https://radeon-ranking.onrender.com/baixar
   (dois cliques; não precisa de administrador nem de Python). Instala em `%LOCALAPPDATA%\Programs\RADEON`,
   cria atalhos, aparece em "Aplicativos instalados" e tem desinstalador próprio (que pergunta se apaga seus dados).
 - **Toda vez que abre**, a tela de carregamento confere o GitHub (`devRyuu7/radeon`, ramo `main`), baixa e instala o
@@ -22,8 +22,10 @@ Dê **dois cliques em `RADEON.pyw`** (o `Comissoes 3D.pyw` antigo também funcio
 - Seus dados nunca são trocados (`dados.json`, `config.json`, `conta.json`, `voz.json`, `memoria.json`,
   `servidor/dados/`). Se a versão nova tiver erro de código ela é recusada; a anterior fica em `_versao_anterior/`.
 - **Neste PC (pasta com git)** ele faz `git pull` sozinho só se você não tiver mudança local sem enviar.
-- **Publicar uma versão:** `git commit` + `git push`. O GitHub também gera um instalador novo em Releases
-  (aba Actions). Gerar na mão: `python empacotar/build.py` → `empacotar/saida/RADEON-Instalador.exe`.
+- **Publicar uma versão:** `git commit` + `git push`. O Render pega o código e os apps se atualizam pelo
+  servidor (só quem tem conta; o repositório é privado).
+- **Instalador novo (raramente precisa):** `python empacotar/build.py` e `python empacotar/publicar_instalador.py`
+  (manda pro Supabase; o link `/baixar` passa a entregar esse). Ou aba Actions › Instalador › Run workflow.
 - O Windows pode avisar "O Windows protegeu o computador" (instalador sem assinatura digital):
   **Mais informações › Executar assim mesmo**.
 

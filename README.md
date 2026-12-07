@@ -6,7 +6,7 @@ conversa com você.
 
 ## Baixar
 
-**[⬇ RADEON-Instalador.exe](https://github.com/devRyuu7/radeon/releases/latest/download/RADEON-Instalador.exe)**
+**[⬇ RADEON-Instalador.exe](https://radeon-ranking.onrender.com/baixar)**
 
 Dois cliques e pronto. Não precisa de administrador nem de Python.
 Toda vez que você abre o RADEON, ele confere este repositório e já abre na versão mais nova
