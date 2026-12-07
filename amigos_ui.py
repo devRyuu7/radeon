@@ -700,9 +700,11 @@ class AmigosPanel:
         tk.Label(info, text=linha2, bg=U.CARD, fg=cor2, font=(U.FONT, 9), anchor="w").pack(fill="x")
         bts = tk.Frame(b, bg=U.CARD)
         bts.pack(side="right")
-        if x.get("tela"):
+        if x.get("tela"):        # ja esta compartilhando: botao em destaque
             U.PillButton(bts, "👁 Ver tela", lambda: self.ver_tela(x), font=(U.FONT, 8, "bold"), padx=10, pady=4,
                          radius=9, outer=U.CARD).pack(side="left", padx=(0, 6))
+        else:                    # sempre da pra abrir: a janela espera o amigo comecar a mandar
+            self._ghost(bts, "👁 Ver tela", lambda: self.ver_tela(x)).pack(side="left", padx=(0, 6))
         self._ghost(bts, "Perfil", lambda: self.ver_perfil(x["usuario"])).pack(side="left", padx=(0, 6))
         self._ghost(bts, "✕", lambda: self.remover(x, f"Desfazer a amizade com {x['nome']}?")).pack(side="left")
 
@@ -780,7 +782,8 @@ class JanelaTela(tk.Toplevel):
         topo.pack(fill="x", padx=12, pady=(8, 4))
         self.vivo = tk.Label(topo, text="● conectando", bg=U.BG, fg=U.MUTED, font=(U.FONT, 9, "bold"))
         self.vivo.pack(side="left")
-        self.topo = tk.Label(topo, text="", bg=U.BG, fg=U.TXT, font=(U.FONT, 9), anchor="w")
+        self.topo = tk.Label(topo, text="", bg=U.BG, fg=U.TXT, font=(U.FONT, 9), anchor="w", justify="left",
+                             wraplength=780)
         self.topo.pack(side="left", padx=(10, 0), fill="x", expand=True)
         self.img_lbl = tk.Label(self, bg="#000000")
         self.img_lbl.pack(fill="both", expand=True, padx=12, pady=(0, 12))
@@ -813,9 +816,13 @@ class JanelaTela(tk.Toplevel):
                 r = api.quadro_amigo(u, seq, espera=12)
                 falhas = 0
             except rc.ErroApi as e:
+                if e.status == 404:          # ainda nao esta compartilhando: continua esperando
+                    self._por(("parado", None))
+                    time.sleep(3)
+                    continue
                 self._por(("erro", msg_erro(e)))
                 falhas += 1
-                time.sleep(min(10, 2 * falhas) if e.status in (0, 404) else 15)
+                time.sleep(min(10, 2 * falhas) if e.status == 0 else 15)
                 continue
             if r is None:
                 self._por(("espera", None))
@@ -860,6 +867,12 @@ class JanelaTela(tk.Toplevel):
                 elif tipo == "erro":
                     self.vivo.configure(text="● sem sinal", fg=self.U.MUTED)
                     self.topo.configure(text=v, fg=self.U.ACCENT_TXT)
+                elif tipo == "parado":
+                    self._quadros = []
+                    self.vivo.configure(text="● esperando", fg=self.U.MUTED)
+                    self.topo.configure(text=f"{self.x['nome']} ainda não está mostrando a tela. Ela aparece aqui "
+                                             "sozinha assim que ele estiver no Blender/Substance/ZBrush com "
+                                             "\"Compartilhar a tela ao vivo\" ligado.", fg=self.U.MUTED)
                 elif tipo == "espera" and not self._quadros:
                     self.vivo.configure(text="● esperando", fg=self.U.MUTED)
                     self.topo.configure(text="A tela aparece assim que o app do seu amigo mandar o primeiro quadro.",
