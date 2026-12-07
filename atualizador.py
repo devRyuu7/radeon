@@ -157,10 +157,11 @@ def sha_servidor(servidor, timeout=55):
 
 
 def baixar_zip_servidor(servidor, token, destino, progresso=None, timeout=60):
-    if not token:
-        raise ErroAtualizacao("entre na sua conta para receber atualizações")
-    req = urllib.request.Request(servidor + "/api/v1/app/pacote",
-                                 headers={"User-Agent": UA, "Authorization": "Bearer " + token})
+    """Baixa o codigo novo do servidor. Nao precisa de conta (o token so vai junto se tiver)."""
+    h = {"User-Agent": UA}
+    if token:
+        h["Authorization"] = "Bearer " + token
+    req = urllib.request.Request(servidor + "/api/v1/app/pacote", headers=h)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r, open(destino, "wb") as f:
             total = int(r.headers.get("Content-Length") or 0)
@@ -174,7 +175,7 @@ def baixar_zip_servidor(servidor, token, destino, progresso=None, timeout=60):
                 if progresso:
                     progresso(feito, total)
     except urllib.error.HTTPError as e:
-        if e.code == 401:
+        if e.code == 401:                # servidor antigo (ainda pedia conta)
             raise ErroAtualizacao("entre na sua conta para receber atualizações")
         raise ErroAtualizacao(f"o servidor respondeu {e.code}")
     except (urllib.error.URLError, OSError, TimeoutError) as e:

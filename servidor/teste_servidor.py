@@ -433,7 +433,8 @@ class ServidorNaTurso(Servidor):
         st, v = self.req("GET", "/api/v1/app/versao")
         self.assertEqual(st, 200)
         self.assertIn("sha", v)
-        self.assertEqual(self.req("GET", "/api/v1/app/pacote")[0], 401)
+        st, sem_conta = self.req("GET", "/api/v1/app/pacote")            # todo mundo atualiza, com ou sem conta
+        self.assertEqual((st, sem_conta[:2]), (200, b"PK"))
         tok = self.conta("pacote_3d")
         st, dados = self.req("GET", "/api/v1/app/pacote", token=tok)
         self.assertEqual(st, 200)

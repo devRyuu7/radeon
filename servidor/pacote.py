@@ -2,7 +2,7 @@
 
 O servidor no Render roda a partir do proprio repositorio, entao ele ja tem o codigo da versao publicada:
     GET /api/v1/app/versao   -> {"sha": commit}                 (publico, so o numero da versao)
-    GET /api/v1/app/pacote   -> ZIP com o codigo dessa versao   (so com conta: Authorization Bearer)
+    GET /api/v1/app/pacote   -> ZIP com o codigo dessa versao   (publico: todo mundo que usa atualiza)
 O app (atualizador.py) usa isso no lugar do GitHub. Nenhuma chave do GitHub vai dentro do app.
 """
 

@@ -902,8 +902,10 @@ def r_app_versao(s, h, m, u):
     return {"sha": pacote.versao()}
 
 
-@rota("GET", "/api/v1/app/pacote", auth="conta")
+@rota("GET", "/api/v1/app/pacote")
 def r_app_pacote(s, h, m, u):
+    """Codigo da versao publicada para o atualizador do app. Publico: todo mundo que usa o RADEON atualiza,
+    com ou sem conta (o instalador ja entrega o mesmo codigo; nenhum segredo vai no pacote)."""
     return ("raw", pacote.montar_zip(), "application/zip")
 
 
