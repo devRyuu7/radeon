@@ -389,5 +389,44 @@ class ServidorNaTurso(Servidor):
         self.assertEqual(len(self.req("GET", "/api/v1/usuarios/lote_3d")[1]["dias"]), 10)
 
 
+class ReservaSupabase(unittest.TestCase):
+    """Copia e restauracao (Supabase Storage simulado na memoria)."""
+
+    def test_copia_e_restaura_banco_vazio(self):
+        import reserva
+
+        class Falsa:
+            def __init__(self):
+                self.arquivos = {}
+
+            def enviar(self, nome, dados):
+                self.arquivos[nome] = dados
+
+            def baixar(self, nome):
+                return self.arquivos.get(nome)
+        tmp = tempfile.mkdtemp()
+        try:
+            a = rs.Servico(os.path.join(tmp, "a.db"))
+            tok = a.registrar({"usuario": "reserva_3d", "senha": "segredo1"})["token"]
+            u, _ = a.autenticar(tok)
+            a.salvar_foto(u, PNG_1PX)
+            a.salvar_stats(u, {"meses": {MES: {"foco_seg": 3600, "entregas": 2}}})
+            nuvem = Falsa()
+            g = reserva.Guardiao(a, nuvem, log=lambda m: None)
+            self.assertTrue(g.copiar())
+            self.assertFalse(g.copiar())                       # nada mudou: nao manda de novo
+            self.assertEqual(len(nuvem.arquivos), 2)           # ultimo + do dia
+            b = rs.Servico(os.path.join(tmp, "b.db"))
+            self.assertTrue(reserva.Guardiao(b, nuvem, log=lambda m: None).restaurar_se_vazio())
+            self.assertEqual(b.autenticar(tok)[0]["usuario"], "reserva_3d")    # continua logado
+            self.assertEqual(b.avatar("reserva_3d")[0], PNG_1PX)
+            self.assertEqual(b.ranking(MES)["itens"][0]["foco_seg"], 3600)
+            self.assertFalse(reserva.Guardiao(b, nuvem, log=lambda m: None).restaurar_se_vazio())  # ja tem dados
+            for s in (a, b):
+                s.db.close()
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

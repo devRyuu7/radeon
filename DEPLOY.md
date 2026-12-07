@@ -4,6 +4,7 @@ Com o servidor na internet, todo mundo que usa o RADEON aparece no mesmo ranking
 amigos, ver quem está online e o que cada um está fazendo, ao vivo.
 
 - **Turso** guarda os dados (contas, ranking, amigos). Grátis, não apaga nada.
+- **Supabase** guarda a reserva (backup) e restaura se precisar.
 - **Render** roda o servidor (`servidor/rank_server.py`). Grátis; dorme depois de 15 min sem ninguém
   usando e acorda sozinho em até 1 minuto. A tela de carregamento do app já espera ele acordar.
 
@@ -51,6 +52,19 @@ Quem nunca trocou o servidor na mão vai junto automaticamente.
 
 **Só no seu PC (para testar antes):** Ranking → *Sair da conta* → embaixo, em "servidor", clique em **trocar**
 e cole o endereço.
+
+## 3b. Reserva (backup) no Supabase
+
+O servidor guarda uma cópia compactada de tudo num bucket **privado** `radeon-backup` do Supabase
+(a cada 6 h, só quando algo mudou) e, se o banco um dia subir vazio, **restaura sozinho** dessa cópia.
+
+No Render → `radeon-ranking` → **Environment**, preencha:
+- `SUPABASE_URL` → `https://SEUPROJETO.supabase.co`
+- `SUPABASE_SECRET_KEY` → a chave `sb_secret_...` (Supabase → Project Settings → API Keys)
+
+A chave secreta dá acesso total ao projeto: ela fica **só** no servidor (Render / `servidor/dados/` deste PC),
+nunca no app nem no GitHub. Comandos na mão: `python servidor\reserva.py backup` e
+`python servidor\reserva.py restaurar`.
 
 ## 4. (Opcional) Levar as contas que já existem neste PC
 

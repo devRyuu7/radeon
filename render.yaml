@@ -13,3 +13,7 @@ services:
         sync: false
       - key: TURSO_TOKEN      # token do banco (turso db tokens create)
         sync: false
+      - key: SUPABASE_URL     # reserva (backup) no Supabase Storage: https://SEUPROJETO.supabase.co
+        sync: false
+      - key: SUPABASE_SECRET_KEY   # sb_secret_... (Project Settings > API Keys) - so aqui, nunca no app
+        sync: false

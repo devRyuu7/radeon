@@ -1122,11 +1122,16 @@ def main():
     host = a.host or os.environ.get("HOST") or cfg["host"]
     porta = a.porta or int(os.environ.get("PORT") or cfg["porta"])   # PORT: Render/Railway definem sozinhos
     servico = Servico(os.path.join(a.dados, "ranking.db"), cfg.get("taxas_brl"))
+    import reserva
+    res = reserva.de_config(cfg)
+    if res:      # copia de seguranca no Supabase Storage (e restaura sozinho se o banco vier vazio)
+        reserva.Guardiao(servico, res, float(os.environ.get("RESERVA_HORAS") or cfg.get("reserva_horas") or 6),
+                         log=lambda m: print(m, flush=True)).iniciar()
     srv = criar_servidor(host, porta, servico)
     print(f"Servidor do RADEON rodando em http://{'127.0.0.1' if host in ('0.0.0.0', '') else host}:{porta}",
           flush=True)
     print(f"Banco: {banco.descrever()}" + ("" if banco.turso_configurado() else f" em {a.dados}")
-          + "  ·  Ctrl+C para parar", flush=True)
+          + ("  ·  reserva no Supabase" if res else "") + "  ·  Ctrl+C para parar", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
