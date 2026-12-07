@@ -1129,7 +1129,8 @@ class App:
         ico = os.path.join(BASE_DIR, "radeon.ico")
         if os.path.exists(ico):                            # icone de verdade na barra de titulo e de tarefas
             try:
-                self.root.iconbitmap(default=ico)
+                self.root.iconbitmap(default=ico)          # vale para as janelas que abrirem depois...
+                self.root.iconbitmap(ico)                  # ...e esta poe na janela principal (sem ela: icone em branco)
             except tk.TclError:
                 pass
         self.conta = rank_cliente.Conta(DATA_DIR)          # conta do ranking (conta.json)

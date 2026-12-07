@@ -13,7 +13,7 @@ Instalar: Edit > Preferences > Add-ons > (seta no canto) > Install from Disk... 
 bl_info = {
     "name": "RADEON (conector)",
     "author": "RADEON",
-    "version": (1, 1, 0),
+    "version": (1, 2, 0),
     "blender": (3, 0, 0),
     "location": "Vista 3D > barra lateral (N) > aba RADEON",
     "description": "Avisa o app RADEON quando um render termina, quando algo é exportado "
@@ -328,19 +328,23 @@ def radeon_aberto():
 
 
 def _como_abrir():
-    """Comando gravado pelo proprio app (radeon_app.json); se nao houver, tenta o lugar do instalador."""
+    """Como abrir o RADEON. Ordem: o RADEON.exe que o proprio app registrou (radeon_app.json) -> o RADEON
+    instalado no lugar padrao do instalador -> qualquer outro comando registrado (copia de desenvolvimento)."""
+    reg = None
     try:
         with open(os.path.join(_pasta_app(), "radeon_app.json"), encoding="utf-8") as f:
             info = json.load(f)
         cmd = info.get("cmd")
         if cmd and os.path.exists(cmd[0]):
-            return cmd, info.get("pasta") or os.path.dirname(cmd[0])
+            reg = (cmd, info.get("pasta") or os.path.dirname(cmd[0]))
     except (OSError, ValueError, AttributeError):
         pass
+    if reg and reg[0][0].lower().endswith("radeon.exe"):
+        return reg
     exe = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "RADEON", "RADEON.exe")
     if os.path.exists(exe):
         return [exe], os.path.dirname(exe)
-    return None, None
+    return reg or (None, None)
 
 
 def abrir_radeon():
