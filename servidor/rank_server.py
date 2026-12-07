@@ -869,7 +869,7 @@ def rota(metodo, padrao, auth=None):
 @rota("GET", "/api/v1")
 def r_indice(s, h, m, u):
     return {"servico": "RADEON · Ranking", "versao": VERSAO, "docs": "veja API.md",
-            "moedas": list(MOEDAS), "metricas": list(METRICAS), "mes_atual": mes_atual(), "voz": s.fala.ligada}
+            "moedas": list(MOEDAS), "metricas": list(METRICAS), "mes_atual": mes_atual(), "voz": s.fala.ligada, "voz_fixa": bool(s.fala.voz_fixa)}
 
 
 @rota("GET", "/api/v1/moedas")

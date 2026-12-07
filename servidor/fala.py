@@ -2,13 +2,18 @@
 
 O app manda o texto e a voz escolhida; o servidor chama o Fish com a chave DELE (variavel FISH_API_KEY no
 Render, ou "fish_key" no config_servidor.json) e devolve o audio WAV. A chave nunca vai para o app nem para o
-GitHub. Limites por pessoa e um cache na memoria (frases repetidas nao gastam credito de novo).
+GitHub.
+
+VOZ FIXA: com FISH_VOZ (link fish.audio/m/<id> ou so o id; pode ser uma voz PRIVADA da conta dona da chave)
+o servidor usa essa voz para todo mundo e ignora a escolha do app. Fica so no servidor, nunca no codigo publico.
+Limites por pessoa e um cache na memoria (frases repetidas nao gastam credito de novo).
 """
 
 import collections
 import hashlib
 import json
 import os
+import re
 import struct
 import threading
 import time
@@ -67,9 +72,16 @@ def fish_http(texto, voz_id, chave, modelo, timeout=40):
     raise ErroFala(503, "A voz está ocupada, tente de novo em instantes.")
 
 
+def id_da_voz(txt):
+    """Aceita o link da voz no site do Fish (fish.audio/m/<id>) ou so o id. \"\" se nao achar."""
+    m = re.search(r"(?<![0-9a-f])([0-9a-f]{32})(?![0-9a-f])", str(txt or "").strip().lower())
+    return m.group(1) if m else ""
+
+
 class Fala:
-    def __init__(self, chave, modelo="s3-pro", fish_fn=None):
+    def __init__(self, chave, modelo="s3-pro", fish_fn=None, voz_fixa=""):
         self.chave = (chave or "").strip()
+        self.voz_fixa = id_da_voz(voz_fixa)        # escolhida pelo dono do servidor: vale para todos
         self.modelo = modelo or "s3-pro"
         self.fish = fish_fn or (lambda t, v: fish_http(t, v, self.chave, self.modelo))
         self.lock = threading.Lock()
@@ -100,7 +112,9 @@ class Fala:
             raise ErroFala(400, "Mande o texto da fala.")
         if len(texto) > MAX_TEXTO:
             raise ErroFala(400, f"Fala grande demais (máximo {MAX_TEXTO} letras).")
-        if voz_id not in VOZES:
+        if self.voz_fixa:
+            voz_id = self.voz_fixa
+        elif voz_id not in VOZES:
             raise ErroFala(400, "Voz desconhecida.")
         k = hashlib.sha1(f"{voz_id}|{self.modelo}|{texto}".encode("utf-8")).hexdigest()
         with self.lock:
@@ -130,4 +144,5 @@ def de_config(cfg=None):
             chave = limpar_segredo(chave, "FISH_API_KEY")
         except ImportError:
             chave = chave.strip()
-    return Fala(chave, os.environ.get("FISH_MODELO") or cfg.get("fish_modelo") or "s3-pro")
+    return Fala(chave, os.environ.get("FISH_MODELO") or cfg.get("fish_modelo") or "s3-pro",
+                voz_fixa=os.environ.get("FISH_VOZ") or cfg.get("fish_voz") or "")

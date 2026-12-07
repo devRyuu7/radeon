@@ -418,6 +418,17 @@ class ServidorNaTurso(Servidor):
             uid = self.serv._usuario_por_nome("voz_3d")["id"]
             self.serv.fala.uso[uid] = [time.time()] * fala.POR_HORA
             self.assertEqual(self.req("POST", "/api/v1/eu/voz", {"texto": "outra", "voz": voz}, token=tok)[0], 429)
+            # voz fixa do dono (FISH_VOZ): vale para todos, ignora a escolha do app
+            self.assertFalse(self.req("GET", "/api/v1")[1]["voz_fixa"])
+            fixa = "ab" * 16
+            chamadas.clear()
+            self.serv.fala = fala.Fala("chave-teste", fish_fn=lambda t, v: chamadas.append(v) or bytes(4800),
+                                       voz_fixa=f"https://fish.audio/m/{fixa}/")
+            self.assertTrue(self.req("GET", "/api/v1")[1]["voz_fixa"])
+            self.assertEqual(self.req("POST", "/api/v1/eu/voz", {"texto": "oi", "voz": voz}, token=tok)[0], 200)
+            self.assertEqual(self.req("POST", "/api/v1/eu/voz", {"texto": "ei", "voz": "qualquer"}, token=tok)[0], 200)
+            self.assertEqual(chamadas, [fixa, fixa])
+            self.assertEqual(fala.id_da_voz("nada aqui"), "")
         finally:
             self.serv.fala = antes
 

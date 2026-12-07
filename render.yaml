@@ -20,3 +20,5 @@ services:
         sync: false
       - key: FISH_API_KEY     # voz realista do RADEON para todo mundo (Fish Audio) - so aqui, nunca no app
         sync: false
+      - key: FISH_VOZ         # voz escolhida pelo dono (link fish.audio/m/... ou id) - vale para todos; vazio = vozes do app
+        sync: false

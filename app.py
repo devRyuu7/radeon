@@ -14,6 +14,7 @@ import os
 import queue
 import re
 import sys
+import threading
 import time
 import traceback
 import tkinter as tk
@@ -1175,6 +1176,7 @@ class App:
             self.rank.iniciar()
             self.presenca.iniciar()
             self.root.after(3000, self.iniciar_discord)
+            self.root.after(4000, self.checar_voz_fixa)
             if self.conta.logado and self.gate is None:
                 self.root.after(3500, self.ola_dono)
             self.root.after(5 * 60000, self.checar_atualizacao)
@@ -2941,6 +2943,9 @@ class App:
 
     def menu_vozes(self):
         """Lista de vozes: automatica, ou uma voz escolhida pelo nome (cada uma soa diferente)."""
+        if self.voz_fixa and self.voz.realista() and self.conta.logado:
+            self.test_voz()                 # voz unica do RADEON: o botao so toca um exemplo
+            return
         m = tk.Menu(self.root, tearoff=0, bg=CARD2, fg=TXT, activebackground=RED, activeforeground="white",
                     font=(FONT, 9))
         atual = self.voz.cfg.get("voz_id") or ""
@@ -2967,6 +2972,20 @@ class App:
         self.voz.salvar()
         self.paint_voz()
         self.test_voz()
+
+    voz_fixa = False          # o dono do servidor escolheu UMA voz para todo mundo (FISH_VOZ no Render)
+
+    def checar_voz_fixa(self):
+        """Pergunta ao servidor (em thread) se a voz e fixa; se for, o seletor de voz some dos Ajustes."""
+        serv = self.conta.servidor
+
+        def rodar():
+            try:
+                fixa = bool(rank_cliente.Api(serv)._req("GET", "/api/v1").get("voz_fixa"))
+            except Exception:
+                return
+            self.ui_q.put(("voz_fixa", fixa))
+        threading.Thread(target=rodar, daemon=True).start()
 
     def voz_pelo_servidor(self, texto, vid):
         """Chamado pela thread da voz: pede a fala ao servidor do RADEON (que tem a chave do Fish)."""
@@ -3011,7 +3030,10 @@ class App:
         vid, nome_voz, g = self.voz.voz_atual()
         gtxt = {"auto": "automática", "masculina": "masculina", "feminina": "feminina"}.get(
             vc.get("genero_voz", "auto"), "automática")
-        self.voz_btn.set_text(f"{nome_voz} ▾" if vc.get("voz_id") else f"{gtxt} · {nome_voz} ▾")
+        if self.voz_fixa and self.voz.realista() and self.conta.logado:
+            self.voz_btn.set_text("Voz do RADEON ▶")
+        else:
+            self.voz_btn.set_text(f"{nome_voz} ▾" if vc.get("voz_id") else f"{gtxt} · {nome_voz} ▾")
         self.freq_btn.set_text(f"{vc.get('frequencia', 'normal')}")
         motor = "voz realista (Fish)" if self.voz.realista() and self.conta.logado else "voz do Windows"
         txt = f"{motor}  ·  {('IA ligada · Vercel AI Gateway' if companheiro.eh_gateway(vc.get('ia_key')) else 'IA ligada') if vc.get('ia_ligada') and vc.get('ia_key') else 'conversa offline'}"
@@ -3375,6 +3397,9 @@ class App:
             elif kind == "n8n":
                 self.paint_n8n_status(msg)
                 self.log("n8n:", msg)
+            elif kind == "voz_fixa":
+                self.voz_fixa = msg
+                self.paint_voz()
             else:
                 self.log(msg)
         if self.store.dirty and time.monotonic() - self.last_save > 30:
