@@ -121,6 +121,21 @@
     .numeros small { display: block; font: 700 10px var(--f-tit); letter-spacing: 1.5px; color: var(--mudo); }
     .numeros b { font: 700 22px var(--f-tit); }
     .numeros b.verde { color: var(--verde); }
+    .troca { transition: opacity .35s, transform .35s; }
+    .troca.sai { opacity: 0; transform: translateX(-14px); }
+    .chip.render { color: var(--ouro); border-color: rgba(255, 204, 51, .45); }
+    .chip.render::before { content: "◐ "; display: inline-block; animation: gira 1.2s linear infinite; }
+    .chip.exp { color: #6cb8ff; border-color: rgba(108, 184, 255, .45); }
+    .barra i { transition: width 1s linear; }
+    .rank-flut .rr.pop { animation: rrPop .6s var(--ease); }
+    @keyframes rrPop { 0% { transform: scale(1.5); color: #fff; } }
+    .feed { position: absolute; left: -40px; bottom: -112px; display: flex; flex-direction: column; gap: 8px; z-index: 3; pointer-events: none; }
+    .feed div { background: rgba(14, 14, 16, .96); border: 1px solid var(--borda); border-left: 3px solid var(--verde); padding: 8px 12px;
+      font: 600 12px var(--f-tit); white-space: nowrap; box-shadow: 0 10px 30px rgba(0,0,0,.5); animation: feedEntra .5s var(--ease); }
+    .feed div.sai { animation: feedSai .45s var(--ease) forwards; }
+    .feed b { color: var(--txt); } .feed em { font-style: normal; color: var(--verde); }
+    @keyframes feedEntra { from { opacity: 0; transform: translateX(-30px); } }
+    @keyframes feedSai { to { opacity: 0; transform: translateX(-30px); } }
     .rank-flut { position: absolute; right: -22px; bottom: -46px; padding: 16px 20px 16px 14px; display: flex; gap: 12px; align-items: center;
       box-shadow: 0 30px 70px rgba(0,0,0,.7); animation: flutua 5s ease-in-out infinite; z-index: 2; }
     @keyframes flutua { 50% { transform: translateY(-8px); } }
@@ -166,8 +181,25 @@
     .elos { padding: 36px 28px 28px; }
     .elos-fila { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; text-align: center; }
     .elos-fila div { display: flex; flex-direction: column; align-items: center; transition: transform .25s var(--ease); }
-    .elos-fila div:hover { transform: translateY(-8px) scale(1.1); }
+    .elos-fila div:hover { transform: translateY(-8px) scale(1.12); }
     .elos-fila svg { width: 100%; max-width: 78px; height: auto; }
+    /* passar o mouse: gira rapidinho, brilho passando e aura na cor do elo */
+    .elos-fila .eg { position: relative; display: block; width: 100%; max-width: 78px; perspective: 400px; cursor: pointer; }
+    .elos-fila .eg svg { display: block; transition: filter .3s; }
+    .elos-fila .eg::before { content: ""; position: absolute; inset: 8%; border-radius: 50%; background: radial-gradient(circle, var(--cor) 0%, transparent 70%);
+      opacity: 0; transform: scale(.6); transition: opacity .3s, transform .3s; z-index: -1; }
+    .elos-fila div:hover .eg svg { animation: girar .7s var(--ease), flash .9s ease-out; filter: drop-shadow(0 0 10px var(--cor)) drop-shadow(0 0 22px var(--cor)) brightness(1.15); }
+    .elos-fila div:hover .eg::before { opacity: .55; transform: scale(1.35); animation: aura 1.4s ease-in-out infinite; }
+    .elos-fila div:hover small { color: var(--cor); }
+    .elos-fila .faisca { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px var(--cor), 0 0 3px #fff;
+      left: 50%; top: 50%; opacity: 0; pointer-events: none; }
+    .elos-fila div:hover .faisca { animation: faisca .9s ease-out infinite; animation-delay: var(--d); }
+    @keyframes girar { from { transform: rotateY(0) scale(.9); } 60% { transform: rotateY(380deg) scale(1.08); } to { transform: rotateY(360deg) scale(1); } }
+    @keyframes flash { 0%, 100% { filter: drop-shadow(0 0 10px var(--cor)) drop-shadow(0 0 22px var(--cor)) brightness(1.15); }
+      35% { filter: drop-shadow(0 0 16px #fff) drop-shadow(0 0 30px var(--cor)) brightness(2); } }
+    @keyframes aura { 50% { opacity: .3; transform: scale(1.5); } }
+    @keyframes faisca { 0% { opacity: 1; transform: translate(-50%, -50%) rotate(var(--a)) translateY(-10px) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--a)) translateY(-52px) scale(.3); } }
     .elos-fila small { font: 700 10px var(--f-tit); letter-spacing: .5px; text-transform: uppercase; color: var(--mudo); margin-top: 6px; white-space: nowrap; }
     .regras { margin-top: 28px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; }
     .regras div { font-size: 14px; color: var(--mudo); padding-left: 18px; position: relative; }
@@ -177,6 +209,55 @@
     .vivo h4, .painel h4 { margin: 0 0 4px; font: 700 15px var(--f-tit); letter-spacing: 2px; text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
     .vivo .mudo { color: var(--mudo); font-size: 13px; margin-bottom: 14px; }
     .top { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+    /* ---------------- conta: entrar e ver o perfil */
+    .bt-conta { display: inline-flex; align-items: center; gap: 8px; background: none; border: 2px solid var(--linha); color: var(--txt); padding: 7px 12px;
+      font: 700 12px var(--f-tit); letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; transition: border-color .2s; }
+    .bt-conta:hover { border-color: var(--acc); }
+    .bt-conta .av { width: 24px; height: 24px; font-size: 11px; }
+    .modal { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 20px; background: rgba(5,5,6,.8); backdrop-filter: blur(6px); animation: fundoM .25s; }
+    .modal.escondido { display: none; }
+    @keyframes fundoM { from { opacity: 0; } }
+    .caixa-m { position: relative; width: min(560px, 100%); max-height: calc(100vh - 40px); overflow: auto; background: var(--card); border: 1px solid var(--borda);
+      box-shadow: 14px 14px 0 rgba(255, 31, 61, .18), 0 40px 100px rgba(0,0,0,.6); animation: caixaM .4s var(--ease); }
+    @keyframes caixaM { from { opacity: 0; transform: translateY(18px) scale(.97); } }
+    .caixa-m .x { position: absolute; right: 10px; top: 8px; z-index: 2; background: rgba(0,0,0,.5); border: 0; color: var(--txt); width: 32px; height: 32px; font-size: 18px; cursor: pointer; }
+    .form-m { padding: 30px 30px 26px; }
+    .form-m h3 { margin: 0 0 4px; font: 700 26px var(--f-tit); text-transform: uppercase; letter-spacing: 1px; }
+    .form-m p { margin: 0 0 18px; color: var(--mudo); font-size: 14px; }
+    .form-m label { display: block; font: 700 10px var(--f-tit); letter-spacing: 2px; color: var(--mudo); text-transform: uppercase; margin: 12px 0 6px; }
+    .form-m input { width: 100%; background: var(--card2); border: 2px solid var(--borda); color: var(--txt); padding: 11px 12px; font: 15px var(--f-txt); outline: none; }
+    .form-m input:focus { border-color: var(--acc); }
+    .form-m .btn { width: 100%; justify-content: center; margin-top: 18px; cursor: pointer; }
+    .form-m .erro { color: var(--acc-claro); font: 600 13px var(--f-tit); margin-top: 12px; min-height: 18px; }
+    .form-m .dica { margin-top: 14px; font-size: 13px; color: var(--mudo); }
+    .form-m .dica a { color: var(--acc); }
+    .pf-capa { height: 120px; background: linear-gradient(120deg, color-mix(in srgb, var(--c, var(--acc)) 55%, #000), #0a0a0b) center / cover; }
+    .pf-topo { display: flex; gap: 16px; align-items: flex-end; padding: 0 24px; margin-top: -44px; position: relative; }
+    .pf-topo .av { width: 92px; height: 92px; font-size: 34px; border: 4px solid var(--card); }
+    .pf-topo .nm { flex: 1; padding-bottom: 6px; }
+    .pf-topo .nm b { display: block; font: 700 24px var(--f-tit); text-transform: uppercase; }
+    .pf-topo .nm small { color: var(--mudo); }
+    .pf-corpo { padding: 16px 24px 24px; }
+    .pf-bio { color: var(--mudo); font-size: 14px; margin: 0 0 14px; white-space: pre-line; }
+    .pf-elo { display: flex; align-items: center; gap: 14px; padding: 12px 14px; background: var(--card2); margin-bottom: 14px; }
+    .pf-elo b { display: block; font: 700 20px var(--f-tit); text-transform: uppercase; }
+    .pf-elo small { color: var(--mudo); font-size: 12px; }
+    .pf-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .pf-grid div { background: var(--card2); padding: 10px 12px; }
+    .pf-grid small { display: block; font: 700 9px var(--f-tit); letter-spacing: 1.5px; color: var(--mudo); text-transform: uppercase; }
+    .pf-grid b { font: 700 18px var(--f-tit); }
+    .pf-rot { font: 700 10px var(--f-tit); letter-spacing: 2px; color: var(--mudo); text-transform: uppercase; margin: 6px 0 8px; }
+    .pf-mapa { display: grid; grid-template-rows: repeat(7, 11px); grid-auto-flow: column; grid-auto-columns: 11px; gap: 3px; overflow-x: auto; padding-bottom: 4px; }
+    .pf-mapa i { background: var(--card2); }
+    .pf-mapa i.n1 { background: color-mix(in srgb, var(--acc) 30%, var(--card2)); } .pf-mapa i.n2 { background: color-mix(in srgb, var(--acc) 55%, var(--card2)); }
+    .pf-mapa i.n3 { background: color-mix(in srgb, var(--acc) 80%, var(--card2)); } .pf-mapa i.n4 { background: var(--acc); }
+    .pf-pos { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .pf-pos span { border: 1px solid var(--linha); padding: 4px 10px; font: 700 11px var(--f-tit); letter-spacing: 1px; text-transform: uppercase; color: var(--mudo); }
+    .pf-pos span b { color: var(--txt); }
+    .pf-acoes { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+    .pf-acoes .btn { padding: 9px 16px; font-size: 12px; cursor: pointer; background: none; color: var(--txt); }
+    .pessoa { cursor: pointer; }
+    @media (max-width: 620px) { .pf-grid { grid-template-columns: 1fr 1fr; } .bt-conta span { display: none; } }
     .abas-top { display: flex; gap: 6px; margin: 4px 0 8px; }
     .abas-top button { background: none; border: 2px solid var(--borda); color: var(--mudo); padding: 5px 12px; cursor: pointer; font: 700 11px var(--f-tit); letter-spacing: 1.5px; text-transform: uppercase; transition: border-color .2s, color .2s; }
     .abas-top button:hover { color: var(--txt); }
@@ -295,6 +376,9 @@
     <div class="fita">+ FOCO · ENTREGA · RANKING +</div>
   </div>
 
+  <!-- CONTA: entrar e ver perfis -->
+  <div class="modal escondido" id="modal"><div class="caixa-m" id="caixa-m"></div></div>
+
   <div class="grao"></div>
   <div class="grade"></div>
 
@@ -306,6 +390,7 @@
       </a>
       <nav><a href="#recursos">Recursos</a><a href="#rank">Rank</a><a href="#galera">Galera</a><a href="#status">Status</a><a href="#duvidas">Dúvidas</a></nav>
       <a class="st-mini" href="#status"><i class="bola acorda" id="st-bola-mini"></i><span id="st-txt-mini">conferindo…</span></a>
+      <button class="bt-conta" id="bt-conta"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Entrar</span></button>
       <a class="btn primario baixar" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/></svg><span>Baixar</span></a>
     </div>
   </header>
@@ -330,21 +415,22 @@
         <div class="adesivo v" style="left:30%;bottom:-70px">Feito pra 3D</div>
         <div class="ilha"><span class="bola on"></span><span>FOCO</span><b id="ilha-t">1:47:32</b></div>
         <div class="hud janela"><i class="risco"></i>
-          <div class="chips"><span class="chip on">NO BLENDER</span><span class="chip">DRAGAO_V3.BLEND · 1.2M TRIS</span></div>
-          <h3>Ana · dragão</h3>
-          <div class="sub">rig + pintura · entrega sexta</div>
+          <div class="chips"><span class="chip on" id="m-chip">NO BLENDER</span><span class="chip" id="m-arq">DRAGAO_V3.BLEND · 1.2M TRIS</span></div>
+          <div class="troca" id="m-troca"><h3 id="m-tit">Ana · dragão</h3>
+          <div class="sub" id="m-sub">rig + pintura · entrega sexta</div></div>
           <div class="relogio" id="relogio">01<i>:</i>47<i>:</i><small>32</small></div>
-          <div class="barra"><i></i></div>
+          <div class="barra"><i id="m-barra"></i></div>
           <div class="numeros">
-            <div><small>HOJE</small><b>4h12</b></div>
-            <div><small>VALOR</small><b>R$ 850</b></div>
-            <div><small>R$/HORA</small><b class="verde">R$ 106</b></div>
+            <div><small>HOJE</small><b id="m-hoje">4h12</b></div>
+            <div><small>VALOR</small><b id="m-valor">R$ 850</b></div>
+            <div><small>R$/HORA</small><b class="verde" id="m-rh">R$ 106</b></div>
           </div>
         </div>
         <div class="hud rank-flut"><i class="risco"></i>
           <span id="emb-hero"></span>
-          <div><small>RANK COMPETITIVO</small><b>Diamante 2</b><div class="rr">+18 RR · no prazo</div></div>
+          <div><small>RANK COMPETITIVO</small><b id="m-elo">Diamante 2</b><div class="rr" id="m-rr">+18 RR · no prazo</div></div>
         </div>
+        <div class="feed" id="m-feed"></div>
       </div>
     </section>
   </main>
@@ -521,18 +607,77 @@
     fita($('#fita2'), ['Ferro', 'Bronze', 'Prata', 'Ouro', 'Platina', 'Diamante', 'Lendário', 'Mítico', 'RADEON']);
 
     // ---------- emblemas
-    $('#emb-hero').innerHTML = R.emblema(5, 54, 2);
-    $('#elos').innerHTML = R.ELOS.map((e, i) => `<div>${R.emblema(i, 78, i === 8 ? null : 3)}<small>${e.nome}</small></div>`).join('');
+    $('#elos').innerHTML = R.ELOS.map((e, i) => {
+      const fa = [0, 60, 120, 180, 240, 300].map((a, j) => `<i class="faisca" style="--a:${a}deg;--d:${j * 0.12}s"></i>`).join('');
+      return `<div style="--cor:${e.cor || '#ff1f3d'}"><span class="eg">${R.emblema(i, 78, i === 8 ? null : 3)}${fa}</span><small>${e.nome}</small></div>`;
+    }).join('');
 
-    // ---------- relogio do mockup andando
-    let seg = 1 * 3600 + 47 * 60 + 32;
-    const dois = (n) => String(n).padStart(2, '0');
-    setInterval(() => {
-      seg++;
-      const h = Math.floor(seg / 3600), m = Math.floor(seg / 60) % 60, s = seg % 60;
-      $('#relogio').innerHTML = `${dois(h)}<i>:</i>${dois(m)}<i>:</i><small>${dois(s)}</small>`;
-      $('#ilha-t').textContent = `${h}:${dois(m)}:${dois(s)}`;
-    }, 1000);
+    // ---------- mockup ao vivo (dados de exemplo): troca de comissao, render, RR subindo e entregas da galera
+    (() => {
+      const dois = (n) => String(n).padStart(2, '0');
+      const brl = (v) => `R$ ${Math.round(v).toLocaleString('pt-BR')}`;
+      const COM = [
+        { t: 'Ana · dragão', sub: 'rig + pintura · entrega sexta', arq: 'DRAGAO_V3.BLEND · 1.2M TRIS', valor: 850, est: 8, seg: 1 * 3600 + 47 * 60 + 32 },
+        { t: 'Studio Kroma · mecha', sub: 'hard surface · entrega amanhã', arq: 'MECHA_FINAL.BLEND · 3.4M TRIS', valor: 1400, est: 12, seg: 5 * 3600 + 12 * 60 + 8 },
+        { t: 'Lucas · avatar Roblox', sub: 'modelagem + textura · hoje', arq: 'AVATAR_R15.BLEND · 18K TRIS', valor: 320, est: 3, seg: 2 * 3600 + 4 * 60 + 51 },
+        { t: 'Bia · cenário fantasia', sub: 'cena + luz · entrega domingo', arq: 'FLORESTA.BLEND · 6.1M TRIS', valor: 1100, est: 10, seg: 3 * 3600 + 30 * 60 + 2 },
+      ];
+      const CHIPS = [['NO BLENDER', 'on'], ['RENDERIZANDO 64%', 'render'], ['NO BLENDER', 'on'], ['EXPORTANDO .FBX', 'exp']];
+      let k = 0, hoje = 4 * 3600 + 12 * 60, tic = 0, rr = 1740;
+      const c = () => COM[k];
+      function pintar() {
+        const x = c(), h = Math.floor(x.seg / 3600), m = Math.floor(x.seg / 60) % 60, sg = x.seg % 60;
+        $('#relogio').innerHTML = `${dois(h)}<i>:</i>${dois(m)}<i>:</i><small>${dois(sg)}</small>`;
+        $('#ilha-t').textContent = `${h}:${dois(m)}:${dois(sg)}`;
+        $('#m-barra').style.width = `${Math.min(100, (x.seg / (x.est * 3600)) * 100)}%`;
+        $('#m-hoje').textContent = `${Math.floor(hoje / 3600)}h${dois(Math.floor(hoje / 60) % 60)}`;
+        $('#m-valor').textContent = brl(x.valor);
+        $('#m-rh').textContent = brl(x.valor / x.est);
+      }
+      function trocar() {
+        const tr = $('#m-troca');
+        tr.classList.add('sai');
+        setTimeout(() => {
+          k = (k + 1) % COM.length;
+          $('#m-tit').textContent = c().t; $('#m-sub').textContent = c().sub; $('#m-arq').textContent = c().arq;
+          pintar(); tr.classList.remove('sai');
+        }, 350);
+      }
+      function elo() {
+        const e = R.eloDe(rr);
+        $('#emb-hero').innerHTML = R.emblema(e, 54, R.divisaoDe ? R.divisaoDe(rr) : null);
+        $('#m-elo').textContent = R.nomeElo(e);
+      }
+      // entregas falsas da galera
+      const GENTE = ['luna_rigs', 'kaua3d', 'mari.sculpt', 'pedrinho', 'bia_blend', 'zeca', 'nina.lowpoly', 'theo_anim'];
+      const PECA = ['mecha', 'espada', 'avatar', 'casa medieval', 'carro', 'rig de lobo', 'cenário', 'personagem'];
+      const sorte = (a) => a[Math.floor(Math.random() * a.length)];
+      function entrega() {
+        const f = $('#m-feed');
+        const d = document.createElement('div');
+        const ganho = 12 + Math.floor(Math.random() * 18);
+        d.innerHTML = `🔥 <b>@${sorte(GENTE)}</b> entregou "${sorte(PECA)}" · <em>+${ganho} RR</em>`;
+        f.prepend(d);
+        while (f.children.length > 2) f.lastChild.remove();
+        setTimeout(() => { d.classList.add('sai'); setTimeout(() => d.remove(), 450); }, 4200);
+      }
+      elo(); pintar();
+      setInterval(() => {
+        tic++; c().seg++; hoje++;
+        $('#m-chip').textContent = CHIPS[Math.floor(tic / 4) % CHIPS.length][0].replace('64%', `${Math.min(99, 20 + (tic % 40) * 2)}%`);
+        $('#m-chip').className = `chip ${CHIPS[Math.floor(tic / 4) % CHIPS.length][1]}`;
+        if (tic % 9 === 0) trocar();
+        if (tic % 6 === 3) {
+          const g = 10 + Math.floor(Math.random() * 15);
+          rr += g; if (rr > 2600) rr = 1500;
+          const el = $('#m-rr'); el.textContent = `+${g} RR · ${sorte(['no prazo', 'adiantado', 'meta do dia', 'foco 90%'])}`;
+          el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+          elo();
+        }
+        if (tic % 7 === 2) entrega();
+        pintar();
+      }, 1000);
+    })();
 
     const avatar = (p) => {
       const url = p.avatar ? (p.avatar.startsWith('http') ? p.avatar : SERV + p.avatar) : '';
@@ -629,12 +774,150 @@
         const rot = { online: 'online agora', ocupado: 'ocupado', ausente: 'ausente', offline: 'offline' };
         box.innerHTML = g.itens.map((p) => {
           const e = p.rr != null ? R.eloDe(p.rr) : null;
-          return `<a class="pessoa" href="${SERV}/ranking" title="@${R.esc(p.usuario)}">
+          return `<a class="pessoa" href="#" data-u="${R.esc(p.usuario)}" title="Ver o perfil de @${R.esc(p.usuario)}">
             <span class="av" ${avatar(p)}>${inicial(p)}<i class="bola ${p.status === 'offline' ? '' : p.status === 'online' ? 'on' : 'acorda'}"></i></span>
             <span class="nm"><b>${R.esc(p.nome)}</b><small>@${R.esc(p.usuario)} · ${rot[p.status] || 'offline'}</small></span>
             ${e ? `<span title="${R.esc(R.nomeElo(e))}">${R.emblema(e, 34)}</span>` : ''}</a>`;
         }).join('');
       } catch (_) { box.innerHTML = '<div class="vazio">O servidor está acordando. Atualize a página em 1 minuto.</div>'; }
+    })();
+
+    // ---------- conta: entrar com a conta do app e ver o perfil (o seu e o da galera)
+    (() => {
+      const CHAVE = 'radeon_token';
+      const modal = $('#modal'), cx = $('#caixa-m');
+      let eu = null;
+      const tok = () => localStorage.getItem(CHAVE) || '';
+      async function api(metodo, url, corpo, auth) {
+        const h = { 'Content-Type': 'application/json' };
+        if (auth && tok()) h.Authorization = `Bearer ${tok()}`;
+        const r = await fetch(SERV + url, { method: metodo, headers: h, body: corpo ? JSON.stringify(corpo) : undefined, signal: AbortSignal.timeout(60000) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { const e = new Error(d.erro || d.detail || d.mensagem || `erro ${r.status}`); e.status = r.status; throw e; }
+        return d;
+      }
+      const abrir = (html) => { cx.innerHTML = `<button class="x" title="Fechar">×</button>${html}`; cx.querySelector('.x').onclick = fechar; modal.classList.remove('escondido'); document.body.style.overflow = 'hidden'; };
+      const fechar = () => { modal.classList.add('escondido'); document.body.style.overflow = ''; };
+      modal.addEventListener('mousedown', (e) => { if (e.target === modal) fechar(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fechar(); });
+
+      function botaoConta() {
+        const b = $('#bt-conta');
+        b.innerHTML = eu
+          ? `<span class="av" ${avatar(eu)}>${inicial(eu)}</span><span>${R.esc(eu.nome)}</span>`
+          : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Entrar</span>';
+      }
+      $('#bt-conta').onclick = () => (eu ? perfil(eu.usuario, true) : telaEntrar());
+
+      function telaEntrar(msg = '') {
+        abrir(`<form class="form-m" id="f-entrar" autocomplete="on">
+          <h3>Entrar</h3><p>Use a mesma conta do app RADEON.</p>
+          <label for="f-u">Usuário</label><input id="f-u" name="username" autocomplete="username" required maxlength="20">
+          <label for="f-s">Senha</label><input id="f-s" name="password" type="password" autocomplete="current-password" required>
+          <button class="btn primario" type="submit">Entrar</button>
+          <div class="erro" id="f-erro">${R.esc(msg)}</div>
+          <div class="dica">Ainda não tem conta? <a href="#" class="baixar-link">Baixe o app</a> e crie a sua lá dentro. Esqueceu a senha? Dá pra trocar pelo app.</div></form>`);
+        cx.querySelector('.baixar-link').href = `${SERV}/baixar`;
+        $('#f-u').focus();
+        $('#f-entrar').onsubmit = async (e) => {
+          e.preventDefault();
+          const bt = e.target.querySelector('button[type=submit]'); bt.disabled = true; bt.textContent = 'Entrando…'; $('#f-erro').textContent = '';
+          try {
+            const r = await api('POST', '/api/v1/sessoes', { usuario: $('#f-u').value.trim(), senha: $('#f-s').value, dispositivo: 'site' });
+            if (r.dois_fatores) return telaCodigo(r);
+            entrou(r);
+          } catch (err) {
+            $('#f-erro').textContent = err.status === 429 ? 'Muitas tentativas. Espere um pouco e tente de novo.' : err.message;
+            bt.disabled = false; bt.textContent = 'Entrar';
+          }
+        };
+      }
+      function telaCodigo(r) {
+        abrir(`<form class="form-m" id="f-cod"><h3>Código</h3><p>Mandamos um código para ${R.esc(r.email || 'o seu e-mail')}.</p>
+          <label for="f-c">Código de 6 dígitos</label><input id="f-c" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+          <button class="btn primario" type="submit">Confirmar</button><div class="erro" id="f-erro"></div></form>`);
+        $('#f-c').focus();
+        $('#f-cod').onsubmit = async (e) => {
+          e.preventDefault();
+          try { entrou(await api('POST', '/api/v1/sessoes/codigo', { desafio: r.desafio, codigo: $('#f-c').value.trim() })); }
+          catch (err) { $('#f-erro').textContent = err.message; }
+        };
+      }
+      function entrou(r) {
+        localStorage.setItem(CHAVE, r.token);
+        eu = r.perfil; botaoConta();
+        perfil(eu.usuario, true);
+      }
+      async function sair() {
+        try { await api('DELETE', '/api/v1/sessoes', null, true); } catch (_) { /* ok */ }
+        localStorage.removeItem(CHAVE); eu = null; botaoConta(); fechar();
+      }
+
+      const hm = (seg) => { const m = Math.floor((seg || 0) / 60); return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`; };
+      const dinheiro = (f) => {
+        const partes = [];
+        if (f.BRL) partes.push(`R$ ${Math.round(f.BRL).toLocaleString('pt-BR')}`);
+        if (f.USD) partes.push(`US$ ${Math.round(f.USD).toLocaleString('pt-BR')}`);
+        if (f.ROBUX) partes.push(`R$ ${Math.round(f.ROBUX).toLocaleString('pt-BR')}`.replace('R$', '⏣'));
+        return partes.join(' + ') || 'R$ 0';
+      };
+      function mapa(dias) {
+        const hoje = new Date(); hoje.setHours(12, 0, 0, 0);
+        const ini = new Date(hoje); ini.setDate(ini.getDate() - 7 * 20 - hoje.getDay());
+        let h = '';
+        for (const d = new Date(ini); d <= hoje; d.setDate(d.getDate() + 1)) {
+          const k = d.toISOString().slice(0, 10), s = (dias || {})[k] || 0;
+          const n = !s ? '' : s < 3600 ? 'n1' : s < 3 * 3600 ? 'n2' : s < 6 * 3600 ? 'n3' : 'n4';
+          h += `<i class="${n}" title="${k.split('-').reverse().join('/')}: ${hm(s)}"></i>`;
+        }
+        return h;
+      }
+      const NOMES_POS = { foco: 'Foco', entregas: 'Entregas', faturamento: 'Faturamento', blender: 'Blender', competitivo: 'Competitivo' };
+      async function perfil(usuario, meu) {
+        abrir('<div class="form-m"><p>carregando o perfil…</p></div>');
+        try {
+          const p = await api('GET', `/api/v1/usuarios/${encodeURIComponent(usuario)}`);
+          const comp = p.competitivo, e = comp ? R.eloDe(comp.rr) : null;
+          const st = (p.status && p.status.status) || 'offline';
+          const capa = p.capa ? `background-image:url('${R.esc(p.capa.startsWith('http') ? p.capa : SERV + p.capa)}')` : '';
+          const pos = Object.entries((p.posicoes || {})).filter(([k, v]) => k !== 'periodo' && v)
+            .map(([k, v]) => `<span>${R.esc(NOMES_POS[k] || k)} <b>#${v}</b></span>`).join('');
+          cx.innerHTML = `<button class="x" title="Fechar">×</button>
+            <div class="pf-capa" style="--c:${R.esc(p.cor || '#ff1f3d')};${capa}"></div>
+            <div class="pf-topo"><span class="av" ${avatar(p)}>${inicial(p)}</span>
+              <div class="nm"><b>${R.esc(p.nome)}</b><small>@${R.esc(p.usuario)} · ${st === 'offline' ? 'offline' : st === 'online' ? '<span style="color:var(--verde)">● online</span>' : R.esc(st)} · desde ${R.esc((p.desde || '').split('-').reverse().join('/'))}</small></div></div>
+            <div class="pf-corpo">
+              ${p.bio ? `<p class="pf-bio">${R.esc(p.bio)}</p>` : ''}
+              <div class="pf-elo">${e ? R.emblema(e, 56) : R.emblema(0, 56, 0)}<div><b>${e ? R.esc(R.nomeElo(e)) : 'Sem elo ainda'}</b>
+                <small>${e ? `${comp.rr} RR · ${comp.partidas} entrega${comp.partidas === 1 ? '' : 's'} no competitivo` : 'Entregue uma comissão no app pra entrar no rank.'}</small></div></div>
+              ${pos ? `<div class="pf-rot">Posição no ranking do mês</div><div class="pf-pos">${pos}</div>` : ''}
+              <div class="pf-rot">Este mês</div>
+              <div class="pf-grid"><div><small>Foco</small><b>${hm(p.mes.foco_seg)}</b></div><div><small>Entregas</small><b>${p.mes.entregas}</b></div><div><small>Faturamento</small><b>${dinheiro(p.mes.faturamento)}</b></div></div>
+              <div class="pf-rot">Desde sempre</div>
+              <div class="pf-grid"><div><small>Foco</small><b>${hm(p.total.foco_seg)}</b></div><div><small>Entregas</small><b>${p.total.entregas}</b></div>
+                <div><small>Blender (Steam)</small><b>${p.blender_steam ? `${Math.round(p.blender_steam.minutos / 60)}h` : '—'}</b></div></div>
+              <div class="pf-rot">Dias de foco (últimos 5 meses)</div>
+              <div class="pf-mapa">${mapa(p.dias)}</div>
+              ${p.roblox ? `<div class="pf-rot" style="margin-top:12px">Roblox: <b style="color:var(--txt)">@${R.esc(p.roblox.usuario || p.roblox.nome || '')}</b></div>` : ''}
+              ${meu ? `<div class="pf-acoes">${eu && eu.email ? `<span class="mudo" style="align-self:center;font-size:13px">${R.esc(eu.email)}</span>` : ''}<button class="btn" id="pf-sair" style="margin-left:auto">Sair da conta</button></div>` : ''}
+            </div>`;
+          cx.querySelector('.x').onclick = fechar;
+          const bs = $('#pf-sair'); if (bs) bs.onclick = sair;
+        } catch (err) {
+          abrir(`<div class="form-m"><h3>Ops</h3><p>${err.status === 404 ? 'Esse perfil não existe.' : 'O servidor está acordando. Tente de novo em 1 minuto.'}</p></div>`);
+        }
+      }
+      // cards da galera abrem o perfil
+      $('#lista-galera').addEventListener('click', (e) => {
+        const a = e.target.closest('[data-u]'); if (!a) return;
+        e.preventDefault(); perfil(a.dataset.u, eu && eu.usuario === a.dataset.u);
+      });
+      // ja entrou antes: confere o token guardado
+      (async () => {
+        if (!tok()) return;
+        try { eu = await api('GET', '/api/v1/eu', null, true); botaoConta(); }
+        catch (err) { if (err.status === 401 || err.status === 403) localStorage.removeItem(CHAVE); }
+      })();
     })();
 
     // ---------- animacao ao rolar
