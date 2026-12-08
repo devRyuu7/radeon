@@ -86,6 +86,37 @@ R.aviso = (titulo, texto = '', tipo = '', botoes = [], seg = 6) => {
 };
 R.erro = (e) => R.aviso('Ops', e.message || String(e), 'mau');
 
+// ---------------- imagens: aceita qualquer formato que o Chromium abre e devolve PNG (ou o GIF original, se couber)
+R.prepararImagem = async (arquivo, { lado = 1024, bytes = 1024 * 1024, ladoMax = 2048 } = {}) => {
+  const url = URL.createObjectURL(arquivo);
+  try {
+    const img = await new Promise((ok, falha) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = () => falha(new Error('Não consegui abrir essa imagem. Formatos como HEIC (foto de iPhone) ou PSD precisam ser salvos antes como PNG ou JPG.'));
+      i.src = url;
+    });
+    let w = img.naturalWidth || img.width || 512, h = img.naturalHeight || img.height || 512;
+    const gif = /gif/i.test(arquivo.type) || /\.gif$/i.test(arquivo.name || '');
+    if (gif && arquivo.size <= bytes && w <= ladoMax && h <= ladoMax) {
+      return { dados: new Uint8Array(await arquivo.arrayBuffer()), tipo: 'image/gif' };     // animacao preservada
+    }
+    let escala = Math.min(1, lado / Math.max(w, h));
+    for (let tent = 0; tent < 8; tent++) {
+      const cw = Math.max(1, Math.round(w * escala)), ch = Math.max(1, Math.round(h * escala));
+      const cv = document.createElement('canvas');
+      cv.width = cw; cv.height = ch;
+      const g = cv.getContext('2d');
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(img, 0, 0, cw, ch);
+      const blob = await new Promise((ok) => cv.toBlob(ok, 'image/png'));
+      if (blob && blob.size <= bytes) return { dados: new Uint8Array(await blob.arrayBuffer()), tipo: 'image/png' };
+      escala *= 0.75;
+    }
+    throw new Error('Imagem pesada demais mesmo depois de diminuir. Tente outra.');
+  } finally { URL.revokeObjectURL(url); }
+};
+
 // ---------------- modal
 R.modal = (html, aoMontar) => {
   const m = R.$('#modal');

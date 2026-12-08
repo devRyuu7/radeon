@@ -353,7 +353,7 @@ const ACOES = {
   abrirDoc: (nome) => { if (['LEIA-ME.md', 'N8N.md'].includes(nome)) return shell.openPath(path.join(DOCS, nome)); return ''; },
   testarPopup: () => { mini.popup('Pop-up do RADEON funcionando', 'É assim que os avisos aparecem no canto da tela.', 'info', { seg: 8 }); return true; },
   escolherImagem: async () => {
-    const r = await dialog.showOpenDialog(janela, { properties: ['openFile'], filters: [{ name: 'Imagens', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }] });
+    const r = await dialog.showOpenDialog(janela, { properties: ['openFile'], filters: [{ name: 'Imagens', extensions: ['png', 'jpg', 'jpeg', 'jfif', 'webp', 'gif', 'bmp', 'avif', 'svg', 'ico', 'apng'] }, { name: 'Todos os arquivos', extensions: ['*'] }] });
     if (r.canceled) return '';
     const dest = path.join(motor.pasta, `fundo${path.extname(r.filePaths[0]).toLowerCase()}`);
     for (const f of fs.readdirSync(motor.pasta)) if (/^fundo\.\w+$/.test(f)) { try { fs.unlinkSync(path.join(motor.pasta, f)); } catch (_) { /* ok */ } }
@@ -364,8 +364,9 @@ const ACOES = {
   imagemFundo: () => {
     const p = motor.cfg.fundo_imagem;
     if (!p || !fs.existsSync(p)) return '';
-    const ext = path.extname(p).slice(1).toLowerCase().replace('jpg', 'jpeg');
-    return `data:image/${ext};base64,${fs.readFileSync(p).toString('base64')}`;
+    const ext = path.extname(p).slice(1).toLowerCase();
+    const mime = { jpg: 'jpeg', jfif: 'jpeg', svg: 'svg+xml', ico: 'x-icon', apng: 'apng' }[ext] || ext;
+    return `data:image/${mime};base64,${fs.readFileSync(p).toString('base64')}`;
   },
   setOpacidade: (v) => { v = Math.max(60, Math.min(100, Number(v) || 100)); motor.setCfg('janela_opacidade', v); janela.setOpacity(v / 100); return v; },
   // n8n e Discord
@@ -539,7 +540,7 @@ async function tirarPrints(pasta) {
   const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
   fs.mkdirSync(pasta, { recursive: true });
   await espera(3500);
-  const abas = (process.env.RADEON_ABAS || 'foco,fila,hoje,hist,ajustes,rank').split(',');
+  const abas = (process.env.RADEON_ABAS || 'foco,fila,hoje,hist,ajustes,rank').split(process.env.RADEON_SEP || ',');
   for (const aba of abas) {
     // "=codigo" roda JS na interface (ex.: =R.abrirPerfil('mika')) em vez de trocar de aba
     await janela.webContents.executeJavaScript(aba.startsWith('=') ? aba.slice(1) : `R.irPara(${JSON.stringify(aba)})`);

@@ -20,7 +20,7 @@
         <div class="acoes mt pf-imgs">
           <button class="btn peq" data-img="foto">📷 Trocar foto</button><button class="btn peq" data-tira="foto">Tirar foto</button>
           <button class="btn peq" data-img="capa">🖼 Trocar capa</button><button class="btn peq" data-tira="capa">Tirar capa</button></div>
-        <input type="file" id="pf-arq" accept="image/png,image/jpeg,image/webp,image/gif" hidden></div>
+        <input type="file" id="pf-arq" accept="image/*,.heic,.avif,.ico,.bmp,.svg,.tif,.tiff" hidden></div>
       <div class="cartao hud"><i class="risco-acc"></i><span class="kick">E-mail e segurança</span>
         <div id="pf-seg"></div>
         <div class="kick mt">Trocar senha</div>
@@ -117,10 +117,12 @@
   arq.onchange = async () => {
     const f = arq.files[0];
     if (!f) return;
-    if (f.size > 8 * 1024 * 1024) { R.aviso('Imagem grande demais', 'Use uma imagem de até 8 MB.', 'mau'); return; }
+    if (f.size > 40 * 1024 * 1024) { R.aviso('Imagem grande demais', 'Use uma imagem de até 40 MB.', 'mau'); return; }
     try {
-      const dados = new Uint8Array(await f.arrayBuffer());
-      await R.acao(alvo === 'foto' ? 'enviarFoto' : 'enviarCapa', dados, f.type || 'image/png');
+      // qualquer formato que o app abre (JPG, WebP, BMP, AVIF, SVG, ICO...) vira PNG no tamanho certo; GIF animado passa direto
+      const { dados, tipo } = await R.prepararImagem(f, alvo === 'foto' ? { lado: 512, bytes: 1024 * 1024, ladoMax: 2048 }
+        : { lado: 1920, bytes: 2 * 1024 * 1024, ladoMax: 4096 });
+      await R.acao(alvo === 'foto' ? 'enviarFoto' : 'enviarCapa', dados, tipo);
       R.aviso(alvo === 'foto' ? 'Foto trocada' : 'Capa trocada', '', 'ok');
       carregar();
     } catch (e) { R.erro(e); }

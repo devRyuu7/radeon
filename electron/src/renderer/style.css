@@ -642,3 +642,17 @@ input[type=date] {
 #pf-steam .aj-linha { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--linha); }
 #pf-steam .aj-linha > div:first-child { flex: 1; display: flex; flex-direction: column; gap: 2px; }
 #pf-steam .aj-linha .mudo { font-size: 12px; }
+/* ---------------- icones (js/icones.js) */
+svg.ic { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  flex: none; vertical-align: -0.2em; }
+.btn.com-ic { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.btn.com-ic svg.ic { width: 14px; height: 14px; stroke-width: 2.2; }
+.btn.peq.com-ic svg.ic { width: 12px; height: 12px; }
+.menu a.com-ic svg.ic { width: 16px; height: 16px; margin-right: 12px; opacity: .55; transition: opacity .2s, transform .25s, color .2s; }
+.menu a.com-ic:hover svg.ic { opacity: .9; transform: translateX(1px); }
+.menu a.com-ic.ativa svg.ic { opacity: 1; color: var(--acc); }
+.kick.com-ic::before { display: none; }
+.kick.com-ic svg.ic { width: 13px; height: 13px; stroke-width: 2.4; }
+.tile > small.com-ic { display: flex; align-items: center; gap: 6px; }
+.tile > small.com-ic svg.ic { width: 12px; height: 12px; stroke-width: 2.2; color: var(--acc); }
+.cab h1.com-ic svg.ic { width: 22px; height: 22px; margin-right: 10px; stroke-width: 2.4; color: var(--acc); vertical-align: -2px; }
