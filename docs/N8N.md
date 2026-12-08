@@ -17,11 +17,19 @@ Fluxos prontos para importar (no n8n: menu **⋯ › Import from File**) estão 
 2. Copie a URL do Webhook:
    - **Test URL** funciona só enquanto você clica em *Listen for test event*;
    - **Production URL** funciona com o fluxo **ativo** (botão Active).
-3. No RADEON: **Ajustes › N8N · AUTOMAÇÕES** › cole a URL › **SALVAR**. Ele manda um evento `teste` na hora.
-4. Clique em **Copiar segredo** e cole no nó *Conferir segredo* (linha `const SEGREDO = ...`).
+3. A tela de Ajustes do app novo ainda não tem o campo do n8n. Por enquanto a configuração é no arquivo:
+   **feche o RADEON** (bandeja › Sair do RADEON), abra `%APPDATA%\RADEON\config.json` no Bloco de Notas e preencha:
+   ```json
+   "n8n_url": "https://seu-n8n/webhook/radeon",
+   "n8n_segredo": "invente_um_texto_grande_e_aleatorio"
+   ```
+   Salve e abra o RADEON de novo. Com o app aberto o arquivo é regravado, por isso ele precisa estar fechado.
+4. Cole o mesmo segredo no nó *Conferir segredo* (linha `const SEGREDO = ...`).
    Assim o fluxo só aceita o que veio do seu app (o segredo vai no cabeçalho `X-RADEON-Segredo`).
+   Sem segredo (`"n8n_segredo": ""` e o nó com `COLE_O_SEGREDO_AQUI`) o fluxo aceita qualquer POST.
 5. Ligue o que quiser depois do nó *Conferir segredo*: Telegram, Google Sheets, Gmail, Discord… O campo
    `mensagem` já vem pronto em português. Use um nó **Switch** no campo `evento` para tratar cada caso.
+6. Para testar, adicione uma comissão qualquer: chega um `comissao_adicionada` no n8n.
 
 ### O que o app manda
 
@@ -43,7 +51,6 @@ Fluxos prontos para importar (no n8n: menu **⋯ › Import from File**) estão 
 
 | `evento` | quando | `dados` |
 |---|---|---|
-| `teste` | botão Testar / ao salvar a URL | `mensagem`, `atual`, `na_fila` |
 | `comissao_adicionada` | comissão nova (adicionar rápido, nova comissão ou vinda do n8n) | `comissao`, `origem` |
 | `comissao_entregue` | entregou | `comissao`, `origem`, `proxima`, `na_fila` |
 | `comissao_desfeita` | desfez a entrega | `comissao` |
@@ -51,14 +58,20 @@ Fluxos prontos para importar (no n8n: menu **⋯ › Import from File**) estão 
 | `meta_batida` | bateu a meta do dia | `dia`, `meta_horas`, `feito_horas`, `sequencia_dias` |
 | `subiu_ranking` | subiu de posição | `periodo`, `subiu` (`{"foco": {"antes": 4, "agora": 2}}`), `posicoes` |
 
-O resultado de cada envio aparece embaixo da seção do n8n em Ajustes (ex.: `erro 404` = fluxo não está ativo).
+O resultado de cada envio aparece em **Ajustes › Registro** (ex.: `o n8n respondeu erro 404` = fluxo não está ativo).
 
 ---
 
 ## 2. n8n → RADEON (criar comissão na fila)
 
-1. No RADEON: **Ranking › Meu perfil › Editar perfil › Tokens de API › + Criar token** (nome: `n8n`). Copie o token
-   (`c3d_…`) — ele só aparece uma vez.
+1. Crie um token de API (`c3d_…`). O app novo ainda não tem tela para isso, então é pela API, no PowerShell:
+   ```powershell
+   $s = 'https://radeon-ranking.onrender.com'
+   $senha = Read-Host 'Senha do RADEON'
+   $sessao = Invoke-RestMethod "$s/api/v1/sessoes" -Method Post -ContentType 'application/json' -Body (@{usuario='SEU_USUARIO'; senha=$senha; dispositivo='n8n-setup'} | ConvertTo-Json)
+   (Invoke-RestMethod "$s/api/v1/eu/tokens" -Method Post -ContentType 'application/json' -Headers @{Authorization="Bearer $($sessao.token)"} -Body '{"nome": "n8n"}').token
+   ```
+   Copie o token que aparece: ele só aparece uma vez.
 2. No n8n, importe `n8n/RADEON_nova_comissao.json` e no nó *Mandar pro RADEON* troque
    `COLE_SEU_TOKEN_c3d_AQUI` pelo token.
 3. Troque o gatilho (*Quando clicar em Test workflow*) pelo que quiser: **n8n Form**, **Discord**, **Gmail**,
@@ -91,18 +104,22 @@ Resposta `201`: `{"ok": true, "ids": [12], "pendentes": 1}`. As comissões ficam
 
 ## Onde o n8n roda × onde o servidor está
 
-O servidor do RADEON, por padrão, é **deste PC** (`http://127.0.0.1:8765`, liga sozinho quando você entra).
+O servidor do RADEON, por padrão, é o online: `https://radeon-ranking.onrender.com`. Use esse endereço no nó
+HTTP Request; funciona com qualquer n8n (local, Docker ou Cloud).
+
+Só se você trocou o servidor na tela de entrar para um servidor rodando no seu PC (`python servidor/rank_server.py`):
 
 | n8n | endereço do RADEON no nó HTTP Request |
 |---|---|
 | no mesmo PC (`npx n8n`, app desktop) | `http://127.0.0.1:8765` |
 | no Docker deste PC | `http://host.docker.internal:8765` (o servidor precisa ouvir em `0.0.0.0`: `python servidor/rank_server.py --host 0.0.0.0`) |
-| n8n Cloud / outro PC | o n8n **não enxerga** o 127.0.0.1 do seu PC: hospede a pasta `servidor` na internet com HTTPS (e troque o servidor na tela de entrar) |
+| n8n Cloud / outro PC | o n8n **não enxerga** o 127.0.0.1 do seu PC: use o servidor online |
 
 O sentido **RADEON → n8n** funciona com qualquer n8n (local ou Cloud): é o seu app que chama a URL do Webhook.
 
 ## Segurança
 
-- A URL do webhook e o segredo ficam só no `config.json` deste PC (o campo aparece com •••).
-- O token de API **não** consegue mudar perfil, senha ou apagar a conta. Apague em *Tokens de API* se vazar.
+- A URL do webhook e o segredo ficam só no `config.json` deste PC.
+- O token de API **não** consegue mudar perfil, senha ou apagar a conta. Se vazar, apague com
+  `DELETE /api/v1/eu/tokens/<id>` (a lista com os ids sai em `GET /api/v1/eu/tokens`), usando uma sessão como no passo 1.
 - Na internet, use sempre **https://**.

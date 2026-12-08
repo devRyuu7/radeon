@@ -21,7 +21,7 @@ status HTTP certo (400, 401, 403, 404, 413, 429). CORS liberado (`*`), corpo má
 | Tipo | Como pega | Pode |
 |---|---|---|
 | **sessão** | `POST /api/v1/sessoes` (login) ou ao criar a conta | tudo |
-| **token de API** (`c3d_…`) | `POST /api/v1/eu/tokens` (ou no app: Perfil › Tokens de API) | ler `/eu`, mandar stats, ranking. **Não** muda perfil/senha nem apaga a conta |
+| **token de API** (`c3d_…`) | `POST /api/v1/eu/tokens` (passo a passo em [N8N.md](N8N.md)) | ler `/eu`, mandar stats, ranking. **Não** muda perfil/senha nem apaga a conta |
 
 Login errado 10 vezes em 10 min no mesmo IP → `429`. Senhas: PBKDF2-SHA256; tokens guardados só como hash.
 
