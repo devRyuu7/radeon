@@ -11,6 +11,7 @@ const { criarAcoes } = require('./acoes');
 const { Motor } = require('./motor');
 const { criarSocial } = require('./social');
 const { criarTela } = require('./tela');
+const { criarSegundoPlano } = require('./segundo_plano');
 const { criarMini } = require('./mini');
 const { Presenca } = require('./discord');
 const { Voz } = require('./voz');
@@ -73,6 +74,7 @@ let discord = null;
 let voz = null;
 let comp = null;
 let atualizador = null;
+let segPlano = null;             // aberto com o Windows (segundo_plano.js)
 let ultimoEstado = null;
 // placar de foco: % do tempo trabalhando (vs procrastinando/parado) nos ultimos 20 min
 const FOCO_JANELA = 20 * 60, FOCO_BOM = 80;
@@ -103,6 +105,7 @@ function enviar(canal, dados) {
 
 function mostrar() {
   if (!janela) return;
+  if (segPlano && segPlano.dormindo) segPlano.acordarManual();
   if (janela.isMinimized()) janela.restore();
   janela.show();
   janela.focus();
@@ -121,7 +124,7 @@ function criarJanela() {
   });
   janela.removeMenu();
   janela.loadFile(path.join(RAIZ, 'src', 'renderer', 'index.html'));
-  janela.once('ready-to-show', () => { if (!process.argv.includes('--escondido')) janela.show(); });
+  janela.once('ready-to-show', () => { if (!(segPlano && segPlano.dormindo)) janela.show(); });
   janela.on('close', (e) => {
     if (!saindo && motor.cfg.x_minimiza) { e.preventDefault(); janela.hide(); return; }
     const [x, y] = janela.getPosition();
@@ -136,9 +139,31 @@ function criarJanela() {
   janela.webContents.on('will-navigate', (e) => e.preventDefault());
 }
 
+// ---------------- tela ao vivo: botao do topo, bandeja e overlay ligam/desligam "Transmitir minha tela"
+/** Estado para o botao do topo: ligado (ajuste), disponivel (amigos podem assistir) e quem esta assistindo agora. */
+function estadoTela() {
+  const logado = !!(social && social.conta.logado);
+  return { logado, ligado: !!motor.cfg.compartilhar_tela, disponivel: !!(social && social.podeTransmitir()),
+    espectadores: tela ? tela.espectadoresAgora() : [] };
+}
+/** Liga/desliga a transmissao (sem argumento: inverte). Desligar derruba na hora quem estiver assistindo. */
+async function alternarTela(ligar) {
+  const v = typeof ligar === 'boolean' ? ligar : !motor.cfg.compartilhar_tela;
+  await social.acoes.setSocialCfg('compartilhar_tela', v);
+  if (!v && tela) await tela.pararTransmissao('desligou');
+  dadosSujos = true;
+  return { cfg: motor.cfg, tela: estadoTela() };
+}
+
 /** Menu do overlay e da bandeja (o mesmo do app antigo). */
 function menuItens() {
   const vis = motor.cfg.overlay_visivel !== false;
+  const tl = estadoTela();
+  const n = tl.espectadores.length;
+  const itemTela = !tl.logado ? [] : [{
+    label: !tl.ligado ? 'Transmitir minha tela' : n ? `● Ao vivo · ${n} assistindo (clique para parar)` : '● Transmitindo a tela (clique para desligar)',
+    type: 'checkbox', checked: tl.ligado, click: () => alternarTela(!tl.ligado).catch((e) => motor.log('tela:', e.message)),
+  }];
   return [
     { label: 'Abrir painel', click: mostrar },
     { label: `Concluir atual  (${ATALHO.replace(/Control/, 'Ctrl')})`, click: () => motor.concluirAtual('overlay') },
@@ -147,6 +172,7 @@ function menuItens() {
     { label: '◉ Conversar com o RADEON', click: abrirConversa },
     { label: 'Instalar add-on no Blender', click: () => instalarAddon().catch((e) => mini.banner(`Erro: ${e.message}`, [], 10)) },
     { label: vis ? 'Esconder overlay' : 'Mostrar overlay', click: () => mini.acoes.setOverlay(!vis) },
+    ...itemTela,
     { type: 'separator' },
     { label: 'Sair do RADEON', click: () => { saindo = true; app.quit(); } },
   ];
@@ -162,6 +188,7 @@ function criarBandeja() {
 
 /** Aviso no canto da tela (pop-up do RADEON). Com o painel em foco, o aviso ja aparece la dentro. */
 function notificar(titulo, corpo = '', tipo = 'info', opts = {}) {
+  if (segPlano && segPlano.dormindo) return;      // aberto com o Windows: calado ate abrir um programa de trabalho
   if (!motor.cfg.notificacao_windows) return;
   if (janela && janela.isFocused() && !opts.sempre) return;
   if (mini) { mini.popup(titulo, corpo, tipo, { aoClicar: mostrar, ...opts }); return; }
@@ -450,6 +477,7 @@ function iniciarLoops() {
     st.antigoAberto = antigo;
     st.semConta = !social.conta.logado;
     st.foco = placarFoco(st);
+    st.tela = estadoTela();
     ultimoEstado = st;
     enviar('estado', st);
     mini.enviarEstado(st);
@@ -518,14 +546,33 @@ app.whenReady().then(() => {
   Object.assign(ACOES, social.acoes);
   tela = criarTela({
     api: () => social.conta.api(), logado: () => social.conta.logado, servidor: () => social.conta.servidor,
-    podeTransmitir: () => social.podeTransmitir(), blenderNaFrente: () => social.blenderNaFrente(),
+    podeTransmitir: () => social.podeTransmitir(),
     amigos: () => social.listaAmigos(), cfg: () => motor.cfg, setCfg: (k, v) => motor.setCfg(k, v),
-    hwndEmFoco: () => win.hwndEmFoco(), log: (...m) => motor.log(...m), icone: ICONE,
+    log: (...m) => motor.log(...m), icone: ICONE,
     avisar: (titulo, texto) => notificar(titulo, texto, 'info', { seg: 8, tag: 'tela', sempre: true }),
   });
   Object.assign(ACOES, tela.acoes);
+  ACOES.alternarTela = (ligar) => alternarTela(ligar);       // botao do topo (true/false; outra coisa = inverte)
+  // abre com o Windows escondido e so acorda (mostra a janela e fala) quando abrir Blender, ZBrush ou Substance Painter
+  segPlano = criarSegundoPlano({ app, ligado: () => motor.cfg.iniciar_com_windows !== false,
+    janelaEmFoco: () => win.janelaEmFoco(),
+    log: (...m) => { motor.log(...m); if (process.env.RADEON_SEGUNDO_PLANO_TESTE) console.log('[segundo plano]', ...m); },
+    aoAcordar: (motivo) => {
+      if (janela && !janela.isDestroyed() && !janela.isVisible()) janela.showInactive();
+      if (mini && motor.cfg.overlay_visivel !== false) mini.mostrarOverlay(true);
+      if (!/bandeja/.test(motivo)) setTimeout(() => comp.boasVindas(), 1500);
+    } });
+  if ((!TESTE && !process.env.C3D_DATA_DIR && !process.env.RADEON_PRINTS) || process.env.RADEON_SEGUNDO_PLANO_TESTE) segPlano.iniciar();
+  else segPlano.parar();
+  const setCfgBase = ACOES.setCfg;
+  ACOES.setCfg = (k, v) => { const r = setCfgBase(k, v); if (k === 'iniciar_com_windows') segPlano.aplicarLogin(); return r; };
   criarJanela();
-  mini = criarMini({ motor, menuItens });
+  mini = criarMini({ motor, menuItens, dormindo: () => segPlano.dormindo });
+  // enquanto dorme, nada de pop-up nem voz
+  const popupBase = mini.popup;
+  mini.popup = (...a) => (segPlano.dormindo ? undefined : popupBase(...a));
+  const dizerBase = comp.dizer.bind(comp);
+  comp.dizer = (...a) => (segPlano.dormindo ? undefined : dizerBase(...a));
   Object.assign(ACOES, mini.acoes);
   ligarMotor();
   criarBandeja();
@@ -548,7 +595,7 @@ app.whenReady().then(() => {
   loops.push(setInterval(() => conferirAtualizacao(false), Math.max(5, Math.min(10, Number(ATT.verificar_a_cada_min) || 10)) * 60000));
   if (social.conta.logado) {
     social.conta.api().eu().then((p) => comp.definirDono(p)).catch(() => comp.definirDono({}))
-      .finally(() => setTimeout(() => comp.boasVindas(), 2500));
+      .finally(() => setTimeout(() => { if (!segPlano.dormindo) comp.boasVindas(); }, 2500));
   }
   janela.setOpacity(Math.max(60, Math.min(100, Number(motor.cfg.janela_opacidade) || 100)) / 100);
   powerMonitor.on('suspend', () => motor.fechar());
@@ -603,6 +650,7 @@ async function tirarPrints(pasta) {
 app.on('second-instance', mostrar);
 app.on('before-quit', (e) => {
   saindo = true;
+  if (segPlano) segPlano.parar();
   if (social && !social._parou) {      // avisa o servidor e o Discord antes de fechar (no max 2,5 s)
     e.preventDefault();
     social._parou = true;

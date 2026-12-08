@@ -9,6 +9,13 @@ const LARG_OV = 342;          // 330 + margem da sombra
 const LARG_PILULA = 190;      // ilha recolhida no canto
 const LARG_PP = 404;
 
+/** So mexe na janela se o tamanho/posicao mudou de verdade (cada SetWindowPos numa janela no topo atrapalha o Alt+Tab). */
+function mudarBounds(w, b) {
+  const a = w.getBounds();
+  if (a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height) return;
+  w.setBounds(b);
+}
+
 function janelinha(arquivo, opts) {
   const w = new BrowserWindow({
     frame: false, transparent: true, resizable: false, movable: true, minimizable: false, maximizable: false,
@@ -17,8 +24,9 @@ function janelinha(arquivo, opts) {
       backgroundThrottling: false },
     ...opts,
   });
-  w.setAlwaysOnTop(true, 'screen-saver');
-  w.setVisibleOnAllWorkspaces(true);
+  // nivel normal de "sempre no topo": o 'screen-saver' brigava com o seletor do Alt+Tab do Windows (relatos de Alt+Tab
+  // travando); e nada de reafirmar o topo a toda hora, so quando a janelinha volta a aparecer
+  w.setAlwaysOnTop(true);
   w.removeMenu();
   w.loadFile(path.join(RAIZ, 'src', 'renderer', 'mini', arquivo));
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -47,12 +55,13 @@ function criarMini(ctx) {
   function criarOverlay() {
     const { x, y } = posInicial();
     ov = janelinha('overlay.html', { width: ovLarg, height: ovAltura, x: x + LARG_OV - ovLarg, y, title: 'RADEON - overlay' });
-    ov.once('ready-to-show', () => { if (motor.cfg.overlay_visivel !== false) ov.showInactive(); });
+    // aberto com o Windows e ainda dormindo: a ilha so aparece quando o RADEON acordar
+    ov.once('ready-to-show', () => { if (motor.cfg.overlay_visivel !== false && !(ctx.dormindo && ctx.dormindo())) ov.showInactive(); });
     ov.on('closed', () => { ov = null; });
   }
   function mostrarOverlay(v) {
     if (!ov) return;
-    if (v) { ov.showInactive(); ov.setAlwaysOnTop(true, 'screen-saver'); } else ov.hide();
+    if (v) { if (!ov.isVisible()) { ov.showInactive(); ov.setAlwaysOnTop(true); } } else ov.hide();
   }
   function recentralizar() {
     motor.cfg.overlay_pos = null; motor.salvarCfg();
@@ -81,9 +90,8 @@ function criarMini(ctx) {
     const a = screen.getPrimaryDisplay().workArea;
     if (!h) { pp.hide(); return; }
     h = Math.min(Math.ceil(h), a.height - 20);
-    pp.setBounds({ x: a.x + a.width - LARG_PP - 6, y: a.y + a.height - h - 6, width: LARG_PP, height: h });
-    if (!pp.isVisible()) pp.showInactive();
-    pp.setAlwaysOnTop(true, 'screen-saver');
+    mudarBounds(pp, { x: a.x + a.width - LARG_PP - 6, y: a.y + a.height - h - 6, width: LARG_PP, height: h });
+    if (!pp.isVisible()) { pp.showInactive(); pp.setAlwaysOnTop(true); }
   }
   /**
    * botoes: [[texto, nomeDaAcao, [args], primario], ...]  (a acao roda no processo principal)
@@ -101,7 +109,7 @@ function criarMini(ctx) {
   const acoes = {
     overlayTamanho: (h) => {
       ovAltura = Math.max(60, Math.min(600, Math.ceil(h)));
-      if (ov) { const [x, y] = ov.getPosition(); ov.setBounds({ x, y, width: ovLarg, height: ovAltura }); }
+      if (ov) { const [x, y] = ov.getPosition(); mudarBounds(ov, { x, y, width: ovLarg, height: ovAltura }); }
     },
     // 'canto' (pilula) ou 'aberta': a borda direita fica parada, entao ela cresce/encolhe pro lado de dentro
     overlayModo: (modo) => {

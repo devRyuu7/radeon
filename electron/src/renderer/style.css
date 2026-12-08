@@ -84,6 +84,21 @@ b { font-weight: 700; }
 .ao-vivo.distraido { color: var(--acc-claro); border-color: var(--acc); background: var(--acc-fundo); animation: treme .5s 2; }
 .ao-vivo.antigo { color: var(--ouro); border-color: rgba(255, 204, 51, .5); }
 @keyframes pisca { 50% { opacity: .25; } }
+/* botao da tela ao vivo no topo (todas as abas): desligado / transmitindo (amigos podem ver) / ao vivo (alguem vendo) */
+.tela-topo {
+  display: flex; align-items: center; gap: 8px; padding: 4px 12px; font: 700 10px var(--f-tit); letter-spacing: 1px;
+  border: 1px solid var(--linha); color: var(--mudo); background: transparent; cursor: pointer; transition: all .3s var(--ease);
+}
+.tela-topo.escondido { display: none; }
+.tela-topo i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid currentColor; display: block; }
+.tela-topo:hover { color: var(--txt); border-color: var(--mudo); }
+.tela-topo.disponivel { color: var(--acc-claro); border-color: rgba(255, 31, 61, .45); }
+.tela-topo.disponivel i { background: currentColor; }
+.tela-topo.disponivel:hover { background: var(--acc-fundo); }
+.tela-topo.pausada { color: var(--laranja); border-color: rgba(255, 159, 26, .45); }
+.tela-topo.vivo { color: #fff; background: var(--acc); border-color: var(--acc); box-shadow: 0 0 14px rgba(255, 31, 61, .45); }
+.tela-topo.vivo i { background: #fff; border-color: #fff; animation: pisca 1.2s ease-in-out infinite; }
+.tela-topo.vivo:hover { background: var(--acc-claro); }
 @keyframes treme { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 
 /* ---------------- corpo */

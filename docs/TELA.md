@@ -1,6 +1,6 @@
 # Tela ao vivo do RADEON (sem Crystal)
 
-Transmissão da janela do Blender de um RADEON para o RADEON dos amigos, até 60 fps, feita dentro do app.
+Transmissão da **tela inteira** (todos os monitores, lado a lado) de um RADEON para o RADEON dos amigos, até 60 fps, feita dentro do app.
 
 - **Vídeo:** WebRTC do Chromium (Electron). Captura, compressão (placa de vídeo quando der) e envio rodam no PC.
   O vídeo vai **direto de PC para PC**. Só passa por um servidor de retransmissão (TURN) quando a rede bloqueia a
@@ -58,16 +58,50 @@ Nada é gravado no banco: as mensagens ficam numa fila na memória por destinat�
 
 ## Fluxo no app
 
-1. Quem transmite liga **Transmitir minha tela** (aba Amigos). Com o Blender na frente, a presença manda
-   `tela: true, tela_v: 2`. **Nada é capturado** até alguém pedir para assistir.
+1. Quem transmite liga **Transmitir minha tela** (botão no topo do app, aba Amigos ou menu da bandeja). Ligado,
+   logado e não invisível, a presença manda `tela: true, tela_v: 2` (não depende mais do Blender estar na frente).
+   **Nada é capturado** até alguém pedir para assistir.
 2. Quem assiste clica em **● Ver tela ao vivo**: abre a janela de assistir, que manda `pedido` (com a qualidade escolhida).
-3. Quem transmite confere se é amigo, captura **só a janela do Blender** (`desktopCapturer`, até 60 fps,
-   `contentHint = 'motion'`), cria uma conexão por espectador (máx. 3), manda `oferta`; troca `resposta` e `ice`.
+3. Quem transmite confere se é amigo e captura **a tela inteira**: `desktopCapturer.getSources({types: ['screen']})`
+   dá uma fonte por monitor; elas são casadas com `screen.getAllDisplays()` (`display_id` = `display.id`) e ordenadas
+   da esquerda para a direita. Cria uma conexão por espectador (máx. 3), manda `oferta`; troca `resposta` e `ice`.
+   O pop-up "@fulano está vendo sua tela" aparece e o botão do topo fica vermelho, **● AO VIVO · N** (clicar desliga
+   e derruba todo mundo na hora).
 4. Envio com `maxFramerate` 60, `degradationPreference = 'maintain-framerate'` (internet apertou: cai a resolução,
-   não os FPS), e preferência por H.264 (compressão pela placa) > VP9 > VP8.
-5. Acaba com `fim` (espectador fechou, Blender fechou, desligou a transmissão).
+   não os FPS), `contentHint = 'motion'` e preferência por H.264 (compressão pela placa) > VP9 > VP8.
+5. Acaba com `fim` (espectador fechou, desligou a transmissão, a captura acabou). Saiu o último espectador: a janela
+   que transmite fecha em 3 s e a captura para.
+
+### Vários monitores (quadro composto)
+
+- **1 monitor:** a trilha da captura vai direto para o WebRTC, cabendo na caixa da qualidade (1920×1080 em 720p60 =
+  1280×720), exatamente como era com a janela do Blender.
+- **2+ monitores:** cada monitor é capturado já reduzido para o tamanho que ocupa no quadro e desenhado num canvas,
+  lado a lado (largura = soma dos monitores, **sem margem**; altura = a do monitor mais alto, os mais baixos ficam
+  centralizados). O canvas vira **uma trilha só** (`MediaStreamTrackProcessor` → canvas → `MediaStreamTrackGenerator`;
+  sem isso, `<video>` + `canvas.captureStream`), então há um encoder só. Cada quadro recebido é desenhado e fechado na
+  hora (segurar `VideoFrame` trava o capturador); o quadro composto sai quando algo mudou, no máximo `fps` vezes por
+  segundo e no mínimo 1 vez por segundo.
+- A qualidade vira **orçamento de pixels**: 720p60 = 1280×720 px no total, 1080p60/1080p30 = 1920×1080 px. O quadro é
+  reduzido por igual até caber (lados pares). Ex.: 2×1080p em 720p60 → 1810×508; 3×1080p em 1080p60 → 3324×622.
+  A redução por espectador (`scaleResolutionDownBy`) também usa a raiz da razão de pixels.
+- A `oferta` leva `layout`: a posição de cada monitor no quadro em frações (`[{x, y, l, a}]`, 0..1). Quem assiste
+  valida e usa para o zoom num monitor (**Todos | 1 | 2 | 3**, teclas 0–9) com CSS `object-view-box`.
+- Monitor entrou/saiu/mudou de resolução com gente assistindo (`screen` `display-added/removed/metrics-changed`, ou
+  a trilha de um monitor acabou): a lista é refeita. Mesmo layout → `replaceTrack` sem renegociar; layout diferente →
+  oferta nova para cada espectador. Sem monitor nenhum → `fim` com motivo `erro`.
+
+### Janela de assistir
+
+- Quando o vídeo chega (ou muda a resolução, ou o zoom troca de monitor) a página manda a proporção para o processo
+  principal, que faz `setAspectRatio` e ajusta a janela dentro da área útil do monitor (sem faixa preta sobrando;
+  redimensionar na mão mantém a proporção).
+- **Preencher** (padrão, `object-fit: cover`, sem borda, corta as pontas se a proporção não bater, ex. tela cheia) ou
+  **Ajustar** (`contain`, imagem inteira). Botão na barra ou tecla F; fica salvo em `tela_preencher`.
 
 ### Qualidades
+
+Com 1 monitor a resolução é a caixa máxima; com vários, é o total de pixels do quadro composto.
 
 | Nome | Resolução máx. | FPS | Bitrate máx. |
 |---|---|---|---|

@@ -46,22 +46,11 @@
        ${criar ? '<div class="campo"><label>Repita a senha</label><input type="password" name="senha2"></div>' : ''}
        <button class="btn primario largo grande" id="g-ok">${criar ? 'Criar conta' : 'Entrar'}</button>
        ${criar ? '' : '<a class="g-link" id="g-esqueci">Esqueci minha senha</a>'}`,
-      `<div class="gate-pe"><span>servidor · <b id="g-serv"></b></span><a class="g-link" id="g-trocar">trocar</a></div>`);
-    R.acao('conta').then((c) => { R.$('#g-serv').textContent = c.servidor; });
+      '');
     if (msg) erro(msg);
     R.$$('.g-modo button', gate).forEach((b) => { b.onclick = () => R.mostrarLogin(b.dataset.m); });
     const esq = R.$('#g-esqueci');
     if (esq) esq.onclick = () => erro('Recuperar a senha pelo e-mail está em desenvolvimento. Em breve!', true);
-    R.$('#g-trocar').onclick = async () => {
-      const atual = R.$('#g-serv').textContent;
-      R.modal(`<h3>Servidor da conta</h3><div class="campo"><label>Endereço</label><input type="text" name="s" value="${R.esc(atual)}"></div>
-        <div class="bts"><button class="btn" data-n>Cancelar</button><button class="btn primario" data-s>Salvar</button></div>`, (cx, fechar) => {
-        cx.querySelector('[data-n]').onclick = fechar;
-        cx.querySelector('[data-s]').onclick = async () => {
-          try { R.$('#g-serv').textContent = await R.acao('trocarServidor', cx.querySelector('[name=s]').value); fechar(); } catch (e) { R.erro(e); }
-        };
-      });
-    };
     const enviar = () => rodar('#g-ok', async () => {
       const u = val('usuario'), s = gate.querySelector('[name=senha]').value;
       if (!u || !s) throw new Error('Preencha usuário e senha.');

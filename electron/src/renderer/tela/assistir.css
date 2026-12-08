@@ -24,12 +24,15 @@ body.vivo .aovivo { background: var(--acc); box-shadow: 0 0 10px var(--acc); ani
 .hud b.bom { color: var(--verde); } .hud b.medio { color: var(--laranja); } .hud b.ruim { color: var(--acc-claro); }
 .dir { margin-left: auto; display: flex; gap: 8px; align-items: center; }
 .segm { display: flex; }
+.segm[hidden] { display: none; }
+#mons { margin-right: 6px; }
 .segm button, .btn { border: 1px solid var(--linha); background: rgba(24, 24, 26, .8); color: var(--mudo); padding: 6px 10px; cursor: pointer;
   font: 700 10px var(--f-tit); letter-spacing: 1px; text-transform: uppercase; transition: all .2s; }
 .segm button { margin-left: -1px; }
 .segm button.limitado { opacity: .5; }
 .segm button.on { background: var(--acc-fundo); border-color: var(--acc); color: var(--acc-claro); position: relative; z-index: 1; }
 .btn:hover, .segm button:hover { color: var(--txt); }
+.btn.on { color: var(--acc-claro); border-color: var(--acc); background: var(--acc-fundo); }
 .btn.primario { background: var(--acc); border-color: var(--acc); color: #fff; padding: 9px 16px; }
 #cheia { font-size: 14px; padding: 4px 10px; }
 .estado { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;

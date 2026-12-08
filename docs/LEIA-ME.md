@@ -76,6 +76,8 @@ instalar o add-on, mostrar/esconder o overlay e **Sair do RADEON**.
   Não roubam o foco do Blender e pausam com o mouse em cima. Liga/desliga e **Testar pop-up** em Ajustes.
 - **Sons:** entregar, meta batida, pausou por ócio, voltou a contar, comissão adicionada. Volume em Ajustes.
 - **O X só minimiza** (Ajustes): fechar a janela deixa o RADEON na bandeja contando.
+- **Abrir junto com o Windows** (Ajustes, vem ligado): o RADEON abre escondido na bandeja quando o PC liga e fica
+  calado; só aparece e fala quando você abre o Blender, o ZBrush ou o Substance Painter (ou clica no ícone da bandeja).
 
 ## Como o timer funciona
 
@@ -145,9 +147,14 @@ mas não é garantido. Para esses, use a **pasta de entregas** ou **Marcar como 
 
 - Mande e aceite pedidos de amizade, veja quem está online e o que cada um está fazendo, ao vivo.
 - Aviso quando um amigo fica online (dá para desligar).
-- **Transmitir minha tela:** só para amigos, só se você ligar, e só a janela do Blender (só enquanto ele está na frente).
+- **Transmitir minha tela:** só para amigos e só se você ligar. Mostra a **tela inteira**: com 2, 3 ou mais monitores,
+  o amigo vê todos lado a lado (e pode dar zoom num monitor só: botões **Todos | 1 | 2…** ou teclas 0–9).
+  Liga e desliga no botão **TRANSMITIR TELA** no topo do RADEON (em qualquer aba), em Amigos › Transmitir minha tela
+  ou no menu da bandeja. Ligado, o botão mostra **● TRANSMITINDO**; com alguém assistindo fica vermelho,
+  **● AO VIVO · N**, e um pop-up avisa quem entrou. Clicar nele para tudo e desliga. Invisível = ninguém assiste.
   Nada é capturado até um amigo pedir para assistir. Quem é seu amigo vê o botão **● Ver tela ao vivo** e assiste
-  dentro do próprio RADEON, até 60 fps, vendo ping, FPS, resolução e se a conexão é direta ou retransmitida.
+  dentro do próprio RADEON, até 60 fps, vendo ping, FPS, resolução e se a conexão é direta ou retransmitida. A janela
+  de assistir se ajusta à proporção da imagem (sem faixa preta) e tem **Preencher / Ajustar** (tecla F).
   O vídeo vai direto do seu PC para o do amigo. Você escolhe a qualidade máxima (720p60, 1080p60 ou 1080p30) e a
   rota (automática = a de menor ping). Detalhes técnicos em [TELA.md](TELA.md).
 

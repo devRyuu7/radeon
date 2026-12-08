@@ -17,4 +17,5 @@ contextBridge.exposeInMainWorld('radeonTela', {
   evento: (nome, dados) => ipcRenderer.invoke('tela:evento', String(nome), dados === undefined ? null : dados),
   onSinal: (fn) => ouvir('tela:sinal', fn),
   onTeto: (fn) => ouvir('tela:teto', fn),
+  onMonitores: (fn) => ouvir('tela:monitores', fn),        // so a janela que transmite recebe (monitor entrou/saiu)
 });

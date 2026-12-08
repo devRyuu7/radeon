@@ -1,9 +1,12 @@
 // Teste da tela ao vivo (RADEON_TELA_TESTE=1): transmissor e espectador no mesmo processo, sinais trocados aqui
-// dentro (sem servidor, sem login). Captura uma janela animada a 60 fps (ou o Blender com RADEON_TELA_FONTE=blender),
-// assiste por ~10 s em 720p60, grava tela_teste.json + tela_teste.png e fecha.
+// dentro (sem servidor, sem login). Captura a TELA INTEIRA (todos os monitores, como no app), com uma janela animada
+// a 60 fps aberta por cima para ter movimento; assiste por ~10 s, grava tela_teste.json + tela_teste.png e fecha.
+//   RADEON_TELA_MONITORES=N  finge N monitores repetindo os de verdade (testa o quadro composto num PC com 1 monitor)
+//   RADEON_TELA_FONTE=janela captura so a janela animada (como era antes) | RADEON_TELA_ANIMADA=0 sem a janela animada
+//   RADEON_TELA_QUALIDADE=720p60|1080p60|1080p30
 'use strict';
 
-const { app, desktopCapturer } = require('electron');
+const { app, desktopCapturer, screen } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const L = require('./tela_logica');
@@ -20,11 +23,8 @@ async function rodar(pasta, icone) {
     gpu: app.getGPUFeatureStatus() };
   try {
     let fonte = null, animada = null;
-    const fontes = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 0, height: 0 } });
-    resultado.janelasVisiveis = fontes.map((f) => f.name).slice(0, 30);
-    const pedida = process.env.RADEON_TELA_FONTE;
-    if (pedida) fonte = fontes.find((f) => f.name.toLowerCase().includes(pedida.toLowerCase())) || null;
-    if (!fonte) {
+    const soJanela = process.env.RADEON_TELA_FONTE === 'janela';
+    if (soJanela || process.env.RADEON_TELA_ANIMADA !== '0') {
       // janela animada num processo separado (igual ao Blender: outro programa); o Chromium captura janela do
       // proprio processo por outro caminho, que nao serve para medir
       const script = path.join(__dirname, '..', '..', 'test', 'tela_janela_animada.js');
@@ -35,19 +35,29 @@ async function rodar(pasta, icone) {
         todas = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 0, height: 0 } });
         fonte = todas.find((f) => f.name === 'RADEON teste animado') || null;
       }
-      if (fonte) {
-        await espera(800);
-        // confere o mesmo caminho do Blender: achar a fonte pelo HWND
-        resultado.hwnd = L.hwndDaFonte(fonte.id);
-        resultado.achouPeloHwnd = L.acharFonte(todas, resultado.hwnd, /^$a/) === fonte;
-      }
+      if (fonte) await espera(800);
     }
-    if (!fonte) throw new Error('nenhuma janela para capturar');
-    resultado.fonte = { id: fonte.id, nome: fonte.name };
-    log(`capturando "${fonte.name}" (${fonte.id})`);
+    let monitores;
+    if (soJanela) {
+      if (!fonte) throw new Error('nenhuma janela para capturar');
+      monitores = [{ id: fonte.id, nome: fonte.name, largura: 1280, altura: 720, x: 0, y: 0 }];
+    } else {
+      // igual ao app: fontes 'screen' casadas com os displays e ordenadas da esquerda para a direita
+      const telas = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } });
+      const reais = L.ordenarMonitores(telas, screen.getAllDisplays());
+      resultado.monitoresReais = reais;
+      const n = Math.max(1, Math.min(6, Number(process.env.RADEON_TELA_MONITORES) || reais.length));
+      monitores = Array.from({ length: n }, (_, i) => ({ ...reais[i % reais.length], x: i }));     // repetidos = monitores fingidos
+    }
+    if (!monitores.length) throw new Error('nenhum monitor para capturar');
+    resultado.monitores = monitores;
+    resultado.layout = L.layoutComposto(monitores, process.env.RADEON_TELA_QUALIDADE || '720p60');
+    log(`capturando ${monitores.length} fonte(s): ${monitores.map((m) => `${m.id} ${m.largura}x${m.altura}`).join(', ')}`
+      + ` -> quadro ${resultado.layout.largura}x${resultado.layout.altura}`);
 
     const cfg = { tela_qualidade: process.env.RADEON_TELA_QUALIDADE || '720p60', tela_rota: 'auto' };
-    const base = { fonte: async () => fonte, logado: () => true, cfg: () => cfg, setCfg: (k, v) => { cfg[k] = v; }, hwndEmFoco: () => '', icone };
+    const base = { monitores: async () => monitores, logado: () => true, cfg: () => cfg, setCfg: (k, v) => { cfg[k] = v; }, icone,
+      compor: process.env.RADEON_TELA_COMPOR === '1' };
     let tela, telaVer, quemVer;
     const servidor = process.env.RADEON_TELA_SERVIDOR;
     if (servidor) {
@@ -60,16 +70,16 @@ async function rodar(pasta, icone) {
       await apiA.adicionarAmigo(`ver_${suf}`); await apiB.aceitarAmigo(`tx_${suf}`);
       await apiA.presenca('online', { tela: true, tela_v: 2 });
       const amigosDe = (a) => async () => (await a.amigos()).amigos || [];
-      tela = criarTela({ ...base, api: () => apiA, servidor: () => servidor, podeTransmitir: () => true, blenderNaFrente: () => true,
+      tela = criarTela({ ...base, api: () => apiA, servidor: () => servidor, podeTransmitir: () => true,
         amigos: amigosDe(apiA), log: (...m) => log('[tx]', ...m) });
-      telaVer = criarTela({ ...base, api: () => apiB, servidor: () => servidor, podeTransmitir: () => false, blenderNaFrente: () => false,
+      telaVer = criarTela({ ...base, api: () => apiB, servidor: () => servidor, podeTransmitir: () => false,
         amigos: amigosDe(apiB), log: (...m) => log('[ver]', ...m) });
       quemVer = `tx_${suf}`;
       resultado.modo = `servidor ${servidor}`;
       await espera(1500);                                  // a bomba de quem transmite ja esta ouvindo
     } else {
       tela = telaVer = criarTela({ ...base, loopback: true, api: () => null, servidor: () => '', podeTransmitir: () => true,
-        blenderNaFrente: () => false, amigos: async () => [{ usuario: 'teste', nome: 'Teste', tela: true, tela_v: 2 }], log });
+        amigos: async () => [{ usuario: 'teste', nome: 'Teste', tela: true, tela_v: 2 }], log });
       quemVer = 'teste';
       resultado.modo = 'loopback (sinais dentro do processo)';
     }
@@ -105,8 +115,22 @@ async function rodar(pasta, icone) {
     if (esp.janela && !esp.janela.isDestroyed()) {
       esp.janela.webContents.sendInputEvent({ type: 'mouseMove', x: 300, y: 300 });     // mostra a barra com o HUD
       await espera(400);
+      resultado.janelaAssistir = esp.janela.getContentBounds();     // deve estar na proporcao do video (sem preto sobrando)
+      resultado.videoFit = await esp.janela.webContents.executeJavaScript("getComputedStyle(document.getElementById('video')).objectFit");
       const img = await esp.janela.webContents.capturePage();
       fs.writeFileSync(path.join(saida, 'tela_teste.png'), img.toPNG());
+      if (monitores.length > 1) {                       // zoom no monitor 2 (tecla "2") e print de novo
+        resultado.botoesMonitores = await esp.janela.webContents.executeJavaScript(
+          "[...document.querySelectorAll('#mons button')].map((b) => b.textContent)");
+        esp.janela.webContents.sendInputEvent({ type: 'keyDown', keyCode: '2' });
+        esp.janela.webContents.sendInputEvent({ type: 'char', keyCode: '2' });
+        esp.janela.webContents.sendInputEvent({ type: 'keyUp', keyCode: '2' });
+        await espera(400);
+        await espera(300);
+        resultado.janelaMonitor2 = esp.janela.getContentBounds();
+        resultado.viewBoxMonitor2 = await esp.janela.webContents.executeJavaScript("document.getElementById('video').style.objectViewBox");
+        fs.writeFileSync(path.join(saida, 'tela_teste_monitor2.png'), (await esp.janela.webContents.capturePage()).toPNG());
+      }
     }
     await tela.parar();
     if (telaVer !== tela) await telaVer.parar();

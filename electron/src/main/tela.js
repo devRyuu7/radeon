@@ -1,9 +1,10 @@
 // Tela ao vivo do RADEON (WebRTC, sem Crystal) no processo principal: bomba de sinais (long-poll no servidor),
-// janela escondida que transmite o Blender (uma conexao por espectador, max. 3) e janelas de assistir.
+// janela escondida que transmite a tela inteira (todos os monitores lado a lado; uma conexao por espectador, max. 3)
+// e janelas de assistir.
 // O video vai direto de PC para PC; o servidor so troca oferta/resposta/candidatos entre amigos. Ver docs/TELA.md.
 'use strict';
 
-const { BrowserWindow, ipcMain, desktopCapturer, session } = require('electron');
+const { BrowserWindow, ipcMain, desktopCapturer, session, screen } = require('electron');
 const path = require('path');
 const crypto = require('crypto');
 const L = require('./tela_logica');
@@ -15,7 +16,7 @@ const PARTICAO = 'radeon-tela';
 const ESPERA_S = 20;              // long-poll
 const ICE_CACHE_MS = 5 * 60 * 1000;
 const MAX_DADOS = 60 * 1024;
-const CAPTURA = ['display-capture', 'media'];      // o Electron pede captura de janela como 'display-capture'
+const CAPTURA = ['display-capture', 'media'];      // o Electron pede captura de tela como 'display-capture'
 
 const novaSessao = () => crypto.randomBytes(12).toString('base64url');
 const vivo = (w) => w && !w.isDestroyed();
@@ -63,18 +64,19 @@ function registrar() {
 
 /**
  * @param {object} d dependencias
- *  api() -> Api da sessao | logado() | podeTransmitir() | blenderNaFrente() | amigos() -> Promise<[{usuario,nome,tela,tela_v}]>
- *  cfg() -> cfg do motor | setCfg(k, v) | hwndEmFoco() -> 'HWND' | servidor() -> url base | log(...)
- *  avisar(titulo, texto) (pop-up quando alguem comeca a assistir) | icone | loopback (teste: sinais ficam no proprio processo) | fonte (teste: async () => fonte do desktopCapturer)
+ *  api() -> Api da sessao | logado() | podeTransmitir() | amigos() -> Promise<[{usuario,nome,tela,tela_v}]>
+ *  cfg() -> cfg do motor | setCfg(k, v) | servidor() -> url base | log(...)
+ *  avisar(titulo, texto) (pop-up quando alguem comeca a assistir) | icone | loopback (teste: sinais ficam no proprio processo)
+ *  monitores (teste: async () => [{id, nome, largura, altura, x, y}] no lugar dos monitores de verdade) | compor (teste: compoe mesmo com 1 monitor)
  */
 function criarTela(d) {
   const log = (...m) => { try { d.log(...m); } catch (_) { /* ok */ } };
   const espectadores = new Map();   // webContents.id -> {janela, sessao, para, nome, qualidade, stats}
   const assistindo = new Map();     // sessao -> usuario que eu assisto
   const transmitindo = new Map();   // sessao -> usuario que me assiste
-  const tx = { janela: null, pronto: false, fila: [], fonte: null, stats: null, fechar: null };
+  const tx = { janela: null, pronto: false, fila: [], monitores: null, stats: null, fechar: null, reenum: null };
   const bomba = { rodando: false, desde: 0, vistos: new Set(), ordem: [], abort: null, erros: 0 };
-  let hwndBlender = '', iceCache = null, iceProm = null, parado = false;
+  let iceCache = null, iceProm = null, parado = false;
 
   const ehTx = (wc) => !!(wc && vivo(tx.janela) && wc.id === tx.janela.webContents.id);
 
@@ -105,7 +107,7 @@ function criarTela(d) {
 
   // ---------------------------------------------------------------- bomba (long-poll)
   const precisaBomba = () => !parado && !d.loopback && d.logado()
-    && (espectadores.size > 0 || transmitindo.size > 0 || (d.podeTransmitir() && d.blenderNaFrente()));
+    && (espectadores.size > 0 || transmitindo.size > 0 || d.podeTransmitir());
   async function rodarBomba() {
     if (bomba.rodando) return;
     bomba.rodando = true;
@@ -159,12 +161,33 @@ function criarTela(d) {
     tx.janela.webContents.send('tela:sinal', msg);
   }
 
-  // ---------------------------------------------------------------- transmitir
-  async function fonteBlender() {
-    if (d.fonte) return d.fonte();
-    const fontes = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 0, height: 0 }, fetchWindowIcons: false });
-    return L.acharFonte(fontes, hwndBlender);
+  // ---------------------------------------------------------------- transmitir (tela inteira: todos os monitores)
+  /** Monitores para capturar, da esquerda para a direita: [{id ('screen:...'), nome, largura, altura (pixels reais), x, y}]. */
+  async function monitoresTela() {
+    if (d.monitores) return d.monitores();
+    const fontes = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 }, fetchWindowIcons: false });
+    return L.ordenarMonitores(fontes, screen.getAllDisplays());
   }
+  const assinatura = (ms) => JSON.stringify((ms || []).map((m) => [m.id, m.largura, m.altura, m.x, m.y]));
+
+  /** Monitor entrou/saiu/mudou de tamanho com gente assistindo: a janela que transmite remonta o quadro. */
+  async function reenumerar(motivo) {
+    tx.reenum = null;
+    if (!vivo(tx.janela) || !transmitindo.size) return;
+    let novos = [];
+    try { novos = await monitoresTela(); } catch (e) { log('tela: não consegui listar os monitores:', e.message); }
+    if (!novos.length) { log('tela: nenhum monitor para capturar.'); pararTransmissao('erro'); return; }
+    if (assinatura(novos) === assinatura(tx.monitores)) {
+      if (motivo === 'captura') { log('tela: a captura da tela acabou.'); pararTransmissao('parou'); }   // acabou sem monitor mudar
+      return;
+    }
+    log(`tela: monitores mudaram (${novos.length}): remontando a transmissão.`);
+    tx.monitores = novos;
+    if (tx.pronto) tx.janela.webContents.send('tela:monitores', novos);
+  }
+  const aoMudarMonitores = () => { if (tx.reenum) clearTimeout(tx.reenum); tx.reenum = setTimeout(() => reenumerar('monitores'), 800); };
+  const EVENTOS_TELA = ['display-added', 'display-removed', 'display-metrics-changed'];
+  try { for (const ev of EVENTOS_TELA) screen.on(ev, aoMudarMonitores); } catch (_) { /* sem screen (teste) */ }
 
   async function aoPedido(s, novo) {
     let amigo = false;
@@ -174,28 +197,31 @@ function criarTela(d) {
       paraTx({ sessao: s.sessao, de: s.de, tipo: 'pedido', dados: { qualidade } });
       return;
     }
-    let fonte = null;
+    let monitores = null;
     const pode = d.podeTransmitir();
     if (amigo && pode && transmitindo.size < L.MAX_ESPECTADORES) {
-      try { fonte = tx.fonte && vivo(tx.janela) ? tx.fonte : await fonteBlender(); } catch (_) { fonte = null; }
+      try { monitores = tx.monitores && vivo(tx.janela) ? tx.monitores : await monitoresTela(); } catch (_) { monitores = null; }
     }
-    const dec = L.decidirPedido({ amigo, podeTransmitir: pode, temFonte: !!fonte, espectadores: transmitindo.size });
+    const dec = L.decidirPedido({ amigo, podeTransmitir: pode, temFonte: !!(monitores && monitores.length), espectadores: transmitindo.size });
     if (!dec.ok) {
       log(`tela: pedido de @${s.de} recusado (${dec.motivo}).`);
       if (amigo || d.loopback) enviarSinal('transmissor', s.de, s.sessao, 'recusa', { motivo: dec.motivo });
       return;
     }
     transmitindo.set(s.sessao, s.de);
-    garantirTx(fonte);
-    log(`tela: @${s.de} começou a assistir (${qualidade}).`);
-    if (d.avisar) d.avisar(`@${s.de} está vendo sua tela`, 'Só a janela do Blender aparece. Desligue em Amigos › Transmitir minha tela.');
+    garantirTx(monitores);
+    log(`tela: @${s.de} começou a assistir (${qualidade}, ${monitores.length} monitor${monitores.length > 1 ? 'es' : ''}).`);
+    if (d.avisar) {
+      d.avisar(`@${s.de} está vendo sua tela`, `A tela inteira aparece${monitores.length > 1 ? ` (os ${monitores.length} monitores)` : ''}. `
+        + 'Para parar, clique em ● AO VIVO no topo do RADEON.');
+    }
     paraTx({ sessao: s.sessao, de: s.de, tipo: 'pedido', dados: { qualidade } });
   }
 
-  function garantirTx(fonte) {
+  function garantirTx(monitores) {
     if (tx.fechar) { clearTimeout(tx.fechar); tx.fechar = null; }
     if (vivo(tx.janela)) return;
-    tx.fonte = fonte; tx.pronto = false; tx.fila = []; tx.stats = null;
+    tx.monitores = monitores; tx.pronto = false; tx.fila = []; tx.stats = null;
     tx.janela = janelaTela('transmissor.html', { show: false, width: 360, height: 220, title: 'RADEON - transmissão', skipTaskbar: true });
     tx.janela.on('closed', () => {
       tx.janela = null; tx.pronto = false; tx.fila = [];
@@ -209,7 +235,7 @@ function criarTela(d) {
     tx.fechar = setTimeout(() => { tx.fechar = null; if (!transmitindo.size && vivo(tx.janela)) tx.janela.destroy(); }, 3000);
   }
 
-  /** Para de transmitir para todos (desligou, Blender fechou, saiu da conta, fechou o app). */
+  /** Para de transmitir para todos (desligou, captura acabou, saiu da conta, fechou o app). */
   async function pararTransmissao(motivo = 'parou') {
     const lista = [...transmitindo];
     transmitindo.clear();
@@ -247,7 +273,7 @@ function criarTela(d) {
     if (ja && vivo(ja.janela)) { ja.janela.show(); ja.janela.focus(); return true; }
     const sessao = novaSessao();
     const nome = amigo.nome || usuario;
-    const w = janelaTela('assistir.html', { width: 1280, height: 780, minWidth: 640, minHeight: 420, show: false, focusable: focar,
+    const w = janelaTela('assistir.html', { width: 1280, height: 780, minWidth: 480, minHeight: 160, show: false, focusable: focar,
       title: `Tela de ${nome} — RADEON` });
     const e = { janela: w, sessao, para: usuario, nome, qualidade: L.nomeQualidade(d.cfg().tela_qualidade), stats: null, fim: false, trocas: 0 };
     const id = w.webContents.id;
@@ -279,10 +305,12 @@ function criarTela(d) {
     let ice = { iceServers: [] };
     try { ice = await iceInfo(); } catch (err) { log('tela: sem lista de servidores ICE:', err.message); ice = { iceServers: L.montarIce({ ice_servers: [{ urls: ['stun:stun.l.google.com:19302'] }] }) }; }
     if (q.papel === 'transmissor') {
-      return { papel: 'transmissor', iceServers: ice.iceServers, sourceId: tx.fonte ? tx.fonte.id : '', teto: L.nomeQualidade(d.cfg().tela_qualidade) };
+      return { papel: 'transmissor', iceServers: ice.iceServers, monitores: tx.monitores || [], compor: !!d.compor,
+        teto: L.nomeQualidade(d.cfg().tela_qualidade) };
     }
     const r = ice.escolhida;
     return { papel: 'espectador', para: q.e.para, nome: q.e.nome, qualidade: q.e.qualidade, iceServers: ice.iceServers,
+      preencher: d.cfg().tela_preencher !== false,
       qualidades: Object.keys(L.QUALIDADES), rotaNome: r ? (r.nome || r.id) : '' };
   }
 
@@ -310,10 +338,11 @@ function criarTela(d) {
         tx.pronto = true;
         for (const m of tx.fila.splice(0)) tx.janela.webContents.send('tela:sinal', m);
       } else if (nome === 'capturaAcabou') {
-        log('tela: a janela do Blender fechou.');
-        pararTransmissao('blender_fechou');
+        // um monitor saiu (ou o Windows cortou a captura): confere a lista; mudou -> remonta, senao para
+        if (tx.reenum) clearTimeout(tx.reenum);
+        tx.reenum = setTimeout(() => reenumerar('captura'), 300);
       } else if (nome === 'erroCaptura') {
-        log('tela: não consegui capturar o Blender:', String((dados && dados.msg) || ''));
+        log('tela: não consegui capturar a tela:', String((dados && dados.msg) || '').slice(0, 300));
         pararTransmissao('erro');
       } else if (nome === 'peerFechou' && dados && transmitindo.has(String(dados.sessao))) {
         const sessao = String(dados.sessao), u = transmitindo.get(sessao);
@@ -327,6 +356,19 @@ function criarTela(d) {
     if (nome === 'telaCheia') w.setFullScreen(!w.isFullScreen());
     else if (nome === 'sairTelaCheia') w.setFullScreen(false);
     else if (nome === 'stats') q.e.stats = dados;
+    else if (nome === 'preencher') d.setCfg('tela_preencher', !!(dados && dados.on));          // Preencher (sem borda) x Ajustar
+    else if (nome === 'proporcao' && dados) {
+      // chegou o video (ou trocou o zoom/monitores): a janela fica na proporcao dele, sem sobrar preto
+      const r = L.proporcaoVisivel(dados.largura, dados.altura, dados.monitor && L.validarLayout([dados.monitor])[0]);
+      if (!r || r === q.e.proporcao) return true;
+      q.e.proporcao = r;
+      const atual = w.getContentBounds();                           // antes do setAspectRatio (ele ja mexe no tamanho)
+      w.setAspectRatio(r);                                            // redimensionar na mao continua na proporcao
+      if (!w.isFullScreen() && !w.isMaximized()) {
+        // a proporcao vale para a area do video (sem a barra do Windows)
+        w.setContentBounds(L.tamanhoJanela(r, atual, screen.getDisplayMatching(w.getBounds()).workArea));
+      }
+    }
     return true;
   }
   const inst = { ehTx, quem, ipcInfo, ipcEnviar, ipcEvento };
@@ -337,9 +379,6 @@ function criarTela(d) {
   let infoTeto = null;
   function tick() {
     if (parado) return;
-    try {
-      if (d.blenderNaFrente()) { const h = d.hwndEmFoco(); if (h) hwndBlender = h; }
-    } catch (_) { /* ok */ }
     if (d.loopback) return;
     if (!d.logado()) {
       if (transmitindo.size || vivo(tx.janela)) pararTransmissao('saiu');
@@ -360,6 +399,8 @@ function criarTela(d) {
     await Promise.all([pararTransmissao('fechou'), ...fins]);
     parado = true;
     clearInterval(loop);
+    if (tx.reenum) clearTimeout(tx.reenum);
+    try { for (const ev of EVENTOS_TELA) screen.removeListener(ev, aoMudarMonitores); } catch (_) { /* ok */ }
     if (bomba.abort) bomba.abort.abort();
     for (const e of [...espectadores.values()]) if (vivo(e.janela)) e.janela.destroy();
     instancias.delete(inst);
@@ -386,6 +427,8 @@ function criarTela(d) {
 
   return {
     acoes, assistir, parar, pararTransmissao, tick, iceInfo,
+    /** Quem esta me assistindo agora (para o botao do topo e a bandeja). */
+    espectadoresAgora: () => [...transmitindo.values()],
     get espectadores() { return espectadores; },
     get transmissor() { return tx; },
     get transmitindo() { return transmitindo; },

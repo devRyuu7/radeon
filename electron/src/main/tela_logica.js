@@ -59,12 +59,16 @@ function qualidadeCaptura(teto, pedidos = []) {
 /**
  * Parametros de envio (RTCRtpSender.setParameters) para um espectador.
  * `real` = tamanho que a captura esta entregando de fato ({largura, altura}); a escala reduz para o que ele pediu.
+ * `porPixels` (varios monitores lado a lado): a qualidade vale como orcamento de pixels (largura x altura), nao como caixa.
  */
-function parametrosEnvio(teto, pedido, real = null) {
+function parametrosEnvio(teto, pedido, real = null, { porPixels = false } = {}) {
   const t = qualidade(teto), p = qualidade(pedido);
   const alvoL = Math.min(t.largura, p.largura), alvoA = Math.min(t.altura, p.altura);
   let escala = 1;
-  if (real && real.largura > 0 && real.altura > 0) escala = Math.max(1, real.largura / alvoL, real.altura / alvoA);
+  if (real && real.largura > 0 && real.altura > 0) {
+    escala = porPixels ? Math.max(1, Math.sqrt((real.largura * real.altura) / (alvoL * alvoA)))
+      : Math.max(1, real.largura / alvoL, real.altura / alvoA);
+  }
   return {
     maxFramerate: Math.min(t.fps, p.fps),
     maxBitrate: Math.min(t.kbps, p.kbps) * 1000,
@@ -186,7 +190,7 @@ function decidirPedido({ amigo, podeTransmitir, temFonte, espectadores }) {
   if (!amigo) return { ok: false, motivo: 'nao_amigo' };
   if (!podeTransmitir) return { ok: false, motivo: 'desligado' };
   if (espectadores >= MAX_ESPECTADORES) return { ok: false, motivo: 'cheio' };
-  if (!temFonte) return { ok: false, motivo: 'sem_blender' };
+  if (!temFonte) return { ok: false, motivo: 'sem_tela' };
   return { ok: true };
 }
 
@@ -194,9 +198,112 @@ const MOTIVOS = {
   nao_amigo: 'Vocês não são amigos no RADEON.',
   desligado: 'Essa pessoa não está transmitindo agora.',
   cheio: 'Já tem 3 pessoas assistindo essa tela.',
-  sem_blender: 'O Blender dessa pessoa não está aberto.',
+  sem_tela: 'Não deu pra capturar a tela dessa pessoa.',
+  sem_blender: 'O Blender dessa pessoa não está aberto.',          // app antigo (transmitia so a janela do Blender)
   erro: 'A transmissão deu erro do outro lado.',
 };
+
+// ---------------------------------------------------------------- monitores (tela inteira, todos lado a lado)
+/**
+ * Junta as fontes 'screen' do desktopCapturer com os monitores do Electron (screen.getAllDisplays(), casando
+ * source.display_id com display.id) e ordena da esquerda para a direita (depois de cima para baixo).
+ * Devolve [{id, nome, displayId, x, y, largura, altura}] com largura/altura em pixels reais (bounds x scaleFactor).
+ */
+function ordenarMonitores(fontes = [], displays = []) {
+  const fs = (Array.isArray(fontes) ? fontes : []).filter((f) => f && f.id);
+  const ds = Array.isArray(displays) ? displays : [];
+  const usados = new Set();
+  const lista = fs.map((f, i) => {
+    let d = ds.find((x) => f.display_id !== undefined && f.display_id !== '' && String(x.id) === String(f.display_id));
+    if (!d && ds.length === fs.length && !usados.has(ds[i])) d = ds[i];              // sem display_id: mesma ordem
+    if (d) usados.add(d);
+    const b = (d && d.bounds) || { x: i * 100000, y: 0, width: 1920, height: 1080 };
+    const k = (d && Number(d.scaleFactor) > 0 && Number(d.scaleFactor)) || 1;
+    return { id: String(f.id), nome: String(f.name || `Tela ${i + 1}`), displayId: d ? String(d.id) : String(f.display_id || ''),
+      x: Number(b.x) || 0, y: Number(b.y) || 0,
+      largura: Math.max(2, Math.round(b.width * k)), altura: Math.max(2, Math.round(b.height * k)), i };
+  });
+  lista.sort((a, b) => a.x - b.x || a.y - b.y || a.i - b.i);
+  return lista.map(({ i, ...m }) => m);
+}
+
+const par = (n) => Math.max(2, Math.floor(n / 2) * 2);
+
+/**
+ * Monta o quadro composto: os monitores lado a lado (esquerda -> direita, centralizados na vertical), reduzido por
+ * igual para caber na qualidade. 1 monitor: cabe na caixa largura x altura da qualidade (igual a captura de janela);
+ * 2+ monitores: a qualidade vale como orcamento de pixels (720p = 1280*720 px no total). Nunca aumenta; lados pares.
+ * Devolve {largura, altura, escala, fps, kbps, monitores: [{id, nome, x, y, largura, altura}]} (pixels do quadro) ou null.
+ */
+function layoutComposto(monitores = [], q) {
+  const p = preset(q);
+  const ms = (Array.isArray(monitores) ? monitores : []).filter((m) => m && m.largura > 0 && m.altura > 0);
+  if (!ms.length) return null;
+  const W = ms.reduce((s, m) => s + m.largura, 0), H = Math.max(...ms.map((m) => m.altura));
+  const k = ms.length === 1 ? Math.min(1, p.largura / W, p.altura / H) : Math.min(1, Math.sqrt((p.largura * p.altura) / (W * H)));
+  const largura = par(W * k), altura = par(H * k);
+  let ac = 0;
+  const rects = ms.map((m) => {
+    const x = Math.min(largura, Math.round(ac * k));
+    ac += m.largura;
+    const x2 = Math.min(largura, Math.round(ac * k));
+    const a = m.altura === H ? altura : Math.min(altura, Math.max(2, Math.round(m.altura * k)));     // o mais alto ocupa tudo
+    return { id: m.id, nome: m.nome || '', x, y: Math.floor((altura - a) / 2), largura: Math.max(2, x2 - x), altura: a };
+  });
+  return { largura, altura, escala: Math.round(k * 10000) / 10000, fps: p.fps, kbps: p.kbps, monitores: rects };
+}
+
+/**
+ * Proporcao (largura/altura) do que quem assiste esta vendo: o quadro todo, ou so o monitor do zoom (fracoes).
+ * Usado para ajustar a janela de assistir ao video (sem sobrar preto). null se o tamanho nao for valido.
+ */
+function proporcaoVisivel(largura, altura, m = null) {
+  const L = Number(largura), A = Number(altura);
+  if (!(L > 0 && A > 0 && L <= 16384 && A <= 16384)) return null;
+  const r = m ? (m.l * L) / (m.a * A) : L / A;
+  return Number.isFinite(r) && r > 0.1 && r < 20 ? Math.round(r * 10000) / 10000 : null;
+}
+
+/**
+ * Tamanho da janela de assistir para a proporcao `r`, dentro da area util do monitor dela (`area` = {x,y,width,height}).
+ * Usa a largura atual (no minimo 960, no maximo 92% da area); se ficar alta demais, limita pela altura (90%).
+ */
+function tamanhoJanela(r, atual, area) {
+  const maxL = Math.floor(area.width * 0.92), maxA = Math.floor(area.height * 0.9);
+  let l = Math.min(maxL, Math.max(960, atual.width || 0));
+  let a = Math.round(l / r);
+  if (a > maxA) { a = maxA; l = Math.round(a * r); }
+  if (a < 160) { a = 160; l = Math.min(maxL, Math.round(a * r)); }
+  const x = Math.min(Math.max(area.x, atual.x), area.x + area.width - l);
+  const y = Math.min(Math.max(area.y, atual.y), area.y + area.height - a);
+  return { x, y, width: l, height: a };
+}
+
+/** Retangulos dos monitores em fracao do quadro (0..1), para quem assiste poder dar zoom num monitor. */
+function fracoesLayout(lay) {
+  if (!lay || !lay.largura || !lay.altura || !Array.isArray(lay.monitores)) return [];
+  const r = (v) => Math.round(v * 10000) / 10000;
+  return lay.monitores.map((m) => ({ x: r(m.x / lay.largura), y: r(m.y / lay.altura), l: r(m.largura / lay.largura), a: r(m.altura / lay.altura) }));
+}
+
+/** Confere o layout que chegou do outro PC (dado nao confiavel): ate 16 retangulos dentro de 0..1, senao []. */
+function validarLayout(x) {
+  if (!Array.isArray(x) || x.length > 16) return [];
+  const ok = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
+  const out = [];
+  for (const m of x) {
+    if (!m || !ok(m.x) || !ok(m.y) || !ok(m.l) || !ok(m.a) || m.l <= 0 || m.a <= 0 || m.x + m.l > 1.001 || m.y + m.a > 1.001) return [];
+    out.push({ x: m.x, y: m.y, l: m.l, a: m.a });
+  }
+  return out;
+}
+
+/** CSS object-view-box para mostrar so um monitor do quadro (fracoes de validarLayout); null = o quadro todo. */
+function viewBoxMonitor(m) {
+  if (!m) return 'none';
+  const pc = (v) => `${Math.max(0, Math.round(v * 100000) / 1000)}%`;
+  return `inset(${pc(m.y)} ${pc(1 - m.x - m.l)} ${pc(1 - m.y - m.a)} ${pc(m.x)})`;
+}
 
 /** Id de fonte do desktopCapturer ("window:HWND:0") -> HWND (string decimal) ou ''. */
 function hwndDaFonte(id) {
@@ -266,6 +373,6 @@ return {
   QUALIDADES, QUALIDADE_PADRAO, MAX_ESPECTADORES, TIPOS, SESSAO_RE, MOTIVOS, DE_ESPECTADOR, DE_TRANSMISSOR,
   qualidade, nomeQualidade, restricoesCaptura, restricoesAplicar, qualidadeCaptura, parametrosEnvio, aplicarParametros,
   ordenarCodecs, sdpTaxaInicial, mediana, escolherRota, montarIce, validarSinal, rotearSinal, decidirPedido, hwndDaFonte, acharFonte,
-  listaStats, resumirStats,
+  listaStats, resumirStats, ordenarMonitores, layoutComposto, fracoesLayout, validarLayout, viewBoxMonitor, proporcaoVisivel, tamanhoJanela,
 };
 }));

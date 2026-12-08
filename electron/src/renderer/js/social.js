@@ -172,7 +172,7 @@
       <div class="rapido"><input type="text" id="am-novo" placeholder="@usuario" spellcheck="false"><button class="btn primario" id="am-add">Mandar pedido</button></div></div>
     <div class="cartao hud entra mt am-cfg"><i class="risco-acc"></i><span class="kick">Minha presença</span>
       <div class="aj-linha"><div class="txt"><b>Mostrar o que estou fazendo</b><small>ex.: “Pintando no Substance”</small></div><div class="toggle" data-sc="mostrar_atividade"></div></div>
-      <div class="aj-linha"><div class="txt"><b>Transmitir minha tela</b><small>só amigos · só a janela do Blender · até 60 fps, direto de PC pra PC</small></div><div class="toggle" data-sc="compartilhar_tela"></div></div>
+      <div class="aj-linha"><div class="txt"><b>Transmitir minha tela</b><small>tela inteira (todos os monitores) · só amigos · até 60 fps, direto de PC pra PC · também no botão do topo</small></div><div class="toggle" data-sc="compartilhar_tela"></div></div>
       <div class="aj-linha"><div class="txt"><b>Qualidade da transmissão</b><small>o máximo que você manda · mais qualidade gasta mais internet</small></div>
         <div class="segm" id="am-tq"><button data-v="720p60">720p60</button><button data-v="1080p60">1080p60</button><button data-v="1080p30">1080p30</button></div></div>
       <div class="aj-linha"><div class="txt"><b>Rota de retransmissão</b><small id="am-rota-info">só é usada quando a conexão direta não passa</small></div>
@@ -276,7 +276,7 @@
     try {
       const st = await R.acao('telaEstado');
       const n = st.espectadores.length;
-      R.$('#am-tela-st').textContent = n ? `● transmitindo para ${st.espectadores.map((u) => '@' + u).join(', ')}` : '';
+      R.$('#am-tela-st').textContent = n ? `● ao vivo: ${st.espectadores.map((u) => '@' + u).join(', ')} ${n > 1 ? 'estão' : 'está'} vendo sua tela inteira` : '';
     } catch (_) { /* ok */ }
   }, 3000);
 

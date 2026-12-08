@@ -40,6 +40,7 @@
         ${linha('Minutos até a bronca', '', num('procrastinacao_min', 1))}
         ${linha('Apps liberados', 'não contam como procrastinação', '<input type="text" data-txt="apps_liberados">')}
         ${linha('O X só minimiza', 'fica na bandeja contando', tog('x_minimiza'))}
+        ${linha('Abrir junto com o Windows', 'fica quieto na bandeja e só aparece quando você abre o Blender, ZBrush ou Substance Painter', tog('iniciar_com_windows'))}
       </div>
       <div class="cartao entra"><div class="kick">Discord e automações</div>
         ${linha('Webhook do Discord', 'manda um resumo a cada entrega', '<input type="text" class="largo" data-txt="webhook_url" placeholder="https://discord.com/api/webhooks/…" style="width:220px">')}

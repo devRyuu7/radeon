@@ -82,12 +82,12 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
     if (modo !== 'auto') return modo;
     return ocio() >= AUSENTE_APOS ? 'ausente' : 'online';
   }
-  // ---------------- tela ao vivo (WebRTC dentro do app, ver tela.js): com o Blender na frente avisa os amigos que da pra
-  // assistir. Nada e capturado ate alguem pedir.
+  // ---------------- tela ao vivo (WebRTC dentro do app, ver tela.js): com "Transmitir minha tela" ligado (logado e nao
+  // invisivel) avisa os amigos que da pra assistir a tela inteira. Nada e capturado ate alguem pedir.
   const blenderNaFrente = () => motor.tracker.classe && motor.tracker.classe.tipo === 'trabalho' && motor.tracker.estado !== 'fora'
     && motor.tracker.appNome === 'Blender';
   const podeTransmitir = () => !!(conta.logado && motor.cfg.compartilhar_tela && statusAtual() !== 'invisivel');
-  const compartilhando = () => podeTransmitir() && blenderNaFrente();
+  const compartilhando = () => podeTransmitir();
 
   function atividade() {
     const a = compartilhando() ? { tela: true, tela_v: 2 } : { tela: false };
