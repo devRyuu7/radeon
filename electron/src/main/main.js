@@ -292,13 +292,19 @@ function conferirAddon() {
 }
 
 // ---------------- atualizacao
+const ABRIU_EM = Date.now();
 async function conferirAtualizacao(manual = false) {
   if (!atualizador || !atualizador.podeAtualizar()) return manual ? { msg: 'Esta cópia roda do código: atualize com git pull.' } : null;
   try {
     const v = await atualizador.verificar();
     if (!v.nova) return { msg: 'Você já está na versão mais nova.' };
     const r = await atualizador.atualizar(v.sha);
-    if (r.ok) {
+    if (r.ok && !manual && Date.now() - ABRIU_EM < 5 * 60000) {
+      // acabou de abrir: atualiza e ja reabre sozinho na versao nova (os dados sao salvos antes de fechar)
+      motor.log(`Atualizado para ${v.sha.slice(0, 7)}: reabrindo.`);
+      mini.popup('RADEON atualizado', 'Versão nova instalada. Reabrindo…', 'ok', { seg: 3 });
+      setTimeout(() => ACOES.reiniciar(), 2500);
+    } else if (r.ok) {
       mini.popup('Atualização do RADEON', 'Saiu uma versão nova e ela já foi baixada. Reinicie para usar: seus dados continuam iguais.', 'info',
         { seg: 0, tag: 'att', botoes: [['Reiniciar agora', 'reiniciar', [], true], ['Depois', null, [], false]] });
     } else if (r.instalador) {
@@ -526,7 +532,7 @@ app.whenReady().then(() => {
   setTimeout(conferirAddon, 8000);
   setTimeout(() => steamEnviar().catch(() => {}), 15000);
   setInterval(() => steamEnviar().catch(() => {}), 30 * 60 * 1000);
-  setTimeout(() => conferirAtualizacao(false), 20000);
+  setTimeout(() => conferirAtualizacao(false), 1500);      // toda vez que abre, ja confere e atualiza
   loops.push(setInterval(() => conferirAtualizacao(false), Math.max(10, Number(ATT.verificar_a_cada_min) || 30) * 60000));
   if (social.conta.logado) {
     social.conta.api().eu().then((p) => comp.definirDono(p)).catch(() => comp.definirDono({}))
