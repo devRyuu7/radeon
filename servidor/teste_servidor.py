@@ -310,6 +310,129 @@ class Servidor(unittest.TestCase):
         self.assertEqual(self.req("DELETE", "/api/v1/eu", {"senha": "segredo1"}, token=b)[0], 200)
         self.assertEqual(self.req("GET", "/api/v1/eu/amigos", token=a)[1]["amigos"], [])
 
+    def test_15_tela_sinalizacao(self):
+        a, b, c = self.conta("sin_a3d"), self.conta("sin_b3d"), self.conta("sin_c3d")
+        self.req("POST", "/api/v1/eu/amigos", {"usuario": "sin_b3d"}, token=a)
+        self.req("POST", "/api/v1/eu/amigos/sin_a3d/aceitar", token=b)
+        self.req("POST", "/api/v1/eu/amigos", {"usuario": "sin_c3d"}, token=a)    # pendente: ainda nao e amigo
+        sinal = {"para": "sin_b3d", "sessao": "a1B2-c_3", "tipo": "pedido", "dados": {"qualidade": "720p60"}}
+        # ping publico
+        self.assertEqual(self.req("GET", "/api/v1/tela/ping"), (200, {"ok": True}))
+        # validacoes
+        self.assertEqual(self.req("POST", "/api/v1/tela/sinal", sinal)[0], 401)
+        self.assertEqual(self.req("POST", "/api/v1/tela/sinal", {**sinal, "para": "sin_c3d"}, token=a)[0], 403)
+        self.assertEqual(self.req("POST", "/api/v1/tela/sinal", {**sinal, "para": "sin_a3d"}, token=c)[0], 403)
+        self.assertEqual(self.req("POST", "/api/v1/tela/sinal", {**sinal, "para": "ninguem_x"}, token=a)[0], 404)
+        self.assertEqual(self.req("POST", "/api/v1/tela/sinal", {**sinal, "para": "sin_a3d"}, token=a)[0], 400)
+        for ruim in ({"tipo": "video"}, {"tipo": None}, {"sessao": ""}, {"sessao": "x" * 65}, {"sessao": "a b"},
+                     {"sessao": 12}, {"dados": [1]}, {"dados": "sdp"}):
+            self.assertEqual(self.req("POST", "/api/v1/tela/sinal", {**sinal, **ruim}, token=a)[0], 400, ruim)
+        grande = {**sinal, "dados": {"sdp": "x" * (65 * 1024)}}
+        self.assertEqual(self.req("POST", "/api/v1/tela/sinal", grande, token=a)[0], 413)
+        self.assertEqual(self.req("GET", "/api/v1/tela/sinais?desde=x", token=a)[0], 400)
+        # token de API nao serve
+        api = self.req("POST", "/api/v1/eu/tokens", {"nome": "bot"}, token=a)[1]["token"]
+        for metodo, cam in (("POST", "/api/v1/tela/sinal"), ("GET", "/api/v1/tela/sinais"), ("GET", "/api/v1/tela/ice")):
+            self.assertEqual(self.req(metodo, cam, sinal if metodo == "POST" else None, token=api)[0], 403, cam)
+        # mandar e receber com desde
+        st, d = self.req("GET", "/api/v1/tela/sinais", token=b)
+        self.assertEqual((st, d["sinais"]), (200, []))
+        base = d["ultimo"]
+        st, r1 = self.req("POST", "/api/v1/tela/sinal", sinal, token=a)
+        self.assertEqual((st, r1["ok"], r1["id"]), (201, True, base + 1))
+        st, r2 = self.req("POST", "/api/v1/tela/sinal", {**sinal, "tipo": "fim", "dados": None}, token=a)
+        st, d = self.req("GET", f"/api/v1/tela/sinais?desde={base}", token=b)
+        self.assertEqual([(x["id"], x["de"], x["sessao"], x["tipo"], x["dados"]) for x in d["sinais"]],
+                         [(r1["id"], "sin_a3d", "a1B2-c_3", "pedido", {"qualidade": "720p60"}),
+                          (r2["id"], "sin_a3d", "a1B2-c_3", "fim", None)])
+        self.assertIsInstance(d["sinais"][0]["em"], float)
+        self.assertEqual(d["ultimo"], r2["id"])
+        self.assertEqual([x["id"] for x in self.req("GET", f"/api/v1/tela/sinais?desde={r1['id']}", token=b)[1]["sinais"]],
+                         [r2["id"]])
+        self.assertEqual(self.req("GET", f"/api/v1/tela/sinais?desde={base}", token=a)[1]["sinais"], [])  # so o destinatario
+        # desde maior que o ultimo (servidor reiniciou): manda tudo
+        self.assertEqual(len(self.req("GET", "/api/v1/tela/sinais?desde=999999999", token=b)[1]["sinais"]), 2)
+        # long-poll: volta vazio depois da espera curta...
+        t0 = time.time()
+        st, d = self.req("GET", f"/api/v1/tela/sinais?desde={r2['id']}&espera=0.4", token=b)
+        self.assertEqual((st, d["sinais"]), (200, []))
+        self.assertGreaterEqual(time.time() - t0, 0.35)
+        # ...e volta cedo quando chega mensagem (outro amigo mandando no meio nao acorda b a toa)
+        res = {}
+
+        def esperar():
+            t = time.time()
+            res["r"] = self.req("GET", f"/api/v1/tela/sinais?desde={r2['id']}&espera=20", token=a)
+            res["t"] = time.time() - t
+        th = threading.Thread(target=esperar)
+        th.start()
+        time.sleep(0.3)
+        st, r3 = self.req("POST", "/api/v1/tela/sinal", {"para": "sin_a3d", "sessao": "s2", "tipo": "oferta",
+                                                         "dados": {"sdp": "v=0"}}, token=b)
+        th.join(10)
+        self.assertEqual(res["r"][0], 200)
+        self.assertEqual([(x["id"], x["de"], x["tipo"]) for x in res["r"][1]["sinais"]], [(r3["id"], "sin_b3d", "oferta")])
+        self.assertLess(res["t"], 5)
+        # fila: no maximo 200 por destinatario (a mais velha sai)
+        for i in range(205):
+            st, ult = self.req("POST", "/api/v1/tela/sinal", {**sinal, "tipo": "ice", "dados": {"i": i}}, token=a)
+        sinais = self.req("GET", f"/api/v1/tela/sinais?desde={base}", token=b)[1]["sinais"]
+        self.assertEqual((len(sinais), sinais[0]["dados"], sinais[-1]["id"]), (200, {"i": 5}, ult["id"]))
+        # validade (TTL) curta so no teste
+        self.serv.sinal_ttl = 0.2
+        try:
+            x = self.req("POST", "/api/v1/tela/sinal", {**sinal, "para": "sin_a3d"}, token=b)[1]["id"]
+            self.assertEqual([s["id"] for s in self.req("GET", f"/api/v1/tela/sinais?desde={x - 1}", token=a)[1]["sinais"]], [x])
+            time.sleep(0.3)
+            self.assertEqual(self.req("GET", f"/api/v1/tela/sinais?desde={x - 1}", token=a)[1]["sinais"], [])
+        finally:
+            del self.serv.sinal_ttl
+        # limite por remetente (429)
+        self.serv.sinal_por_min = 3
+        try:
+            codigos = [self.req("POST", "/api/v1/tela/sinal", {**sinal, "para": "sin_a3d"}, token=b)[0]
+                       for _ in range(6)]
+            self.assertIn(429, codigos)
+            self.assertEqual(self.req("POST", "/api/v1/tela/sinal", sinal, token=a)[0], 429)      # a ja mandou 200+
+        finally:
+            del self.serv.sinal_por_min
+        # servidores ICE: STUN sempre; TURN de TELA_ROTAS (lixo e ignorado, JSON ruim nao derruba)
+        velho = os.environ.pop("TELA_ROTAS", None)
+        try:
+            st, d = self.req("GET", "/api/v1/tela/ice", token=a)
+            self.assertEqual(st, 200)
+            self.assertIn("stun:stun.l.google.com:19302", d["ice_servers"][0]["urls"])
+            self.assertIn("stun:stun.cloudflare.com:3478", d["ice_servers"][0]["urls"])
+            self.assertEqual(d["rotas"], [])
+            boa = {"id": "gru", "nome": "São Paulo", "ping_url": "https://gru.exemplo.com/ping",
+                   "ice_servers": [{"urls": ["turn:gru.exemplo.com:3478"], "username": "u", "credential": "p"},
+                                   {"urls": "http://errado"}]}
+            os.environ["TELA_ROTAS"] = json.dumps([boa, {"id": "sem_nome", "ping_url": "https://x", "ice_servers": []},
+                                                   {"id": "x y", "nome": "X", "ping_url": "https://x",
+                                                    "ice_servers": [{"urls": ["stun:x"]}]}, "lixo", 3])
+            d = self.req("GET", "/api/v1/tela/ice", token=a)[1]
+            self.assertEqual(d["rotas"], [{**boa, "ice_servers": boa["ice_servers"][:1]}])
+            os.environ["TELA_ROTAS"] = "{nao e json"
+            st, d = self.req("GET", "/api/v1/tela/ice", token=a)
+            self.assertEqual((st, d["rotas"]), (200, []))
+            os.environ["TELA_ROTAS"] = '{"id": "gru"}'
+            self.assertEqual(self.req("GET", "/api/v1/tela/ice", token=a)[1]["rotas"], [])
+        finally:
+            os.environ.pop("TELA_ROTAS", None)
+            if velho is not None:
+                os.environ["TELA_ROTAS"] = velho
+        # lista de amigos traz tela_v (0 se nao mandou)
+        self.assertEqual(self.req("GET", "/api/v1/eu/amigos", token=a)[1]["amigos"][0]["tela_v"], 0)
+        self.req("PUT", "/api/v1/eu/presenca", {"status": "online", "atividade": {"tela": True, "tela_v": 2}}, token=b)
+        amigo = self.req("GET", "/api/v1/eu/amigos", token=a)[1]["amigos"][0]
+        self.assertEqual((amigo["tela"], amigo["tela_v"]), (True, 2))
+        self.assertNotIn("tela_v", amigo["atividade"])
+        self.assertTrue(amigo["sala"].startswith("https://crystal.lat/watch/"))     # app antigo continua
+        self.req("PUT", "/api/v1/eu/presenca", {"status": "online", "atividade": {"tela": True, "tela_v": 99}}, token=b)
+        self.assertEqual(self.req("GET", "/api/v1/eu/amigos", token=a)[1]["amigos"][0]["tela_v"], 9)
+        self.req("PUT", "/api/v1/eu/presenca", {"status": "online", "atividade": {"tela": True, "tela_v": "2"}}, token=b)
+        self.assertEqual(self.req("GET", "/api/v1/eu/amigos", token=a)[1]["amigos"][0]["tela_v"], 0)
+
     def test_20_cada_dado_tem_um_dono(self):
         a, b = self.conta("dono_a3d"), self.conta("dono_b3d")
         # nome de exibicao: o mesmo nome (sem acento, maiuscula ou simbolo) nao pode ir para outra conta

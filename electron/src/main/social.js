@@ -82,32 +82,15 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
     if (modo !== 'auto') return modo;
     return ocio() >= AUSENTE_APOS ? 'ausente' : 'online';
   }
-  // ---------------- tela ao vivo (Crystal): sala privada so dos amigos; abre sozinha quando o Blender vem pra frente
+  // ---------------- tela ao vivo (WebRTC dentro do app, ver tela.js): com o Blender na frente avisa os amigos que da pra
+  // assistir. Nada e capturado ate alguem pedir.
   const blenderNaFrente = () => motor.tracker.classe && motor.tracker.classe.tipo === 'trabalho' && motor.tracker.estado !== 'fora'
     && motor.tracker.appNome === 'Blender';
-  const compartilhando = () => !!(motor.cfg.compartilhar_tela && statusAtual() !== 'invisivel' && blenderNaFrente());
-  let pidBlender = null, minhaSala = '';
-  async function abrirMinhaSala(aviso = false) {
-    if (!minhaSala) { try { minhaSala = (await api().eu()).sala || ''; } catch (_) { return false; } }
-    if (!minhaSala) return false;
-    abrirLink(minhaSala);
-    if (aviso && popup) {
-      popup('Transmissão aberta no navegador', 'Clique em compartilhar tela e escolha a janela do Blender. Só ela aparece para os amigos; fechou o Blender, a transmissão acaba.',
-        'info', { seg: 12, tag: 'tela' });
-    }
-    return true;
-  }
-  function conferirTela() {
-    try {
-      if (conta.logado && compartilhando()) {
-        const { pid } = janelaEmFoco();
-        if (pid && pid !== pidBlender) { pidBlender = pid; abrirMinhaSala(true); }
-      }
-    } catch (_) { /* ok */ }
-  }
+  const podeTransmitir = () => !!(conta.logado && motor.cfg.compartilhar_tela && statusAtual() !== 'invisivel');
+  const compartilhando = () => podeTransmitir() && blenderNaFrente();
 
   function atividade() {
-    const a = { tela: compartilhando() };
+    const a = compartilhando() ? { tela: true, tela_v: 2 } : { tela: false };
     if (!motor.cfg.mostrar_atividade) return a;
     const t = motor.tracker;
     if (motor.vigia.distraido) a.estado = 'distraido';
@@ -200,7 +183,6 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
     loops.push(setInterval(enviarStats, STATS_MS));
     loops.push(setInterval(presenca, PRESENCA_MS));
     loops.push(setInterval(entrada, ENTRADA_MS));
-    loops.push(setInterval(conferirTela, 1000));
     motor.on('entregue', () => setTimeout(enviarStats, 1500));
     motor.on('mudou', () => { /* nada: o envio e periodico */ });
   }
@@ -271,7 +253,6 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
     setSocialCfg: async (k, v) => {
       if (!['mostrar_atividade', 'compartilhar_tela', 'avisar_amigo_online'].includes(k)) throw new Error('ajuste desconhecido');
       motor.setCfg(k, !!v);
-      if (k === 'compartilhar_tela' && v) pidBlender = null;      // abre a sala da proxima vez que o Blender vier pra frente
       presenca();
       return motor.cfg;
     },
@@ -292,7 +273,14 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
     },
   };
 
-  return { conta, acoes, iniciar, parar, info, enviarStats, abrirMinhaSala };
+  /** Amigos aceitos (para a tela ao vivo conferir quem pode pedir/assistir). Carrega se ainda nao tem. */
+  async function listaAmigos() {
+    if (!st.amigos && conta.logado) await carregarAmigos(false);
+    return (st.amigos && st.amigos.amigos) || [];
+  }
+
+  return { conta, acoes, iniciar, parar, info, enviarStats, compartilhando, podeTransmitir, blenderNaFrente,
+    listaAmigos, statusAtual };
 }
 
 module.exports = { criarSocial };

@@ -48,6 +48,10 @@ Login errado 10 vezes em 10 min no mesmo IP → `429`. Senhas: PBKDF2-SHA256; to
 | GET | `/api/v1/eu/tokens` | sessão | lista tokens de API (sem o valor) |
 | POST | `/api/v1/eu/tokens` | sessão | `{"nome": "meu bot"}` → `201 {token}` (aparece **uma vez**) |
 | DELETE | `/api/v1/eu/tokens/<id>` | sessão | apaga um token de API |
+| POST | `/api/v1/tela/sinal` | sessão | tela ao vivo: `{"para", "sessao", "tipo", "dados"}` para um **amigo** → `201 {ok, id}` (máx. 64 KB, 600/min) — veja [TELA.md](TELA.md) |
+| GET | `/api/v1/tela/sinais?desde=&espera=` | sessão | sinais para mim com `id > desde` (long-poll até 25 s) → `{sinais, ultimo}` |
+| GET | `/api/v1/tela/ice` | sessão | `{ice_servers, rotas}`: STUN públicos + TURN de `TELA_ROTAS` |
+| GET | `/api/v1/tela/ping` | — | `{"ok": true}` (o app mede o ping até o servidor) |
 | GET | `/api/v1/ranking` | opcional | ranking (abaixo) |
 | GET | `/api/v1/usuarios/<usuario>` | — | perfil público + mês, total, posições e foco por dia (último ano) |
 | GET | `/api/v1/usuarios/<usuario>/avatar` | — | a foto de perfil (ou a do Roblox, se não tiver foto) |

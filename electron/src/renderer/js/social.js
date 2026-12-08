@@ -172,9 +172,13 @@
       <div class="rapido"><input type="text" id="am-novo" placeholder="@usuario" spellcheck="false"><button class="btn primario" id="am-add">Mandar pedido</button></div></div>
     <div class="cartao hud entra mt am-cfg"><i class="risco-acc"></i><span class="kick">Minha presença</span>
       <div class="aj-linha"><div class="txt"><b>Mostrar o que estou fazendo</b><small>ex.: “Pintando no Substance”</small></div><div class="toggle" data-sc="mostrar_atividade"></div></div>
-      <div class="aj-linha"><div class="txt"><b>Transmitir minha tela</b><small>só amigos · abre sozinho com o Blender (Crystal, sala privada)</small></div><div class="toggle" data-sc="compartilhar_tela"></div></div>
+      <div class="aj-linha"><div class="txt"><b>Transmitir minha tela</b><small>só amigos · só a janela do Blender · até 60 fps, direto de PC pra PC</small></div><div class="toggle" data-sc="compartilhar_tela"></div></div>
+      <div class="aj-linha"><div class="txt"><b>Qualidade da transmissão</b><small>o máximo que você manda · mais qualidade gasta mais internet</small></div>
+        <div class="segm" id="am-tq"><button data-v="720p60">720p60</button><button data-v="1080p60">1080p60</button><button data-v="1080p30">1080p30</button></div></div>
+      <div class="aj-linha"><div class="txt"><b>Rota de retransmissão</b><small id="am-rota-info">só é usada quando a conexão direta não passa</small></div>
+        <select id="am-rota"><option value="auto">Automático (menor ping)</option></select></div>
       <div class="aj-linha"><div class="txt"><b>Avisar quando amigo entrar</b><small>pop-up no canto da tela</small></div><div class="toggle" data-sc="avisar_amigo_online"></div></div>
-      <div class="aj-bts"><button class="btn peq" id="am-sala">📡 Abrir minha transmissão</button></div></div>
+      <div class="aj-bts"><span class="mudo peq-txt" id="am-tela-st"></span></div></div>
     <div id="am-pedidos" class="entra"></div>
     <div class="am-grade entra" id="am-lista"></div>`;
 
@@ -202,7 +206,8 @@
             <div class="am-nome"><b>${R.esc(x.nome)}${x.dono ? ' <span class=\"tag-dono\">👑</span>' : ''}</b><span>@${R.esc(x.usuario)}</span></div>
             <button class="btn peq am-x" data-a="remover" title="Desfazer amizade">✕</button></div>
           <div class="am-ativ ${x.atividade && x.atividade.estado === 'trabalhando' ? 'trab' : ''}">${R.esc(x.atividade_txt || st + visto)}</div>
-          ${x.tela && x.sala ? `<button class="btn peq primario am-tela" data-a="tela" data-sala="${R.esc(x.sala)}">● Ver tela ao vivo</button>` : ''}</div>`;
+          ${x.tela && Number(x.tela_v) >= 2 ? '<button class="btn peq primario am-tela" data-a="assistir">● Ver tela ao vivo</button>'
+            : x.tela ? '<div class="mudo peq-txt">transmitindo pelo app antigo: peça para atualizar o RADEON</div>' : ''}</div>`;
       }).join('')
       : `<div class="vazio" style="grid-column:1/-1"><b>Nenhum amigo ainda</b>Mande um pedido pelo @usuario. Amigos veem se você está no Blender e quanto focou hoje.</div>`;
   }
@@ -212,7 +217,7 @@
       if (a === 'aceitar') { await R.acao('aceitarAmigo', u); R.som('meta'); R.aviso('Amizade aceita', `Agora você e @${u} são amigos.`, 'ok'); }
       else if (a === 'recusar' || a === 'cancelar') await R.acao('removerAmigo', u);
       else if (a === 'remover') { if (await R.confirmar('Desfazer amizade', `Tirar @${u} dos seus amigos?`, 'Desfazer')) await R.acao('removerAmigo', u); }
-      else if (a === 'tela') R.acao('abrirLink', el.dataset.sala);
+      else if (a === 'assistir') await R.acao('assistirTela', u);
     } catch (e) { R.erro(e); }
   }
   pgA.addEventListener('click', (e) => {
@@ -236,7 +241,44 @@
   R.$$('[data-sc]', pgA).forEach((t) => {
     t.onclick = async () => { try { const cfg = await R.acao('setSocialCfg', t.dataset.sc, !t.classList.contains('on')); R.dados.cfg = cfg; pintarSc(cfg); } catch (e) { R.erro(e); } };
   });
-  R.$('#am-sala').onclick = () => R.acao('abrirMinhaSala').then((ok) => { if (!ok) R.aviso('Sem sala', 'Entre na conta para transmitir.'); }).catch(R.erro);
+  // ---------------- tela ao vivo: qualidade e rota (com o ping medido ate cada rota)
+  function pintarTela(cfg) {
+    marcar('am-tq', cfg.tela_qualidade || '720p60');
+    const sel = R.$('#am-rota');
+    if (![...sel.options].some((o) => o.value === (cfg.tela_rota || 'auto'))) {
+      const o = document.createElement('option'); o.value = cfg.tela_rota; o.textContent = cfg.tela_rota; sel.appendChild(o);
+    }
+    sel.value = cfg.tela_rota || 'auto';
+  }
+  async function carregarRotas(forcar = false) {
+    const info = R.$('#am-rota-info');
+    try {
+      const r = await R.acao('telaRotas', forcar);
+      const sel = R.$('#am-rota');
+      const ms = (v) => (v == null ? 'sem resposta' : `${v} ms`);
+      sel.innerHTML = `<option value="auto">Automático (menor ping)</option>` + r.rotas.map((x) =>
+        `<option value="${R.esc(x.id)}">${R.esc(x.nome)} · ${ms(x.ping)}</option>`).join('');
+      sel.value = r.rotas.some((x) => x.id === r.preferida) ? r.preferida : 'auto';
+      const esc = r.rotas.find((x) => x.id === r.escolhida);
+      info.textContent = r.rotas.length
+        ? `só é usada quando a conexão direta não passa · agora: ${esc ? `${esc.nome} (${ms(esc.ping)})` : '—'} · servidor do RADEON ${ms(r.servidorPing)}`
+        : `sem rotas de retransmissão no servidor: só conexão direta · servidor do RADEON ${ms(r.servidorPing)}`;
+    } catch (e) { info.textContent = 'não consegui medir o ping agora'; }
+  }
+  R.$$('#am-tq button').forEach((b) => {
+    b.onclick = async () => { try { const cfg = await R.acao('telaCfg', 'tela_qualidade', b.dataset.v); R.dados.cfg = cfg; pintarTela(cfg); } catch (e) { R.erro(e); } };
+  });
+  R.$('#am-rota').onchange = async (ev) => {
+    try { const cfg = await R.acao('telaCfg', 'tela_rota', ev.target.value); R.dados.cfg = cfg; pintarTela(cfg); carregarRotas(); } catch (e) { R.erro(e); }
+  };
+  setInterval(async () => {
+    if (R.aba !== 'amigos' || !R.conta.logado) return;
+    try {
+      const st = await R.acao('telaEstado');
+      const n = st.espectadores.length;
+      R.$('#am-tela-st').textContent = n ? `● transmitindo para ${st.espectadores.map((u) => '@' + u).join(', ')}` : '';
+    } catch (_) { /* ok */ }
+  }, 3000);
 
   // ======================================================== perfil de outra pessoa
   R.heatmap = (dias, semanas = 26) => {
@@ -299,8 +341,13 @@
 
   // ======================================================== ligacao
   R.paginas.rank = { estado() {}, abrir: carregarRanking };
-  R.paginas.amigos = { estado() {}, abrir: () => { if (R.conta.logado) R.acao('amigos').then(pintarAmigos).catch(() => {}); } };
-  R.paginas.amigos.dados = (d) => { if (amigosUlt) marcar('am-modo', d.cfg.presenca_modo || 'auto'); pintarSc(d.cfg); };
+  let rotasMedidas = false;
+  R.paginas.amigos = { estado() {}, abrir: () => {
+    if (!R.conta.logado) return;
+    R.acao('amigos').then(pintarAmigos).catch(() => {});
+    if (!rotasMedidas) { rotasMedidas = true; carregarRotas(); }
+  } };
+  R.paginas.amigos.dados = (d) => { if (amigosUlt) marcar('am-modo', d.cfg.presenca_modo || 'auto'); pintarSc(d.cfg); pintarTela(d.cfg); };
 
   R.contaMudou = (c) => {
     const antes = R.conta;

@@ -22,7 +22,7 @@ class Api {
     this.token = token || '';
   }
 
-  async req(metodo, caminho, { body, raw, tipo = 'application/json', timeout = 12, binario = false } = {}) {
+  async req(metodo, caminho, { body, raw, tipo = 'application/json', timeout = 12, binario = false, signal = null } = {}) {
     const h = { Accept: 'application/json', 'User-Agent': 'RADEON-App/2.0' };
     let data;
     if (raw !== undefined) { data = raw; h['Content-Type'] = tipo; }
@@ -30,8 +30,9 @@ class Api {
     if (this.token) h.Authorization = `Bearer ${this.token}`;
     if (!local(this.base)) timeout = Math.max(timeout, 40);       // servidor gratis pode estar "acordando"
     let r;
+    const limite = AbortSignal.timeout(timeout * 1000);
     try {
-      r = await fetch(this.base + caminho, { method: metodo, headers: h, body: data, signal: AbortSignal.timeout(timeout * 1000) });
+      r = await fetch(this.base + caminho, { method: metodo, headers: h, body: data, signal: signal ? AbortSignal.any([limite, signal]) : limite });
     } catch (_) {
       throw new ErroApi(0, `Não consegui falar com o servidor do RADEON (${this.base}). Confira a internet.`);
     }
@@ -91,6 +92,17 @@ class Api {
   adicionarAmigo(usuario) { return this.req('POST', '/api/v1/eu/amigos', { body: { usuario } }); }
   aceitarAmigo(usuario) { return this.req('POST', `/api/v1/eu/amigos/${encodeURIComponent(usuario)}/aceitar`); }
   removerAmigo(usuario) { return this.req('DELETE', `/api/v1/eu/amigos/${encodeURIComponent(usuario)}`); }
+  // tela ao vivo (WebRTC): o servidor so troca os sinais entre amigos e entrega os servidores STUN/TURN
+  telaSinal(para, sessao, tipo, dados = null) {
+    return this.req('POST', '/api/v1/tela/sinal', { body: { para, sessao, tipo, dados }, timeout: 15 });
+  }
+  /** Long-poll: segura ate `espera` s (0..25). O timeout do HTTP fica acima da espera para nao cortar a resposta. */
+  telaSinais(desde = 0, espera = 0, signal = null) {
+    espera = Math.max(0, Math.min(25, Math.floor(Number(espera) || 0)));
+    const q = new URLSearchParams({ desde: String(Math.max(0, Math.floor(Number(desde) || 0))), espera: String(espera) });
+    return this.req('GET', `/api/v1/tela/sinais?${q}`, { timeout: espera + 15, signal });
+  }
+  telaIce() { return this.req('GET', '/api/v1/tela/ice', { timeout: 15 }); }
 }
 
 class Conta {

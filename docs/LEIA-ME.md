@@ -145,8 +145,11 @@ mas não é garantido. Para esses, use a **pasta de entregas** ou **Marcar como 
 
 - Mande e aceite pedidos de amizade, veja quem está online e o que cada um está fazendo, ao vivo.
 - Aviso quando um amigo fica online (dá para desligar).
-- **Transmitir minha tela:** só para amigos, só se você ligar, e abre sozinho com o Blender.
-  Quem é seu amigo vê o botão **● Ver tela ao vivo**.
+- **Transmitir minha tela:** só para amigos, só se você ligar, e só a janela do Blender (só enquanto ele está na frente).
+  Nada é capturado até um amigo pedir para assistir. Quem é seu amigo vê o botão **● Ver tela ao vivo** e assiste
+  dentro do próprio RADEON, até 60 fps, vendo ping, FPS, resolução e se a conexão é direta ou retransmitida.
+  O vídeo vai direto do seu PC para o do amigo. Você escolhe a qualidade máxima (720p60, 1080p60 ou 1080p30) e a
+  rota (automática = a de menor ping). Detalhes técnicos em [TELA.md](TELA.md).
 
 ## Discord
 

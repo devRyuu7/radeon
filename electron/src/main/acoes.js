@@ -117,7 +117,6 @@ function criarAcoes(ctx) {
     trocarSenhaAdmin: (usuario, senha) => ctx.social.trocarSenhaAdmin(usuario, senha),
     versaoApp: () => ({ versao: app.getVersion(), sha: ctx.atualizador ? ctx.atualizador.versaoLocal() : '', empacotado: app.isPackaged }),
     // tela ao vivo
-    abrirMinhaSala: () => ctx.social.abrirMinhaSala(false),
     adicionarRapido: (t) => ctx.motor.adicionarRapido(t),
     steamInfo: () => ctx.steamInfo(),
     competitivo: () => ({ ...competitivo.calcular(ctx.motor.store), elos: competitivo.ELOS, rr_div: competitivo.RR_DIV, rr_topo: competitivo.RR_TOPO }),
