@@ -60,6 +60,14 @@ function instalar(addonSrc, root = configRoot()) {
   }
   return feitas;
 }
+/** Instala numa versao so (para a barra de progresso). */
+function instalarEm(addonSrc, v, root = configRoot()) {
+  const [a, s] = caminhos(root, v);
+  fs.mkdirSync(path.dirname(a), { recursive: true });
+  fs.mkdirSync(path.dirname(s), { recursive: true });
+  fs.copyFileSync(addonSrc, a);
+  fs.writeFileSync(s, STARTUP_CODE, 'utf-8');
+}
 function remover(root = configRoot()) {
   const feitas = new Set();
   for (const v of versoes(root)) for (const p of caminhos(root, v)) if (fs.existsSync(p)) { fs.unlinkSync(p); feitas.add(v); }
@@ -76,4 +84,4 @@ function blenderAberto() {
     (err, out) => ok(!err && /blender\.exe/i.test(out || ''))));
 }
 
-module.exports = { versoes, instaladoEm, instalar, remover, desatualizado, blenderAberto, configRoot };
+module.exports = { versoes, instaladoEm, instalar, instalarEm, remover, desatualizado, blenderAberto, configRoot };

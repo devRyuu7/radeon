@@ -309,15 +309,44 @@ async function steamEnviar(forcar = false) {
   await social.conta.api().atualizar({ blender_steam_min: sb.mostrar ? sb.minutos : null });
 }
 
+// ---------------- primeira vez: plugin RADEON no Blender (as "dependencias")
+function setupEstado() {
+  const versoes = instalador.versoes(), inst = instalador.instaladoEm();
+  const faltam = versoes.filter((v) => !inst.includes(v));
+  return { ok: versoes.length > 0 && !faltam.length, versoes, faltam };
+}
 function conferirAddon() {
   try {
     const velho = instalador.desatualizado(ADDON_SRC);
     if (velho.length) { instalador.instalar(ADDON_SRC); motor.log(`Add-on atualizado no Blender ${velho.join(', ')}.`); }
-    else if (instalador.versoes().length && !instalador.instaladoEm().length) {
-      mini.banner('O add-on do Blender ainda não está instalado.\nEle avisa o app quando o render termina ou você exporta.',
-        [['⚡ Instalar agora', 'instalarAddon', [], true], ['Depois', null, [], false]], 60);
-    }
+    if (process.env.C3D_DATA_DIR || process.env.RADEON_PRINTS) return;      // testes: nao mexe no Blender de verdade
+    if (!fs.existsSync(ADDON_SRC)) return;
+    const s = setupEstado();
+    if (!s.ok) enviar('setup', s);                                          // aviso + barra + reinicia sozinho
   } catch (e) { motor.log('erro checando o add-on:', e.message); }
+}
+async function setupInstalar() {
+  const teste = !!(process.env.C3D_DATA_DIR || process.env.RADEON_PRINTS);   // testes: so simula (nao mexe no Blender, nao reinicia)
+  const prog = (p, txt) => enviar('setupProg', { p, txt });
+  const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  if (!fs.existsSync(ADDON_SRC)) throw new Error('arquivo do plugin não encontrado (reinstale o RADEON)');
+  prog(5, 'Procurando o Blender…'); await espera(500);
+  const vs = instalador.versoes();
+  if (!vs.length) throw new Error('Não achei o Blender neste PC. Abra o Blender uma vez e tente de novo.');
+  prog(15, `Blender ${vs.join(', ')} encontrado`); await espera(500);
+  for (let i = 0; i < vs.length; i++) {
+    prog(15 + (70 * i) / vs.length, `Instalando o plugin no Blender ${vs[i]}…`);
+    if (!teste) instalador.instalarEm(ADDON_SRC, vs[i]);
+    await espera(350);
+  }
+  prog(88, 'Conferindo a instalação…'); await espera(400);
+  const s = setupEstado();
+  if (!s.ok) throw new Error(`Não consegui instalar no Blender ${s.faltam.join(', ')}. Feche o Blender e tente de novo.`);
+  const blenderAberto = await instalador.blenderAberto();
+  motor.log(`Plugin instalado no Blender ${vs.join(', ')} (primeira vez).`);
+  prog(100, 'Pronto! Reiniciando o RADEON…');
+  if (!teste) setTimeout(() => ACOES.reiniciar(), 2800);
+  return { versoes: vs, blenderAberto };
 }
 
 // ---------------- atualizacao
@@ -463,6 +492,8 @@ const ACOES = {
   conversar: (texto) => comp.responder(texto),
   // add-on
   instalarAddon: () => instalarAddon(),
+  setupInstalar: () => setupInstalar(),
+  setupConferir: () => setupEstado(),
   removerAddon: () => instalador.remover(),
   addonStatus: () => addonStatus(),
   // overlay e atualizacao
@@ -561,7 +592,7 @@ app.whenReady().then(() => {
   registrarApp();
   iniciarDiscord();
   atualizador = app.isPackaged ? criarAtualizador({ pastaApp: app.getAppPath(), pastaAddon: PASTA_ADDON, servidor: () => ATT.servidor, log: (m) => motor.log(m) }) : null;
-  setTimeout(conferirAddon, 8000);
+  setTimeout(conferirAddon, 2500);
   setTimeout(() => steamEnviar().catch(() => {}), 15000);
   setTimeout(conferirElo, 4000);
   setInterval(() => steamEnviar().catch(() => {}), 30 * 60 * 1000);
