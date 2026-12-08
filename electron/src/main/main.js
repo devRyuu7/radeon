@@ -256,6 +256,8 @@ async function steamUsar(conta, mostrar = true) {
   const r = steam.blenderNaSteam();
   const c = r.contas.find((x) => x.id === String(conta));
   if (!c) throw new Error('Essa conta da Steam não tem o Blender neste PC.');
+  const antes = motor.cfg.steam_blender;
+  if (antes && antes.conta !== c.id && social && social.conta.logado) await social.conta.api().atualizar({ blender_steam_min: null }).catch(() => {});
   motor.cfg.steam_blender = { conta: c.id, nome: c.nome, minutos: c.minutos, mostrar: !!mostrar, lido: core.nowIso() };
   motor.salvarCfg();
   await steamEnviar(true);

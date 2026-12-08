@@ -30,6 +30,20 @@
     if (R.paginas[aba] && R.paginas[aba].abrir) R.paginas[aba].abrir();
   }
   R.irPara = irPara;
+
+  // rodinha do mouse em cima do menu = troca de pagina (pra baixo: proxima; pra cima: anterior)
+  let rodaAcum = 0, rodaPausa = 0;
+  R.$('#menu').addEventListener('wheel', (e) => {
+    if (e.target.closest('.menu-pe')) return;              // a parte de baixo (meta/entreguei) fica quieta
+    e.preventDefault();
+    if (Date.now() < rodaPausa) return;
+    rodaAcum += e.deltaY;
+    if (Math.abs(rodaAcum) < 40) return;                    // touchpad: espera juntar um "clique" de rodinha
+    const i = ABAS.indexOf(R.aba), j = Math.max(0, Math.min(ABAS.length - 1, i + (rodaAcum > 0 ? 1 : -1)));
+    rodaAcum = 0;
+    rodaPausa = Date.now() + 220;
+    if (j !== i) irPara(ABAS[j]);
+  }, { passive: false });
   R.$$('.menu a').forEach((a) => { a.onclick = () => irPara(a.dataset.aba); });
 
   // ---------------- entregar

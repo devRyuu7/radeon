@@ -87,7 +87,10 @@
         <div class="campo"><label>Apelido (nome no arquivo .blend)</label><input type="text" name="apelido" value="${R.esc(c.apelido)}"></div>
         <div class="campo"><label>Valor</label><input type="text" name="valor" value="${c.valor || ''}" placeholder="850"></div>
         <div class="campo"><label>Moeda</label><select name="moeda">${['BRL', 'USD', 'ROBUX'].map((m) => `<option value="${m}"${m === (c.moeda || 'BRL') ? ' selected' : ''}>${{ BRL: 'R$', USD: 'US$', ROBUX: 'Robux' }[m]}</option>`).join('')}</select></div>
-        <div class="campo"><label>Prazo (dd/mm, +3, sexta…)</label><input type="text" name="prazo" value="${c.prazo ? R.fmtData(c.prazo) : ''}"></div>
+        <div class="campo prazo-campo"><label>Prazo</label>
+          <div class="prazo-linha"><input type="date" name="prazo" value="${R.esc(c.prazo || '')}">
+            <div class="prazo-rap">${[['hoje', 'Hoje'], ['1', 'Amanhã'], ['3', '+3 dias'], ['7', '+1 semana'], ['sex', 'Sexta'], ['', 'Sem prazo']]
+              .map(([v, t]) => `<button type="button" class="chip-bt" data-prazo="${v}">${t}</button>`).join('')}</div></div></div>
         <div class="campo"><label>Horas estimadas</label><input type="text" name="horas_est" value="${c.horas_est || ''}" placeholder="12 ou 3h30"></div>
         ${novo ? '' : `<div class="campo"><label>Tempo já trabalhado (h:mm)</label><input type="text" name="tempo" value="${hm(c.segundos)}"></div>`}
       </div>
@@ -97,6 +100,19 @@
       const val = (n) => cx.querySelector(`[name=${n}]`)?.value.trim() ?? '';
       cx.querySelector('[name=cliente]').focus();
       cx.querySelector('[data-n]').onclick = fechar;
+      // prazo: calendario ou um clique nos atalhos
+      const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const campoPrazo = cx.querySelector('[name=prazo]');
+      const marcarPrazo = () => cx.querySelectorAll('[data-prazo]').forEach((b) => b.classList.toggle('on', b.dataset.alvo === campoPrazo.value));
+      cx.querySelectorAll('[data-prazo]').forEach((b) => {
+        const v = b.dataset.prazo, d = new Date();
+        if (v === 'sex') d.setDate(d.getDate() + (((5 - d.getDay()) + 7) % 7 || 7));
+        else if (v && v !== 'hoje') d.setDate(d.getDate() + Number(v));
+        b.dataset.alvo = v === '' ? '' : iso(d);
+        b.onclick = () => { campoPrazo.value = b.dataset.alvo; marcarPrazo(); };
+      });
+      campoPrazo.addEventListener('input', marcarPrazo);
+      marcarPrazo();
       const salvar = async () => {
         const campos = { cliente: val('cliente'), descricao: val('descricao'), tipo: val('tipo'), apelido: val('apelido'),
           valor: val('valor') || '0', moeda: val('moeda'), prazo: val('prazo'), horas_est: val('horas_est') || '0' };

@@ -100,8 +100,16 @@ class Servidor(unittest.TestCase):
         self.assertEqual((st, p["blender_steam"]["minutos"]), (200, 1499))
         self.assertEqual(self.req("GET", "/api/v1/usuarios/bruno")[1]["blender_steam"]["minutos"], 1499)
         self.assertEqual(self.req("PATCH", "/api/v1/eu", {"blender_steam_min": -5}, token=tok)[0], 400)
+        # ranking de Blender (Steam)
+        st, r = self.req("GET", "/api/v1/ranking?por=blender")
+        self.assertEqual((st, r["itens"][0]["usuario"], r["itens"][0]["valor"]), (200, "bruno", 1499))
+        self.assertEqual(self.req("GET", "/api/v1/eu", token=tok)[1]["posicoes"]["blender"], 1)
+        # nao da pra pular de 1499 para 900000 minutos em segundos
+        self.assertEqual(self.req("PATCH", "/api/v1/eu", {"blender_steam_min": 900000}, token=tok)[0], 400)
+        self.assertEqual(self.req("PATCH", "/api/v1/eu", {"blender_steam_min": 1550}, token=tok)[0], 200)   # +51 min ok
         st, p = self.req("PATCH", "/api/v1/eu", {"blender_steam_min": None}, token=tok)
         self.assertIsNone(p["blender_steam"])
+        self.assertEqual(self.req("GET", "/api/v1/ranking?por=blender")[1]["participantes"], 0)
         self.assertEqual(self.req("PATCH", "/api/v1/eu", {"discord_webhook": "https://evil.com/x"}, token=tok)[0], 400)
         # foto propria: so PNG/GIF
         self.assertEqual(self.req("PUT", "/api/v1/eu/foto", raw=b"JFIF....", token=tok, ctype="image/jpeg")[0], 415)

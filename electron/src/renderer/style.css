@@ -502,7 +502,7 @@ input.codigo { font: 700 26px var(--f-num); letter-spacing: 12px; text-align: ce
 .gate-pe { display: flex; justify-content: center; gap: 10px; margin-top: 14px; font-size: 11px; color: var(--apagado); }
 
 /* ---------------- ranking */
-.rk-eu-in { display: grid; grid-template-columns: 1.6fr repeat(3, 1fr); gap: 0; padding: 0; }
+.rk-eu-in { display: grid; grid-template-columns: 1.6fr repeat(4, 1fr); gap: 0; padding: 0; }
 .rk-quem { display: flex; align-items: center; gap: 14px; padding: 18px 20px; }
 .rk-quem > div:last-child { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .rk-quem b { font: 700 20px var(--f-tit); }
@@ -656,3 +656,11 @@ svg.ic { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke
 .tile > small.com-ic { display: flex; align-items: center; gap: 6px; }
 .tile > small.com-ic svg.ic { width: 12px; height: 12px; stroke-width: 2.2; color: var(--acc); }
 .cab h1.com-ic svg.ic { width: 22px; height: 22px; margin-right: 10px; stroke-width: 2.4; color: var(--acc); vertical-align: -2px; }
+.prazo-campo { grid-column: 1 / -1; }
+.prazo-linha { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.prazo-linha input[type=date] { width: 170px; }
+.prazo-rap { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip-bt { background: var(--sup); border: 1px solid var(--linha); color: var(--mudo); font: 600 11px var(--f-tit); letter-spacing: .5px;
+  padding: 7px 10px; cursor: pointer; transition: all .15s; }
+.chip-bt:hover { color: var(--txt); border-color: var(--acc); }
+.chip-bt.on { color: #fff; border-color: var(--acc); background: var(--acc-fundo); }

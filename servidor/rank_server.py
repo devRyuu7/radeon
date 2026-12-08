@@ -39,6 +39,7 @@ MOEDAS = ("BRL", "USD", "ROBUX")
 # quanto vale 1 unidade em reais (edite no config_servidor.json). Robux = taxa DevEx (US$ 0,0035) x dolar.
 TAXAS_PADRAO = {"BRL": 1.0, "USD": 5.40, "ROBUX": 0.0189}
 METRICAS = ("foco", "entregas", "faturamento")
+RANKINGS = METRICAS + ("blender",)   # blender = horas de Blender na Steam (total da conta, nao muda por mes)
 MAX_BODY = 3 * 1024 * 1024
 MAX_FOTO = 1024 * 1024
 MAX_LADO_FOTO = 2048
@@ -560,6 +561,14 @@ class Servico:
                     raise ApiErro(400, "Minutos de Blender inválidos.")
                 if not 0 <= v <= 10_000_000:
                     raise ApiErro(400, "Minutos de Blender inválidos.")
+                ant = self._q("SELECT blender_min, em FROM steam WHERE usuario_id=?", (u["id"],), um=True)
+                if ant and v > ant["blender_min"]:
+                    try:
+                        passou = (dt.datetime.fromisoformat(agora()) - dt.datetime.fromisoformat(ant["em"])).total_seconds() / 60
+                    except ValueError:
+                        passou = 0
+                    if v - ant["blender_min"] > passou + 120:      # mais horas do que o relogio deixa: nao vale
+                        raise ApiErro(400, "Essas horas de Blender não batem com o tempo que passou.")
                 self._q("INSERT OR REPLACE INTO steam(usuario_id, blender_min, em) VALUES(?,?,?)", (u["id"], v, agora()))
         if campos:
             sets = ", ".join(f"{k}=?" for k in campos)
@@ -976,8 +985,10 @@ class Servico:
         periodo = periodo or mes_atual()
         if periodo != "total" and not RE_MES.fullmatch(periodo):
             raise ApiErro(400, "periodo = AAAA-MM ou total")
-        if por not in METRICAS:
-            raise ApiErro(400, "por = foco, entregas ou faturamento")
+        if por not in RANKINGS:
+            raise ApiErro(400, "por = foco, entregas, faturamento ou blender")
+        if por == "blender":
+            return self.ranking_blender(limite, eu)
         moeda = (moeda or "BRL").upper()
         if moeda not in MOEDAS:
             raise ApiErro(400, "moeda = BRL, USD ou ROBUX")
@@ -1009,9 +1020,34 @@ class Servico:
         return {"periodo": periodo, "por": por, "moeda": moeda, "taxas_brl": self.taxas,
                 "participantes": len(itens), "itens": itens[:limite], "eu": meu}
 
+    def ranking_blender(self, limite=50, eu=None):
+        """Ranking das horas de Blender na Steam (o total da conta; vale para qualquer periodo)."""
+        rows = self._q(
+            "SELECT u.id, u.usuario, u.nome, u.cor, u.foto IS NOT NULL tem_foto, u.foto_ver, u.roblox_id, "
+            "u.roblox_usuario, st.blender_min FROM usuarios u JOIN steam st ON st.usuario_id=u.id WHERE st.blender_min>0")
+        itens = [{"usuario": r["usuario"], "nome": r["nome"] or r["usuario"], "cor": r["cor"], "avatar": self.avatar_url(r),
+                  "roblox": r["roblox_usuario"], "blender_min": r["blender_min"], "valor": r["blender_min"], "_id": r["id"]}
+                 for r in rows]
+        itens.sort(key=lambda x: (-x["valor"], x["nome"].lower()))
+        pos, ult = 0, None
+        for i, it in enumerate(itens):
+            if it["valor"] != ult:
+                pos, ult = i + 1, it["valor"]
+            it["pos"] = pos
+        meu = None
+        for it in itens:
+            if eu is not None and it["_id"] == eu:
+                meu = dict(it)
+            it.pop("_id")
+        if meu:
+            meu.pop("_id")
+        limite = max(1, min(200, int(limite or 50)))
+        return {"periodo": "total", "por": "blender", "moeda": "BRL", "taxas_brl": self.taxas,
+                "participantes": len(itens), "itens": itens[:limite], "eu": meu}
+
     def posicoes(self, uid, periodo):
         out = {}
-        for por in METRICAS:
+        for por in RANKINGS:
             r = self.ranking(periodo, por, "BRL", 200, eu=uid)
             out[por] = r["eu"]["pos"] if r["eu"] else None
         return out
@@ -1059,7 +1095,7 @@ def rota(metodo, padrao, auth=None, muda_conta=True):
 @rota("GET", "/api/v1")
 def r_indice(s, h, m, u):
     return {"servico": "RADEON · Ranking", "versao": VERSAO, "docs": "veja API.md",
-            "moedas": list(MOEDAS), "metricas": list(METRICAS), "mes_atual": mes_atual(), "voz": s.fala.ligada,
+            "moedas": list(MOEDAS), "metricas": list(RANKINGS), "mes_atual": mes_atual(), "voz": s.fala.ligada,
             "voz_fixa": bool(s.fala.voz_fixa)}
 
 

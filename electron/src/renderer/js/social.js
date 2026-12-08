@@ -33,7 +33,7 @@
       <div class="dir"><div class="segm" id="rk-per">${PERIODOS.map(([v, t]) => `<button data-v="${v}">${t}</button>`).join('')}</div></div></div>
     <div class="rk-eu entra" id="rk-eu"></div>
     <div class="rk-barra entra">
-      <div class="segm" id="rk-por"><button data-v="foco">⏱ Foco</button><button data-v="entregas">✔ Entregas</button><button data-v="faturamento">$ Faturamento</button></div>
+      <div class="segm" id="rk-por"><button data-v="foco">⏱ Foco</button><button data-v="entregas">✔ Entregas</button><button data-v="faturamento">$ Faturamento</button><button data-v="blender">Blender (Steam)</button></div>
       <div class="segm" id="rk-moeda"><button data-v="BRL">R$</button><button data-v="USD">US$</button><button data-v="ROBUX">Robux</button></div>
       <span class="mudo peq-txt" id="rk-info"></span>
       <button class="btn peq" id="rk-enviar">↑ Enviar meus números</button>
@@ -44,6 +44,7 @@
   function fmtRk(v, por, moeda) {
     if (por === 'foco') return R.fmtHm(v);
     if (por === 'entregas') return `${v} entrega${v === 1 ? '' : 's'}`;
+    if (por === 'blender') return `${Math.round(v / 60).toLocaleString('pt-BR')}h`;
     return R.fmtValor(v, moeda);
   }
 
@@ -56,7 +57,7 @@
       <div class="rk-quem">${R.avatarDe({ usuario: c.usuario, nome: c.usuario, avatar: c.avatar, cor: c.cor })}
         <div><span class="kick">Sua posição · ${nomeMes(p.periodo || PERIODOS[0][0])}</span><b>@${R.esc(c.usuario || '—')}</b>
         <span class="${c.erroEnvio ? 'acc-txt' : 'mudo'} peq-txt">${R.esc(envio)}</span></div></div>
-      ${caixa('foco', 'Foco', '⏱')}${caixa('entregas', 'Entregas', '✔')}${caixa('faturamento', 'Faturamento', '$')}</div>`;
+      ${caixa('foco', 'Foco', '⏱')}${caixa('entregas', 'Entregas', '✔')}${caixa('faturamento', 'Faturamento', '$')}${caixa('blender', 'Blender', '◆')}</div>`;
     R.$('#rk-enviar').disabled = !!c.enviando;
   }
 
@@ -65,6 +66,7 @@
     rk.carregando = true;
     marcar('rk-per', rk.periodo); marcar('rk-por', rk.por); marcar('rk-moeda', rk.moeda);
     R.$('#rk-moeda').style.visibility = rk.por === 'faturamento' ? '' : 'hidden';
+    R.$('#rk-per').style.visibility = rk.por === 'blender' ? 'hidden' : '';     // Steam = total da conta
     const lista = R.$('#rk-lista');
     if (!rk.ultimo) lista.innerHTML = '<div class="vazio carregando"><b>Carregando…</b>O servidor grátis pode levar uns segundos para acordar.</div>';
     try {
@@ -79,7 +81,11 @@
 
   function pintarRanking(r) {
     const lista = R.$('#rk-lista');
-    R.$('#rk-info').textContent = `${r.participantes} pessoa${r.participantes === 1 ? '' : 's'} · ${nomeMes(r.periodo)}`;
+    R.$('#rk-info').textContent = `${r.participantes} pessoa${r.participantes === 1 ? '' : 's'} · ${r.por === 'blender' ? 'horas de Blender na Steam (total)' : nomeMes(r.periodo)}`;
+    if (!r.itens.length && r.por === 'blender') {
+      lista.innerHTML = `<div class="vazio"><b>Ninguém no ranking de Blender ainda</b>Usa o Blender pela Steam? Vá em Meu perfil › Blender na Steam e clique em “É a minha”.</div>`;
+      return;
+    }
     if (!r.itens.length) {
       lista.innerHTML = `<div class="vazio"><b>Ninguém pontuou ainda</b>Trabalhe no Blender e entregue comissões — seus números sobem sozinhos a cada 5 minutos.</div>`;
       return;
@@ -88,7 +94,7 @@
     const linha = (x, i) => {
       const eu = x.usuario === R.conta.usuario;
       const med = MEDALHA[x.pos];
-      const sub = r.por === 'foco' ? `${x.entregas} entrega${x.entregas === 1 ? '' : 's'}` : `${R.fmtHm(x.foco_seg)} de foco`;
+      const sub = r.por === 'blender' ? 'no Blender pela Steam' : r.por === 'foco' ? `${x.entregas} entrega${x.entregas === 1 ? '' : 's'}` : `${R.fmtHm(x.foco_seg)} de foco`;
       return `<div class="rk-linha ${eu ? 'eu' : ''} ${med ? 'podio' : ''}" data-u="${R.esc(x.usuario)}" style="--i:${i};--m:${med || 'var(--linha)'};--k:${Math.max(.02, x.valor / topo)}">
         <span class="rk-n">${med ? `<svg viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z"/></svg>` : ''}<b>${x.pos}</b></span>
         ${R.avatarDe(x, 'mini')}
@@ -223,7 +229,7 @@
       <div class="pf-topo">${R.avatarDe(p, 'grande')}
         <div class="pf-nome"><b>${R.esc(p.nome)}</b><span>@${R.esc(p.usuario)}${p.desde ? ` · desde ${R.fmtData(p.desde)}` : ''}</span></div>${extra}</div>
       ${p.bio ? `<p class="pf-bio">${R.esc(p.bio)}</p>` : ''}
-      <div class="pf-chips">${st}${chipPos('foco', 'foco')}${chipPos('entregas', 'entregas')}${chipPos('faturamento', 'faturamento')}${p.roblox ? `<span class="chip">roblox · ${R.esc(p.roblox.usuario || p.roblox.nome || '')}</span>` : ''}${p.blender_steam ? `<span class="chip acc" title="Horas no Blender pela Steam">blender · ${Math.round((p.blender_steam.minutos || 0) / 60).toLocaleString('pt-BR')}h na steam</span>` : ''}</div>
+      <div class="pf-chips">${st}${chipPos('foco', 'foco')}${chipPos('entregas', 'entregas')}${chipPos('faturamento', 'faturamento')}${chipPos('blender', 'blender')}${p.roblox ? `<span class="chip">roblox · ${R.esc(p.roblox.usuario || p.roblox.nome || '')}</span>` : ''}${p.blender_steam ? `<span class="chip acc" title="Horas no Blender pela Steam">blender · ${Math.round((p.blender_steam.minutos || 0) / 60).toLocaleString('pt-BR')}h na steam</span>` : ''}</div>
       <div class="grade g3 mt pf-tiles">
         <div class="tile"><small>Foco no mês</small><b>${R.fmtHm((p.mes || {}).foco_seg)}</b><span>total ${R.fmtHm((p.total || {}).foco_seg)}</span></div>
         <div class="tile"><small>Entregas no mês</small><b>${(p.mes || {}).entregas || 0}</b><span>total ${(p.total || {}).entregas || 0}</span></div>
