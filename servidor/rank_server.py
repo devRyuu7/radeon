@@ -1115,7 +1115,7 @@ class Servico:
             if valor <= 0:
                 continue
             itens.append({"usuario": r["usuario"], "nome": r["nome"] or r["usuario"], "cor": r["cor"],
-                          "avatar": self.avatar_url(r),
+                          "avatar": self.avatar_url(r), "dono": str(r["usuario"]).strip().lower() == ADMIN_USUARIO,
                           "roblox": r["roblox_usuario"], "foco_seg": r["foco"] or 0, "entregas": r["entregas"] or 0,
                           "faturamento": fat, "faturamento_total": round(total, 2), "valor": valor, "_id": r["id"]})
         itens.sort(key=lambda x: (-x["valor"], x["nome"].lower()))
@@ -1141,6 +1141,7 @@ class Servico:
             "SELECT u.id, u.usuario, u.nome, u.cor, u.foto IS NOT NULL tem_foto, u.foto_ver, u.roblox_id, "
             "u.roblox_usuario, c.rr, c.partidas FROM usuarios u JOIN competitivo c ON c.usuario_id=u.id WHERE c.partidas>0")
         itens = [{"usuario": r["usuario"], "nome": r["nome"] or r["usuario"], "cor": r["cor"], "avatar": self.avatar_url(r),
+                  "dono": str(r["usuario"]).strip().lower() == ADMIN_USUARIO,
                   "roblox": r["roblox_usuario"], "rr": r["rr"], "partidas": r["partidas"], "valor": r["rr"], "_id": r["id"]}
                  for r in rows]
         return self._ordenar(itens, "competitivo", limite, eu)
@@ -1151,6 +1152,7 @@ class Servico:
             "SELECT u.id, u.usuario, u.nome, u.cor, u.foto IS NOT NULL tem_foto, u.foto_ver, u.roblox_id, "
             "u.roblox_usuario, st.blender_min FROM usuarios u JOIN steam st ON st.usuario_id=u.id WHERE st.blender_min>0")
         itens = [{"usuario": r["usuario"], "nome": r["nome"] or r["usuario"], "cor": r["cor"], "avatar": self.avatar_url(r),
+                  "dono": str(r["usuario"]).strip().lower() == ADMIN_USUARIO,
                   "roblox": r["roblox_usuario"], "blender_min": r["blender_min"], "valor": r["blender_min"], "_id": r["id"]}
                  for r in rows]
         return self._ordenar(itens, "blender", limite, eu)
@@ -1200,7 +1202,7 @@ class Servico:
     def admin_trocar_senha(self, u, ip, body):
         if not self._eh_admin(u, ip):
             raise ApiErro(403, "Essa ação é só para o admin.")
-        usuario = str(body.get("usuario") or "").strip()
+        usuario = str(body.get("usuario") or "").strip().lstrip("@")
         alvo = self._usuario_por_nome(usuario) if usuario else None
         if not alvo:
             raise ApiErro(404, "Esse usuário não existe.")
@@ -1210,6 +1212,8 @@ class Servico:
         sal = secrets.token_bytes(16)
         self._q("UPDATE usuarios SET senha_hash=?, sal=? WHERE id=?", (hash_senha(nova, sal), sal, alvo["id"]))
         self._q("DELETE FROM tokens WHERE usuario_id=? AND tipo='sessao'", (alvo["id"],))
+        self.esquecer_sessoes(alvo["id"])
+        print(f"[admin] {u['usuario']} trocou a senha de @{alvo['usuario']} em {agora()}")
         return {"ok": True, "usuario": alvo["usuario"]}
 
     def perfil_publico(self, usuario, periodo=None):
@@ -1370,7 +1374,7 @@ def r_admin_reiniciar(s, h, m, u):
     return s.forcar_reinicio(u, h.ip())
 
 
-@rota("POST", "/api/v1/admin/trocar_senha", auth="conta")
+@rota("POST", "/api/v1/admin/trocar_senha", auth="sessao")
 def r_admin_trocar_senha(s, h, m, u):
     return s.admin_trocar_senha(u, h.ip(), h.json())
 

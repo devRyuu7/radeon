@@ -336,6 +336,37 @@ class Servidor(unittest.TestCase):
         self.assertEqual(self.req("PATCH", "/api/v1/eu", {"blender_steam_min": None}, token=a)[0], 200)
         self.assertEqual(self.req("PATCH", "/api/v1/eu", {"blender_steam_min": 60, "steam_conta": "123456"}, token=b)[0], 200)
 
+    def test_21_admin_trocar_senha(self):
+        admin = self.conta(rs.ADMIN_USUARIO)
+        normal = self.conta("ivo_3d")
+        alvo = self.conta("joao_3d")
+        self.req("GET", "/api/v1/eu", token=alvo)                   # cacheia a sessao do alvo
+        # so o dono pode
+        self.assertEqual(self.req("POST", "/api/v1/admin/trocar_senha",
+                                  {"usuario": "joao_3d", "senha": "outrasenha"}, token=normal)[0], 403)
+        # token de API do dono nao serve pra isso (precisa ser sessao de login)
+        api = self.req("POST", "/api/v1/eu/tokens", {"nome": "bot"}, token=admin)[1]["token"]
+        self.assertEqual(self.req("POST", "/api/v1/admin/trocar_senha",
+                                  {"usuario": "joao_3d", "senha": "outrasenha"}, token=api)[0], 403)
+        # usuario inexistente / senha curta
+        self.assertEqual(self.req("POST", "/api/v1/admin/trocar_senha",
+                                  {"usuario": "naoexiste3d", "senha": "outrasenha"}, token=admin)[0], 404)
+        self.assertEqual(self.req("POST", "/api/v1/admin/trocar_senha",
+                                  {"usuario": "joao_3d", "senha": "123"}, token=admin)[0], 400)
+        # funciona, aceitando @ na frente do usuario
+        st, d = self.req("POST", "/api/v1/admin/trocar_senha",
+                         {"usuario": "@joao_3d", "senha": "outrasenha"}, token=admin)
+        self.assertEqual((st, d["usuario"]), (200, "joao_3d"))
+        self.assertEqual(self.req("POST", "/api/v1/sessoes", {"usuario": "joao_3d", "senha": "segredo1"})[0], 401)
+        self.assertEqual(self.req("POST", "/api/v1/sessoes", {"usuario": "joao_3d", "senha": "outrasenha"})[0], 200)
+        # a sessao antiga do alvo morre na hora, mesmo tendo acabado de ser usada (cache de sessao)
+        self.assertEqual(self.req("GET", "/api/v1/eu", token=alvo)[0], 401)
+        # tag de dono: so no admin, em todo lugar que mostra perfil publico
+        self.assertTrue(self.req("GET", f"/api/v1/usuarios/{rs.ADMIN_USUARIO}")[1]["dono"])
+        self.assertFalse(self.req("GET", "/api/v1/usuarios/joao_3d")[1]["dono"])
+        self.assertFalse(any(i["dono"] for i in self.req("GET", "/api/v1/galera?limite=50")[1]["itens"]
+                              if i["usuario"] != rs.ADMIN_USUARIO))
+
 
 class TursoFalsa:
     """Imita a API HTTP /v2/pipeline da Turso usando um SQLite local (para testar o backend Turso sem internet)."""
