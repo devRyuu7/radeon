@@ -10,6 +10,7 @@ const core = require('./core');
 const { criarAcoes } = require('./acoes');
 const { Motor } = require('./motor');
 const { criarSocial } = require('./social');
+const { criarTela } = require('./tela');
 const { criarMini } = require('./mini');
 const { Presenca } = require('./discord');
 const { Voz } = require('./voz');
@@ -66,6 +67,7 @@ let janela = null;
 let tray = null;
 let motor = null;
 let social = null;
+let tela = null;
 let mini = null;
 let discord = null;
 let voz = null;
@@ -500,6 +502,8 @@ ipcMain.handle('acao', async (_e, nome, ...args) => {
 
 // ---------------- vida do app
 app.whenReady().then(() => {
+  // teste da tela ao vivo: transmite e assiste no mesmo processo (sem servidor, sem login) e fecha sozinho
+  if (process.env.RADEON_TELA_TESTE) { require('./tela_teste').rodar(pastaDados(), ICONE); return; }
   const pasta = pastaDados();
   motor = new Motor(pasta, {
     janela: () => win.janelaEmFoco(),
@@ -512,6 +516,14 @@ app.whenReady().then(() => {
     janelaEmFoco: () => win.janelaEmFoco(), abrirLink: (u) => shell.openExternal(u), popup: (...a) => mini.popup(...a),
     ao: { subiu: (s) => comp.aoSubir(s), entrou: (perfil) => { comp.definirDono(perfil); comp.boasVindas(); } } });
   Object.assign(ACOES, social.acoes);
+  tela = criarTela({
+    api: () => social.conta.api(), logado: () => social.conta.logado, servidor: () => social.conta.servidor,
+    podeTransmitir: () => social.podeTransmitir(), blenderNaFrente: () => social.blenderNaFrente(),
+    amigos: () => social.listaAmigos(), cfg: () => motor.cfg, setCfg: (k, v) => motor.setCfg(k, v),
+    hwndEmFoco: () => win.hwndEmFoco(), log: (...m) => motor.log(...m), icone: ICONE,
+    avisar: (titulo, texto) => notificar(titulo, texto, 'info', { seg: 8, tag: 'tela', sempre: true }),
+  });
+  Object.assign(ACOES, tela.acoes);
   criarJanela();
   mini = criarMini({ motor, menuItens });
   Object.assign(ACOES, mini.acoes);
@@ -594,7 +606,7 @@ app.on('before-quit', (e) => {
   if (social && !social._parou) {      // avisa o servidor e o Discord antes de fechar (no max 2,5 s)
     e.preventDefault();
     social._parou = true;
-    Promise.race([Promise.all([social.parar(), discord ? discord.parar() : null]), new Promise((ok) => setTimeout(ok, 2500))])
+    Promise.race([Promise.all([tela ? tela.parar() : null, social.parar(), discord ? discord.parar() : null]), new Promise((ok) => setTimeout(ok, 2500))])
       .finally(() => app.quit());
   }
 });

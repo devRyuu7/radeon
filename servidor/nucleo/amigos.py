@@ -32,10 +32,13 @@ class AmigosMixin:
                 ativ = json.loads(r["atividade"] or "{}") if st != "offline" else {}
             except ValueError:
                 ativ = {}
-            tem_tela = bool(st != "offline" and ativ.get("tela"))      # transmitindo no Crystal agora
+            tem_tela = bool(st != "offline" and ativ.get("tela"))      # transmitindo agora (tela do app ou Crystal)
             ativ.pop("tela", None)
+            tela_v = ativ.pop("tela_v", 0)
+            tela_v = tela_v if isinstance(tela_v, int) and not isinstance(tela_v, bool) else 0
             visto = float(r["visto"] or 0)
-            amigos.append({**base, "status": st, "atividade": ativ, "tela": tem_tela, "sala": self.sala(r["id"]),
+            amigos.append({**base, "status": st, "atividade": ativ, "tela": tem_tela, "tela_v": tela_v,
+                           "sala": self.sala(r["id"]),
                            "visto_ha_seg": int(agora_t - visto) if visto else None})
         ordem = {"online": 0, "ocupado": 1, "ausente": 2, "offline": 3}
         amigos.sort(key=lambda a: (ordem.get(a["status"], 9), a["nome"].lower()))

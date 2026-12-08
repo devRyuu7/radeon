@@ -48,6 +48,8 @@ class PresencaMixin:
             if isinstance(v, (int, float)) and not isinstance(v, bool):
                 out[k] = int(max(0, min(v, 10 ** 10)))
         out["tela"] = bool(a.get("tela"))
+        v = a.get("tela_v")      # versao da tela ao vivo do app (2 = WebRTC no proprio app; 0 = nao mandou)
+        out["tela_v"] = int(max(0, min(v, 9))) if isinstance(v, (int, float)) and not isinstance(v, bool) else 0
         return out
 
     def presenca(self, u, body):

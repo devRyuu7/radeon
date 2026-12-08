@@ -8,11 +8,12 @@ from nucleo.email import EmailMixin
 from nucleo.entrada import EntradaMixin
 from nucleo.perfil import PerfilMixin
 from nucleo.presenca import PresencaMixin
+from nucleo.sinalizacao import SinalizacaoMixin
 from nucleo.stats import StatsMixin
 from nucleo.tela import TelaMixin
 from nucleo.tokens import TokensMixin
 
 
 class Servico(AutenticacaoMixin, EmailMixin, DonosMixin, PerfilMixin, CapaMixin, TokensMixin,
-              EntradaMixin, PresencaMixin, AmigosMixin, TelaMixin, StatsMixin, AdminMixin, ServicoBase):
+              EntradaMixin, PresencaMixin, AmigosMixin, TelaMixin, SinalizacaoMixin, StatsMixin, AdminMixin, ServicoBase):
     """Tudo que o servidor faz, sem HTTP (da pra testar direto)."""

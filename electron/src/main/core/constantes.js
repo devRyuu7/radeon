@@ -18,7 +18,7 @@ const DEFAULT_CFG = {
   vigiar_procrastinacao: true, procrastinacao_min: 3, apps_liberados: 'discord', apps_trabalho_extra: '',
   x_minimiza: false, avisar_amigo_online: true,
   discord_presence: true, discord_procrastinacao: true, discord_mostrar_projeto: true, discord_app_id: '',
-  presenca_modo: 'auto', mostrar_atividade: true, compartilhar_tela: false,
+  presenca_modo: 'auto', mostrar_atividade: true, compartilhar_tela: false, tela_qualidade: '720p60', tela_rota: 'auto',
   tema_cor: '', fundo_imagem: '', fundo_modo: 'banner', fundo_intensidade: 35, janela_opacidade: 100,
 };
 
