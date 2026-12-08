@@ -215,6 +215,9 @@
     .contador { padding: 12px 18px; border: 2px solid var(--txt); font: 700 13px var(--f-tit); letter-spacing: 2px; text-transform: uppercase; display: flex; align-items: center; gap: 10px; }
     .contador b { font-size: 26px; }
     .contador.verde { border-color: var(--verde); color: var(--verde); }
+    .contador.discord { border-color: #5865f2; background: #5865f2; color: #fff; transition: transform .15s, box-shadow .15s; }
+    .contador.discord:hover { transform: translate(-3px, -3px); box-shadow: 4px 4px 0 var(--txt); }
+    .contador.discord svg, .cta .btn svg.dc { width: 20px; height: 20px; }
 
     /* passos */
     .passos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
@@ -398,7 +401,7 @@
       <div class="cab">
         <div><div class="kick entra"><span class="num-sec">03</span> A galera</div>
           <h2 class="entra">Quem trabalha <span class="contorno">com o</span> <em>RADEON</em></h2></div>
-        <div class="contadores entra"><span class="contador"><b id="n-membros">—</b> membros</span><span class="contador verde"><i class="bola on"></i><b id="n-online">—</b> online</span></div>
+        <div class="contadores entra"><span class="contador"><b id="n-membros">—</b> membros</span><span class="contador verde"><i class="bola on"></i><b id="n-online">—</b> online</span><a class="contador discord" href="https://discord.gg/ebPb5dxPcw" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.3 5.3A16.6 16.6 0 0 0 15.2 4l-.5 1a15.4 15.4 0 0 0-5.4 0L8.8 4a16.6 16.6 0 0 0-4.1 1.3C2.1 9.2 1.4 13 1.7 16.7a16.7 16.7 0 0 0 5 2.5l1.1-1.7a10.8 10.8 0 0 1-1.7-.8l.4-.3a11.9 11.9 0 0 0 11 0l.4.3c-.5.3-1.1.6-1.7.8l1.1 1.7a16.6 16.6 0 0 0 5-2.5c.4-4.3-.7-8.1-3-11.4ZM8.7 14.5c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/></svg>Entrar no Discord</a></div>
       </div>
       <div class="galera" id="lista-galera"><div class="vazio">chamando a galera…</div></div>
     </section>
@@ -460,7 +463,7 @@
       <p>Baixe o RADEON e descubra em qual elo você cai.</p>
       <div class="cta" style="justify-content:center">
         <a class="btn preto grande baixar" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/></svg>Baixar pra Windows</a>
-        <a class="btn grande" href="#galera">Ver a galera</a>
+        <a class="btn grande" href="https://discord.gg/ebPb5dxPcw" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.3 5.3A16.6 16.6 0 0 0 15.2 4l-.5 1a15.4 15.4 0 0 0-5.4 0L8.8 4a16.6 16.6 0 0 0-4.1 1.3C2.1 9.2 1.4 13 1.7 16.7a16.7 16.7 0 0 0 5 2.5l1.1-1.7a10.8 10.8 0 0 1-1.7-.8l.4-.3a11.9 11.9 0 0 0 11 0l.4.3c-.5.3-1.1.6-1.7.8l1.1 1.7a16.6 16.6 0 0 0 5-2.5c.4-4.3-.7-8.1-3-11.4ZM8.7 14.5c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/></svg>Entrar no Discord</a>
       </div>
     </section>
   </main>
@@ -469,7 +472,7 @@
     <div class="wrap">
       <span>© <span id="ano"></span> RADEON · todos os direitos reservados</span>
       <span class="serial">RDN · FOCO / ENTREGA / RANKING</span>
-      <span><a href="#" id="link-ranking">Ranking</a> · <a href="https://github.com/devRyuu7/radeon/releases" rel="noopener">Versões</a></span>
+      <span><a href="#" id="link-ranking">Ranking</a> · <a href="https://github.com/devRyuu7/radeon/releases" rel="noopener">Versões</a> · <a href="https://discord.gg/ebPb5dxPcw" target="_blank" rel="noopener">Discord</a></span>
     </div>
   </footer>
 
