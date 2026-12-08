@@ -562,7 +562,7 @@ app.whenReady().then(() => {
       if (mini && motor.cfg.overlay_visivel !== false) mini.mostrarOverlay(true);
       if (!/bandeja/.test(motivo)) setTimeout(() => comp.boasVindas(), 1500);
     } });
-  if ((!TESTE && !process.env.C3D_DATA_DIR && !process.env.RADEON_PRINTS) || process.env.RADEON_SEGUNDO_PLANO_TESTE) segPlano.iniciar();
+  if ((!process.env.C3D_DATA_DIR && !process.env.RADEON_PRINTS) || process.env.RADEON_SEGUNDO_PLANO_TESTE) segPlano.iniciar();
   else segPlano.parar();
   const setCfgBase = ACOES.setCfg;
   ACOES.setCfg = (k, v) => { const r = setCfgBase(k, v); if (k === 'iniciar_com_windows') segPlano.aplicarLogin(); return r; };
