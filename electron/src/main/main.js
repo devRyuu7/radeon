@@ -563,7 +563,9 @@ app.whenReady().then(() => {
   setTimeout(() => steamEnviar().catch(() => {}), 15000);
   setTimeout(conferirElo, 4000);
   setInterval(() => steamEnviar().catch(() => {}), 30 * 60 * 1000);
-  setTimeout(() => conferirAtualizacao(false), 1500);      // toda vez que abre, ja confere e atualiza
+  // toda vez que abre, ja confere e baixa sozinho; se o servidor estiver acordando (Render), tenta de novo
+  const tentarAtt = async (n = 0) => { if ((await conferirAtualizacao(false)) === null && n < 4) setTimeout(() => tentarAtt(n + 1), 20000); };
+  setTimeout(() => tentarAtt(), 1500);
   loops.push(setInterval(() => conferirAtualizacao(false), Math.max(10, Number(ATT.verificar_a_cada_min) || 30) * 60000));
   if (social.conta.logado) {
     social.conta.api().eu().then((p) => comp.definirDono(p)).catch(() => comp.definirDono({}))

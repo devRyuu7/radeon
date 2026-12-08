@@ -1,4 +1,4 @@
-// Aba AJUSTES: trabalho, Blender e entregas, avisos, procrastinacao, Discord/n8n, aparencia e registro.
+// Aba AJUSTES: trabalho, Blender e entregas, avisos, procrastinacao, Discord, aparencia e registro.
 'use strict';
 
 (() => {
@@ -50,20 +50,14 @@
         ${linha('Mostrar o nome do projeto', 'nome do arquivo .blend e triângulos', tog('discord_mostrar_projeto'))}
         <div class="aj-status" id="aj-drpc"></div>
         <div class="aj-bts"><button class="btn peq" id="aj-resumo">Enviar resumo ao Discord</button></div>
-        <div class="kick mt">n8n · automações <span class="dir">opcional</span></div>
-        ${linha('Webhook do n8n', 'entregou, adicionou, meta batida, subiu no ranking…', '<input type="text" id="aj-n8n-url" placeholder="https://…" style="width:220px">')}
-        <div class="aj-bts"><button class="btn peq primario" id="aj-n8n-salvar">Salvar</button><button class="btn peq" id="aj-n8n-bt">Testar</button>
-          <button class="btn peq" id="aj-n8n-seg">Copiar segredo</button><button class="btn peq" id="aj-n8n-guia">Guia do n8n</button></div>
-        <div class="aj-status" id="aj-n8n"></div>
       </div>
       <div class="cartao entra"><div class="kick">Voz do RADEON</div>
         ${linha('Falar comigo', 'boas-vindas, entregas, elogios, perguntas…', '<div class="toggle" id="aj-voz-on"></div>')}
         ${linha('Voz', 'automática = pelo nome da sua conta', '<select id="aj-voz-id" style="width:200px"></select>')}
         ${linha('Quanto ela fala', 'falas espontâneas', '<div class="segm" id="aj-voz-freq"><button data-v="pouco">Pouco</button><button data-v="normal">Normal</button><button data-v="bastante">Bastante</button></div>')}
         <p class="mudo peq-txt">Voz realista (Fish Audio) já vem no RADEON: funciona com a sua conta, sem chave. Sem internet ela usa a voz do Windows.</p>
-        ${linha('Chave de IA (opcional)', 'Claude (sk-ant-…) ou Vercel AI Gateway (vck_…)', '<input type="password" id="aj-ia" placeholder="cole aqui" style="width:200px">')}
         ${linha('Usar IA na conversa', 'sem IA ele responde com os seus dados (grátis)', '<div class="toggle" id="aj-ia-on"></div>')}
-        <div class="aj-bts"><button class="btn peq primario" id="aj-ia-salvar">Salvar chave</button><button class="btn peq" id="aj-voz-teste">▶ Testar voz</button>
+        <div class="aj-bts"><button class="btn peq" id="aj-voz-teste">▶ Testar voz</button>
           <button class="btn peq" id="aj-conversar">◉ Conversar</button><button class="btn peq" id="aj-calar">🔇 Calar</button></div>
         <div class="aj-status" id="aj-voz-st"></div>
       </div>
@@ -73,7 +67,6 @@
           <button class="btn peq" id="aj-leia">LEIA-ME</button></div>
         <div class="aj-status" id="aj-addon-st"></div>
         <div class="kick mt">Atualização</div>
-        <div class="aj-bts"><button class="btn peq" id="aj-att">Procurar atualização</button></div>
         <div class="aj-status" id="aj-att-st"></div>
       </div>
       <div class="cartao entra"><div class="kick">Aparência</div>
@@ -103,12 +96,6 @@
   R.$('#aj-pasta-bt').onclick = async () => { const p = await R.acao('escolherPasta'); if (p) set('pasta_entregas', p); };
   R.$('#aj-wh-bt').onclick = async () => { R.$('#aj-wh').textContent = 'enviando…'; R.$('#aj-wh').textContent = await R.acao('testarWebhook'); };
   const st = (id, txt, cor = '') => { const e = R.$(id); e.textContent = txt; e.className = `aj-status ${cor}`; };
-  R.$('#aj-n8n-bt').onclick = async () => { st('#aj-n8n', 'enviando…'); try { st('#aj-n8n', await R.acao('testarN8n')); } catch (e) { st('#aj-n8n', e.message, 'acc'); } };
-  R.$('#aj-n8n-salvar').onclick = async () => {
-    try { const r = await R.acao('salvarN8n', R.$('#aj-n8n-url').value); st('#aj-n8n', r.url ? 'salvo · testando…' : 'n8n desligado', 'verde'); if (r.url) R.$('#aj-n8n-bt').click(); } catch (e) { st('#aj-n8n', e.message, 'acc'); }
-  };
-  R.$('#aj-n8n-seg').onclick = () => R.acao('copiarSegredoN8n').then((m) => st('#aj-n8n', m, 'verde')).catch((e) => st('#aj-n8n', e.message, 'laranja'));
-  R.$('#aj-n8n-guia').onclick = () => R.acao('abrirDoc', 'N8N.md');
   R.$('#aj-leia').onclick = () => R.acao('abrirDoc', 'LEIA-ME.md');
   R.$('#aj-resumo').onclick = () => R.acao('resumoDiscord').then((m) => R.aviso('Discord', m || 'Resumo enviado.', 'ok')).catch(R.erro);
   R.$('#aj-overlay').onclick = async () => { R.dados.cfg.overlay_visivel = await R.acao('setOverlay', R.dados.cfg.overlay_visivel === false); pintar(R.dados); };
@@ -130,7 +117,6 @@
     sel.innerHTML = `<option value="">Automática (${R.esc(v.vozNome)})</option>` + v.vozes.map((x) => `<option value="${x.id}">${x.genero === 'F' ? '♀' : '♂'} ${R.esc(x.nome)}</option>`).join('');
     sel.value = v.cfg.voz_id || '';
     R.$$('#aj-voz-freq button').forEach((b) => b.classList.toggle('on', (v.cfg.frequencia || 'normal') === b.dataset.v));
-    R.$('#aj-ia').placeholder = v.temIa ? 'chave salva · cole outra para trocar' : 'cole aqui';
     st('#aj-voz-st', `${v.realista ? 'voz realista (Fish)' : 'voz do Windows (entre na conta para a realista)'} · ${v.cfg.ia_ligada && v.temIa ? 'IA ligada' : 'conversa offline'}${v.ultimoErro ? ` · último erro: ${v.ultimoErro}` : ''}`,
       v.ultimoErro ? 'laranja' : '');
   }
@@ -139,7 +125,6 @@
   R.$('#aj-ia-on').onclick = () => setVoz('ia_ligada', !R.$('#aj-ia-on').classList.contains('on'));
   R.$('#aj-voz-id').onchange = (e) => setVoz('voz_id', e.target.value);
   R.$$('#aj-voz-freq button').forEach((b) => { b.onclick = () => setVoz('frequencia', b.dataset.v); });
-  R.$('#aj-ia-salvar').onclick = () => R.acao('salvarChaveIa', R.$('#aj-ia').value).then((v) => { R.$('#aj-ia').value = ''; pintarVoz(v); R.aviso('Chave salva', v.temIa ? 'IA ligada na conversa.' : 'IA desligada.', 'ok'); }).catch(R.erro);
   R.$('#aj-voz-teste').onclick = () => R.acao('testarVoz').then(() => setTimeout(() => pintarVoz(), 4000));
   R.$('#aj-conversar').onclick = () => R.abrirConversa();
   R.$('#aj-calar').onclick = () => R.acao('calar');
@@ -159,12 +144,8 @@
   };
   async function pintarVersao() {
     const v = await R.acao('versaoApp');
-    st('#aj-att-st', `RADEON ${v.versao}${v.sha ? ` · ${v.sha.slice(0, 7)}` : ''}${v.empacotado ? '' : ' · rodando do código'}`);
+    st('#aj-att-st', `RADEON ${v.versao}${v.sha ? ` · ${v.sha.slice(0, 7)}` : ''}${v.empacotado ? '' : ' · rodando do código'} · atualiza sozinho toda vez que abre`);
   }
-  R.$('#aj-att').onclick = async () => {
-    st('#aj-att-st', 'procurando… (o servidor pode levar 1 min para acordar)');
-    try { const r = await R.acao('verificarAtualizacao'); st('#aj-att-st', (r && r.msg) || 'Pronto.', r && r.ok ? 'verde' : ''); } catch (e) { st('#aj-att-st', e.message, 'acc'); }
-  };
   async function pintarDiscord() { const d = await R.acao('discordInfo'); st('#aj-drpc', `● ${d.txt}`, d.cor); }
   const abrirAjustes = () => { pintarVoz(); pintarAddon(); pintarVersao(); pintarDiscord(); };
   setInterval(() => { if (R.aba === 'ajustes') pintarDiscord(); }, 5000);
@@ -180,7 +161,6 @@
     R.$$('#aj-cores button').forEach((b) => b.classList.toggle('on', (cfg.tema_cor || '#ff4417') === b.dataset.c));
     R.$('#aj-pasta').textContent = cfg.pasta_entregas || 'nenhuma';
     R.$('#aj-overlay').classList.toggle('on', cfg.overlay_visivel !== false);
-    if (document.activeElement !== R.$('#aj-n8n-url')) R.$('#aj-n8n-url').value = cfg.n8n_url || '';
     R.$('#aj-inten').value = cfg.fundo_intensidade || 35;
     R.$('#aj-opac').value = cfg.janela_opacidade || 100;
     R.aplicarTema(cfg.tema_cor);
