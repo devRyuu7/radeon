@@ -115,6 +115,9 @@ CREATE TABLE IF NOT EXISTS codigos(
 CREATE TABLE IF NOT EXISTS capas(
   usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
   dados BLOB NOT NULL, tipo TEXT NOT NULL, ver INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS steam(
+  usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
+  blender_min INTEGER NOT NULL DEFAULT 0, em TEXT NOT NULL);
 """
 
 
@@ -258,7 +261,13 @@ class Servico:
         d["email"] = e["email"] if e else ""
         d["email_verificado"] = bool(e and e["verificado"])
         d["dois_fatores"] = bool(e and e["verificado"] and e["dois_fatores"])
+        d["blender_steam"] = self.blender_steam(u["id"])
         return d
+
+    def blender_steam(self, uid):
+        """Horas de Blender que o app leu da Steam do usuario (o app manda; so aparece no perfil)."""
+        r = self._q("SELECT blender_min, em FROM steam WHERE usuario_id=?", (uid,), um=True)
+        return {"minutos": r["blender_min"], "em": r["em"]} if r else None
 
     def _novo_token(self, uid, tipo, nome=""):
         token = ("c3d_" if tipo == "api" else "") + secrets.token_urlsafe(32)
@@ -540,6 +549,18 @@ class Servico:
                     img = None
                 campos.update(roblox_id=r["id"], roblox_usuario=r["usuario"], roblox_nome=r["nome"],
                               roblox_img=img, roblox_img_em=time.time() if img else None)
+        if "blender_steam_min" in body:      # horas do Blender na Steam (o app le do PC); None = tirar do perfil
+            v = body["blender_steam_min"]
+            if v is None:
+                self._q("DELETE FROM steam WHERE usuario_id=?", (u["id"],))
+            else:
+                try:
+                    v = int(v)
+                except (TypeError, ValueError):
+                    raise ApiErro(400, "Minutos de Blender inválidos.")
+                if not 0 <= v <= 10_000_000:
+                    raise ApiErro(400, "Minutos de Blender inválidos.")
+                self._q("INSERT OR REPLACE INTO steam(usuario_id, blender_min, em) VALUES(?,?,?)", (u["id"], v, agora()))
         if campos:
             sets = ", ".join(f"{k}=?" for k in campos)
             self._q(f"UPDATE usuarios SET {sets} WHERE id=?", (*campos.values(), u["id"]))
@@ -635,7 +656,7 @@ class Servico:
                         "DELETE FROM entrada WHERE usuario_id=?", "DELETE FROM dias WHERE usuario_id=?",
                         "DELETE FROM presenca WHERE usuario_id=?", "DELETE FROM capas WHERE usuario_id=?",
                         "DELETE FROM salas WHERE usuario_id=?", "DELETE FROM emails WHERE usuario_id=?",
-                        "DELETE FROM codigos WHERE usuario_id=?",
+                        "DELETE FROM codigos WHERE usuario_id=?", "DELETE FROM steam WHERE usuario_id=?",
                         "DELETE FROM amizades WHERE de_id=? OR para_id=?", "DELETE FROM usuarios WHERE id=?"):
                 self.db.execute(sql, (uid,) * sql.count("?"))
             self.db.commit()
@@ -1002,6 +1023,7 @@ class Servico:
         d = self.publico(u)
         d["status"] = self.status_publico(u["id"])
         d["capa"] = self.capa_url(u)
+        d["blender_steam"] = self.blender_steam(u["id"])
         periodo = periodo or mes_atual()
         d["posicoes"] = {"periodo": periodo, **self.posicoes(u["id"], periodo)}
         tot = self._q("SELECT SUM(foco_seg) foco, SUM(entregas) entregas, SUM(fat_brl) brl, SUM(fat_usd) usd, "

@@ -30,7 +30,10 @@
         <div class="kick mt">Sessão</div>
         <div class="acoes mt"><button class="btn" id="pf-sair">Sair da conta</button><button class="btn perigo" id="pf-excluir">Excluir conta</button></div>
         <p class="mudo peq-txt">Servidor: <span id="pf-serv"></span></p></div>
-    </div>`;
+    </div>
+    <div class="cartao hud mt entra"><i class="risco-acc"></i><span class="kick">Blender na Steam</span>
+      <p class="mudo">Se você usa o Blender pela Steam, o RADEON lê as horas da sua conta da Steam neste PC (sem senha, sem internet) e mostra no seu perfil.</p>
+      <div id="pf-steam" class="mt"></div></div>`;
 
   const pintarCores = (cor) => R.$$('#pf-cores button').forEach((b) => b.classList.toggle('on', b.dataset.c.toLowerCase() === String(cor || '').toLowerCase()));
   R.$$('#pf-cores button').forEach((b) => { b.onclick = () => { pintarCores(b.dataset.c); if (eu) eu._cor = b.dataset.c; }; });
@@ -42,7 +45,39 @@
   }
 
 
+  // ---------------- Blender na Steam
+  const horasTxt = (min) => { const h = (min || 0) / 60; return h >= 100 ? `${Math.round(h).toLocaleString('pt-BR')}h` : `${h.toFixed(1).replace('.', ',')}h`; };
+  async function pintarSteam() {
+    const box = R.$('#pf-steam');
+    let r;
+    try { r = await R.acao('steamInfo'); } catch (e) { box.innerHTML = `<span class="mudo">${R.esc(e.message)}</span>`; return; }
+    if (!r.temSteam) { box.innerHTML = '<span class="mudo">Não achei a Steam neste PC.</span>'; return; }
+    if (!r.contas.length) {
+      box.innerHTML = `<span class="mudo">Nenhuma conta da Steam deste PC tem o Blender${r.instalado ? ' registrado ainda: abra o Blender pela Steam uma vez' : ''}.
+        Ele é de graça na Steam; abra por lá e volte aqui.</span>`;
+      return;
+    }
+    const esc = r.escolhida;
+    box.innerHTML = r.contas.map((c) => {
+      const minha = esc && esc.conta === c.id;
+      return `<div class="aj-linha"><div><b>${R.esc(c.nome)}</b><span class="mudo">${horasTxt(c.minutos)} de Blender${c.recente ? ' · última conta usada' : ''}</span></div>
+        ${minha ? `<span class="chip verde">${esc.mostrar ? 'no seu perfil' : 'escolhida'}</span>
+            <div class="toggle ${esc.mostrar ? 'on' : ''}" data-st-mostrar="${c.id}" title="Mostrar no perfil"></div>
+            <button class="btn peq" data-st-tirar>Tirar</button>`
+          : `<button class="btn peq primario" data-st-usar="${c.id}">É a minha</button>`}</div>`;
+    }).join('') + (r.contas.length > 1 && !esc ? '<p class="mudo peq-txt">Tem mais de uma conta da Steam neste PC: escolha a sua.</p>' : '');
+    R.$$('[data-st-usar]', box).forEach((b) => {
+      b.onclick = async () => { try { await R.acao('steamUsar', b.dataset.stUsar, true); R.aviso('Blender na Steam', 'As horas foram para o seu perfil.', 'ok'); carregar(); } catch (e) { R.erro(e); } };
+    });
+    R.$$('[data-st-mostrar]', box).forEach((t) => {
+      t.onclick = async () => { try { await R.acao('steamUsar', t.dataset.stMostrar, !t.classList.contains('on')); carregar(); } catch (e) { R.erro(e); } };
+    });
+    const tirar = R.$('[data-st-tirar]', box);
+    if (tirar) tirar.onclick = async () => { try { await R.acao('steamTirar'); carregar(); } catch (e) { R.erro(e); } };
+  }
+
   async function carregar() {
+    pintarSteam();
     if (!R.conta.logado) return;
     try {
       eu = await R.acao('eu');

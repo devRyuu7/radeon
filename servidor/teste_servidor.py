@@ -95,6 +95,13 @@ class Servidor(unittest.TestCase):
         st, img = self.req("GET", "/api/v1/usuarios/bruno/avatar")
         self.assertEqual((st, img[:4]), (200, b"\x89PNG"))          # rosto do Roblox
         self.assertEqual(self.req("PATCH", "/api/v1/eu", {"roblox": "naoexiste123"}, token=tok)[0], 404)
+        # horas de Blender da Steam: aparecem no perfil publico; None tira
+        st, p = self.req("PATCH", "/api/v1/eu", {"blender_steam_min": 1499}, token=tok)
+        self.assertEqual((st, p["blender_steam"]["minutos"]), (200, 1499))
+        self.assertEqual(self.req("GET", "/api/v1/usuarios/bruno")[1]["blender_steam"]["minutos"], 1499)
+        self.assertEqual(self.req("PATCH", "/api/v1/eu", {"blender_steam_min": -5}, token=tok)[0], 400)
+        st, p = self.req("PATCH", "/api/v1/eu", {"blender_steam_min": None}, token=tok)
+        self.assertIsNone(p["blender_steam"])
         self.assertEqual(self.req("PATCH", "/api/v1/eu", {"discord_webhook": "https://evil.com/x"}, token=tok)[0], 400)
         # foto propria: so PNG/GIF
         self.assertEqual(self.req("PUT", "/api/v1/eu/foto", raw=b"JFIF....", token=tok, ctype="image/jpeg")[0], 415)

@@ -635,3 +635,10 @@ input.codigo { font: 700 26px var(--f-num); letter-spacing: 12px; text-align: ce
 .am-cfg .aj-linha { display: flex; align-items: center; gap: 14px; padding: 8px 0; }
 .am-cfg .aj-linha .txt { flex: 1; display: flex; flex-direction: column; }
 .am-cfg .aj-linha small { color: var(--mudo); font-size: 11px; }
+input[type=date] {
+  background: var(--sup); border: 1px solid var(--linha); padding: 8px 11px; outline: none; color: var(--txt);
+  font: inherit; color-scheme: dark; user-select: text; transition: border-color .2s, box-shadow .2s;
+}
+#pf-steam .aj-linha { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--linha); }
+#pf-steam .aj-linha > div:first-child { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+#pf-steam .aj-linha .mudo { font-size: 12px; }

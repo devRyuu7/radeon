@@ -16,6 +16,7 @@ const { Voz } = require('./voz');
 const { Companheiro } = require('./companheiro');
 const instalador = require('./instalador');
 const { criarAtualizador } = require('./atualizador');
+const steam = require('./steam');
 
 const RAIZ = path.join(__dirname, '..', '..');
 const ICONE = path.join(RAIZ, 'assets', 'radeon.ico');
@@ -244,6 +245,39 @@ function addonStatus() {
   const vs = instalador.versoes(), inst = instalador.instaladoEm(), velho = instalador.desatualizado(ADDON_SRC);
   return { versoes: vs, instalado: inst, desatualizado: velho, arquivo: fs.existsSync(ADDON_SRC) };
 }
+// ---------------- Blender da Steam: le as horas deste PC e (se a pessoa quiser) mostra no perfil
+function steamInfo() {
+  const r = steam.blenderNaSteam();
+  return { ...r, escolhida: motor.cfg.steam_blender || null };
+}
+async function steamUsar(conta, mostrar = true) {
+  const r = steam.blenderNaSteam();
+  const c = r.contas.find((x) => x.id === String(conta));
+  if (!c) throw new Error('Essa conta da Steam não tem o Blender neste PC.');
+  motor.cfg.steam_blender = { conta: c.id, nome: c.nome, minutos: c.minutos, mostrar: !!mostrar, lido: core.nowIso() };
+  motor.salvarCfg();
+  await steamEnviar(true);
+  return steamInfo();
+}
+async function steamTirar() {
+  const tinha = motor.cfg.steam_blender;
+  motor.cfg.steam_blender = null;
+  motor.salvarCfg();
+  if (tinha && social && social.conta.logado) await social.conta.api().atualizar({ blender_steam_min: null }).catch(() => {});
+  return steamInfo();
+}
+/** Rele a Steam e manda os minutos pro perfil quando mudarem (ou sempre, com forcar). */
+async function steamEnviar(forcar = false) {
+  const sb = motor.cfg.steam_blender;
+  if (!sb) return;
+  const c = steam.blenderNaSteam().contas.find((x) => x.id === sb.conta);
+  const mudou = c && c.minutos !== sb.minutos;
+  if (c) { sb.minutos = c.minutos; sb.nome = c.nome; sb.lido = core.nowIso(); }
+  if (mudou) motor.salvarCfg();
+  if (!(mudou || forcar) || !social || !social.conta.logado) return;
+  await social.conta.api().atualizar({ blender_steam_min: sb.mostrar ? sb.minutos : null });
+}
+
 function conferirAddon() {
   try {
     const velho = instalador.desatualizado(ADDON_SRC);
@@ -397,8 +431,25 @@ const ACOES = {
   // tela ao vivo
   abrirMinhaSala: () => social.abrirMinhaSala(false),
   adicionarRapido: (t) => motor.adicionarRapido(t),
+  steamInfo: () => steamInfo(),
+  steamUsar: (conta, mostrar) => steamUsar(conta, mostrar),
+  steamTirar: () => steamTirar(),
   previaRapida: (t) => { try { return core.parseQuick(t); } catch (e) { return { erro: e.message }; } },
   adicionar: (campos) => motor.adicionar(normalizar(campos)),
+  // comissao que ja foi feita antes do RADEON: entra direto no historico (e no ranking daquele mes)
+  adicionarPassada: (campos) => {
+    const c = normalizar(campos);
+    const dia = core.fromIso(String(c.concluido || '').slice(0, 10)) || core.fromIso(core.parseDate(String(c.concluido || '')) || '');
+    if (!dia) throw new Error('Data de entrega inválida.');
+    if (dia > core.today()) throw new Error('A data de entrega não pode ser no futuro.');
+    if (!String(c.cliente || '').trim() && !String(c.descricao || '').trim()) throw new Error('Coloque o cliente ou o que foi feito.');
+    const horas = Math.max(0, Number(c.horas) || 0);
+    delete c.horas;
+    const nova = motor.adicionar({ ...c, status: 'feito', concluido: `${core.isoDate(dia)}T12:00:00`, origem: 'anterior',
+      segundos: Math.round(horas * 3600) }, 'comissão anterior');
+    if (social) setTimeout(() => social.enviarStats(), 1500);
+    return nova;
+  },
   editar: (cid, campos) => motor.editar(cid, normalizar(campos)),
   remover: (cid) => motor.remover(cid),
   reordenar: (ids) => motor.reordenar(ids),
@@ -470,6 +521,8 @@ app.whenReady().then(() => {
   iniciarDiscord();
   atualizador = app.isPackaged ? criarAtualizador({ pastaApp: app.getAppPath(), pastaAddon: PASTA_ADDON, servidor: () => ATT.servidor, log: (m) => motor.log(m) }) : null;
   setTimeout(conferirAddon, 8000);
+  setTimeout(() => steamEnviar().catch(() => {}), 15000);
+  setInterval(() => steamEnviar().catch(() => {}), 30 * 60 * 1000);
   setTimeout(() => conferirAtualizacao(false), 20000);
   loops.push(setInterval(() => conferirAtualizacao(false), Math.max(10, Number(ATT.verificar_a_cada_min) || 30) * 60000));
   if (social.conta.logado) {

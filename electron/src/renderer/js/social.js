@@ -223,7 +223,7 @@
       <div class="pf-topo">${R.avatarDe(p, 'grande')}
         <div class="pf-nome"><b>${R.esc(p.nome)}</b><span>@${R.esc(p.usuario)}${p.desde ? ` · desde ${R.fmtData(p.desde)}` : ''}</span></div>${extra}</div>
       ${p.bio ? `<p class="pf-bio">${R.esc(p.bio)}</p>` : ''}
-      <div class="pf-chips">${st}${chipPos('foco', 'foco')}${chipPos('entregas', 'entregas')}${chipPos('faturamento', 'faturamento')}${p.roblox ? `<span class="chip">roblox · ${R.esc(p.roblox.usuario || p.roblox.nome || '')}</span>` : ''}</div>
+      <div class="pf-chips">${st}${chipPos('foco', 'foco')}${chipPos('entregas', 'entregas')}${chipPos('faturamento', 'faturamento')}${p.roblox ? `<span class="chip">roblox · ${R.esc(p.roblox.usuario || p.roblox.nome || '')}</span>` : ''}${p.blender_steam ? `<span class="chip acc" title="Horas no Blender pela Steam">blender · ${Math.round((p.blender_steam.minutos || 0) / 60).toLocaleString('pt-BR')}h na steam</span>` : ''}</div>
       <div class="grade g3 mt pf-tiles">
         <div class="tile"><small>Foco no mês</small><b>${R.fmtHm((p.mes || {}).foco_seg)}</b><span>total ${R.fmtHm((p.total || {}).foco_seg)}</span></div>
         <div class="tile"><small>Entregas no mês</small><b>${(p.mes || {}).entregas || 0}</b><span>total ${(p.total || {}).entregas || 0}</span></div>
