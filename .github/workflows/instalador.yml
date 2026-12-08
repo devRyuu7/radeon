@@ -1,15 +1,18 @@
-# Gera o RADEON-Instalador.exe e publica no Supabase (link fixo: https://radeon-ranking.onrender.com/baixar).
-# Roda so quando voce manda (aba Actions > Instalador > Run workflow): o repositorio e privado e cada build
-# gasta minutos do GitHub Actions. Quem ja tem o app instalado nem precisa disso: ele se atualiza pelo servidor.
-# Precisa dos segredos SUPABASE_URL e SUPABASE_SECRET_KEY (Settings > Secrets and variables > Actions).
-# Sem o Actions: python empacotar/build.py  e  python empacotar/publicar_instalador.py  neste PC.
+# Gera o RADEON-Instalador.exe (app Electron) e publica como Release do GitHub.
+# O link fixo https://radeon-ranking.onrender.com/baixar sempre aponta para o Release mais novo.
+#
+# Para lancar uma versao nova do instalador:   git tag v2.0.1   e   git push origin v2.0.1
+# (ou aba Actions > Instalador > Run workflow). Quem ja tem o app instalado nem precisa disso:
+# ele se atualiza sozinho pelo servidor.
 name: Instalador
 
 on:
+  push:
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: instalador
@@ -18,26 +21,38 @@ concurrency:
 jobs:
   build:
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: electron
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: "3.13"
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: electron/package-lock.json
 
-      - name: Ferramentas
-        run: pip install pyinstaller numpy anthropic pillow
+      - name: Dependencias
+        run: npm ci
 
       - name: Testes
-        run: |
-          python teste_core.py
-          python servidor/teste_servidor.py
+        run: npm test
 
       - name: Gerar o instalador
-        run: python empacotar/build.py
+        run: |
+          node scripts/versao.js
+          npx electron-builder --win nsis --publish never
 
-      - name: Publicar no Supabase (link fixo /baixar)
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-        run: python empacotar/publicar_instalador.py
+      - name: Publicar o Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('build-{0}', github.run_number) }}
+          name: RADEON ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('build {0}', github.run_number) }}
+          body: |
+            **Baixe o `RADEON-Instalador.exe` abaixo** e dê dois cliques. Não precisa de administrador.
+
+            O Windows pode mostrar "O Windows protegeu o computador" porque o instalador não é assinado:
+            clique em **Mais informações › Executar assim mesmo**.
+          files: electron/dist/RADEON-Instalador.exe
+          make_latest: true

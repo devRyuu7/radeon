@@ -1103,13 +1103,17 @@ def r_eu(s, h, m, u):
     return d
 
 
+REPO_GITHUB = "devRyuu7/radeon"
+
+
 @rota("GET", "/baixar")
 def r_baixar(s, h, m, u):
-    """Link fixo do instalador (o arquivo fica num bucket publico do Supabase; o GitHub e privado)."""
-    base = (os.environ.get("SUPABASE_URL") or s.supabase_url or "").strip().rstrip("/")
-    if not base.startswith("https://"):
-        raise ApiErro(404, "O download ainda não foi configurado neste servidor.")
-    return ("redirect", f"{base}/storage/v1/object/public/radeon-download/RADEON-Instalador.exe")
+    """Link fixo do instalador: o ultimo Release do GitHub (o Action "Instalador" publica a cada tag v*).
+    RADEON_DOWNLOAD_URL troca o destino, se um dia o arquivo morar em outro lugar."""
+    destino = (os.environ.get("RADEON_DOWNLOAD_URL") or "").strip()
+    if not destino.startswith("https://"):
+        destino = f"https://github.com/{REPO_GITHUB}/releases/latest/download/RADEON-Instalador.exe"
+    return ("redirect", destino)
 
 
 @rota("GET", "/api/v1/app/versao")
