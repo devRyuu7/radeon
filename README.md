@@ -37,9 +37,9 @@ npm run empacotar                 # gera electron/dist/RADEON-Instalador.exe
 python servidor/teste_servidor.py # testes do servidor (na pasta de cima)
 ```
 
-Guia completo em [LEIA-ME.md](LEIA-ME.md) · API do ranking em [servidor/API.md](servidor/API.md) ·
-n8n em [N8N.md](N8N.md).
+Guia completo em [docs/LEIA-ME.md](docs/LEIA-ME.md) · API do ranking em [docs/API.md](docs/API.md) ·
+n8n em [docs/N8N.md](docs/N8N.md).
 
 ## Ranking online e amigos
 
-Para todo mundo se ver no ranking, adicionar amigos e ver quem está online, coloque o servidor na internet (grátis, Render + Turso): veja [DEPLOY.md](DEPLOY.md).
+Para todo mundo se ver no ranking, adicionar amigos e ver quem está online, coloque o servidor na internet (grátis, Render + Turso): veja [docs/DEPLOY.md](docs/DEPLOY.md).
