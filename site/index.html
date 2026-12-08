@@ -177,6 +177,11 @@
     .vivo h4, .painel h4 { margin: 0 0 4px; font: 700 15px var(--f-tit); letter-spacing: 2px; text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
     .vivo .mudo { color: var(--mudo); font-size: 13px; margin-bottom: 14px; }
     .top { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+    .abas-top { display: flex; gap: 6px; margin: 4px 0 8px; }
+    .abas-top button { background: none; border: 2px solid var(--borda); color: var(--mudo); padding: 5px 12px; cursor: pointer; font: 700 11px var(--f-tit); letter-spacing: 1.5px; text-transform: uppercase; transition: border-color .2s, color .2s; }
+    .abas-top button:hover { color: var(--txt); }
+    .abas-top button.on { border-color: var(--acc); color: var(--txt); background: color-mix(in srgb, var(--acc) 14%, transparent); }
+    .top .emb b { font: 700 16px var(--f-tit); color: var(--txt); }
     .top a { display: grid; grid-template-columns: 26px 40px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; background: var(--card2); border: 1px solid transparent; transition: border-color .2s, transform .2s; }
     .top a:hover { border-color: var(--acc); transform: translateX(4px); }
     .top .pos { font: 700 18px var(--f-tit); color: var(--mudo); text-align: center; }
@@ -392,9 +397,9 @@
         </div>
         <div class="hud vivo entra"><i class="risco"></i>
           <h4><span class="bola off" style="animation:pisca 1.4s infinite"></span> Top 5 agora</h4>
-          <div class="mudo">Ranking competitivo ao vivo, direto do servidor.</div>
+          <div class="abas-top" id="abas-top"><button data-por="competitivo" class="on">Competitivo</button><button data-por="foco">Foco do mês</button></div>
+          <div class="mudo" id="top-sub">Ao vivo, direto do servidor.</div>
           <div class="top" id="top"><div class="vazio">carregando…</div></div>
-          <a class="btn" style="margin-top:14px;justify-content:center" id="ver-ranking" href="#">Ver ranking completo</a>
         </div>
       </div>
     </section>
@@ -487,7 +492,7 @@
     const REPO = 'devRyuu7/radeon';
     const $ = (s) => document.querySelector(s);
     document.querySelectorAll('.baixar').forEach((a) => { a.href = `${SERV}/baixar`; });
-    $('#ver-ranking').href = $('#link-ranking').href = `${SERV}/ranking`;
+    $('#link-ranking').href = `${SERV}/ranking`;
     $('#ano').textContent = new Date().getFullYear();
     const json = (url, ms = 60000) => fetch(url, { signal: AbortSignal.timeout(ms) }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
     const atras = (iso) => {
@@ -577,20 +582,41 @@
       }
     })();
 
-    // ---------- top 5 do rank competitivo
-    (async () => {
+    // ---------- top 5 ao vivo: competitivo (RR) ou foco do mes (horas); sem rank competitivo ainda -> mostra o foco
+    (() => {
       const box = $('#top');
-      try {
-        const r = await json(`${SERV}/api/v1/ranking?por=competitivo&limite=5`);
-        const itens = (r.itens || []).slice(0, 5);
-        if (!itens.length) { box.innerHTML = '<div class="vazio">Ninguém no rank ainda. Seja o primeiro.</div>'; return; }
-        box.innerHTML = itens.map((p, i) => {
-          const e = R.eloDe(p.rr || p.valor || 0);
-          return `<a href="${SERV}/ranking"><span class="pos">${i + 1}</span><span class="av" ${avatar(p)}>${inicial(p)}</span>
-            <span class="nm"><b>${R.esc(p.nome)}</b><small>@${R.esc(p.usuario)} · ${p.rr || 0} RR</small></span>
-            <span class="emb">${R.emblema(e, 30)}${R.esc(R.nomeElo(e))}</span></a>`;
-        }).join('');
-      } catch (_) { box.innerHTML = '<div class="vazio">O servidor está acordando. Atualize a página em 1 minuto.</div>'; }
+      const abas = [...document.querySelectorAll('#abas-top button')];
+      const horas = (seg) => { const m = Math.floor((seg || 0) / 60); return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`; };
+      async function carregar(por, auto) {
+        abas.forEach((b) => b.classList.toggle('on', b.dataset.por === por));
+        $('#top-sub').textContent = por === 'foco' ? 'Quem mais trabalhou focado este mês.' : 'Elo e RR de cada um, ao vivo.';
+        box.innerHTML = '<div class="vazio">carregando…</div>';
+        try {
+          const r = await json(`${SERV}/api/v1/ranking?por=${por}&limite=5`);
+          const itens = (r.itens || []).slice(0, 5);
+          if (!itens.length) {
+            if (auto && por === 'competitivo') return carregar('foco', false);
+            box.innerHTML = `<div class="vazio">${por === 'foco' ? 'Ninguém focou este mês ainda.' : 'Ninguém no rank competitivo ainda. Seja o primeiro.'}</div>`;
+            return;
+          }
+          box.innerHTML = itens.map((p, i) => {
+            let dir, sub;
+            if (por === 'foco') {
+              dir = `<b>${horas(p.foco_seg)}</b>`;
+              sub = `${p.entregas || 0} entrega${p.entregas === 1 ? '' : 's'}`;
+            } else {
+              const e = R.eloDe(p.rr || p.valor || 0);
+              dir = `${R.emblema(e, 30)}${R.esc(R.nomeElo(e))}`;
+              sub = `${p.rr || p.valor || 0} RR`;
+            }
+            return `<a href="${SERV}/ranking"><span class="pos">${i + 1}</span><span class="av" ${avatar(p)}>${inicial(p)}</span>
+              <span class="nm"><b>${R.esc(p.nome)}</b><small>@${R.esc(p.usuario)} · ${sub}</small></span>
+              <span class="emb">${dir}</span></a>`;
+          }).join('');
+        } catch (_) { box.innerHTML = '<div class="vazio">O servidor está acordando. Atualize a página em 1 minuto.</div>'; }
+      }
+      abas.forEach((b) => { b.onclick = () => carregar(b.dataset.por, false); });
+      carregar('competitivo', true);
     })();
 
     // ---------- a galera

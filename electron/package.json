@@ -1,6 +1,6 @@
 {
   "name": "radeon-electron",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "RADEON - foco no Blender, comissoes e ranking (versao Electron)",
   "main": "src/main/main.js",
   "private": true,
