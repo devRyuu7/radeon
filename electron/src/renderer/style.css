@@ -55,6 +55,9 @@ b { font-weight: 700; }
   -webkit-app-region: drag; border-bottom: 1px solid var(--borda); position: relative; z-index: 5;
 }
 .marca { display: flex; align-items: center; gap: 10px; }
+.logo-r { width: 26px; height: 26px; flex: none; overflow: visible; }
+.logo-r .arco { fill: none; stroke-width: 48; stroke-linecap: round; }
+.logo-r .ponto { fill: color-mix(in srgb, var(--acc) 35%, #fff); filter: drop-shadow(0 0 30px var(--acc)); }
 .globo { width: 22px; height: 22px; fill: none; stroke: var(--txt); stroke-width: 2; animation: gira 14s linear infinite; }
 .globo .eq { stroke: var(--acc); }
 @keyframes gira { 0%, 100% { transform: rotateY(0); } 50% { transform: rotateY(180deg); } }
@@ -487,7 +490,7 @@ input.codigo { font: 700 26px var(--f-num); letter-spacing: 12px; text-align: ce
 @keyframes grade { to { background-position: 0 48px, 48px 0; } }
 .gate-caixa { position: relative; width: 420px; max-width: calc(100% - 32px); padding: 30px 0; animation: caixa .5s var(--ease); }
 .gate-marca { display: flex; align-items: center; justify-content: center; gap: 12px; }
-.gate-marca .globo { width: 40px; height: 40px; }
+.gate-marca .logo-r { width: 44px; height: 44px; }
 .gate-marca .logo { font-size: 40px; }
 .gate-sub { text-align: center; font: 700 9px var(--f-tit); letter-spacing: 2.5px; color: var(--mudo); margin: 8px 0 22px; }
 .gate-sub .cruz { color: var(--acc); }

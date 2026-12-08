@@ -7,7 +7,7 @@
   gate.className = 'gate escondido';
   document.body.appendChild(gate);
 
-  const marca = `<div class="gate-marca"><svg class="globo" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><ellipse cx="16" cy="16" rx="6" ry="13"/><line class="eq" x1="3" y1="16" x2="29" y2="16"/></svg>
+  const marca = `<div class="gate-marca"><svg class="logo-r" viewBox="160 130 920 920" aria-hidden="true"><defs><linearGradient id="lgB2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--acc);stop-opacity:0"/><stop offset=".45" style="stop-color:var(--acc)"/></linearGradient></defs><path class="arco" d="M182 562 A432 432 0 1 1 841 966" stroke="url(#lgB2)"/><circle class="ponto" cx="947" cy="806" r="30"/><path style="fill:var(--acc)" d="M310 425 L445 345 L700 345 A200 200 0 0 1 700 745 L470 745 L310 742 L505 626 L680 626 A70 70 0 0 0 680 486 L440 488 Z"/><path style="fill:color-mix(in srgb, var(--acc) 78%, #000)" d="M310 425 L440 488 L440 626 L310 742 Z M310 742 L470 745 L525 805 L525 968 L440 1025 L310 950 Z"/><path style="fill:color-mix(in srgb, var(--acc) 55%, #000)" d="M440 760 L525 805 L525 968 L440 1025 Z M470 745 L560 745 L600 790 L525 805 Z"/><path style="fill:var(--acc)" d="M470 745 L735 745 L955 1005 L730 1005 Z"/></svg>
     <span class="logo">RADE<b>ON</b></span></div><div class="gate-sub"><span class="cruz">✛</span> FOCO NO BLENDER · COMISSÕES · RANKING <span class="cruz">✛</span></div>`;
 
   function tela(titulo, texto, corpo, rodape = '') {
