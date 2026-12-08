@@ -51,15 +51,30 @@ function criarAtualizador(o) {
     }
   }
 
-  /** Baixa e aplica. Devolve {ok, msg, reiniciar}. */
-  async function atualizar(sha) {
+  /** Baixa e aplica. Devolve {ok, msg, reiniciar}. prog(p 0-100, texto) mostra o andamento. */
+  async function atualizar(sha, prog = () => {}) {
     if (!podeAtualizar()) return { ok: false, msg: 'Esta cópia não se atualiza sozinha (rodando do código).' };
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'radeon-att-'));
     try {
+      prog(5, 'Conectando ao servidor…');
       const r = await fetch(`${o.servidor()}/api/v1/app/pacote`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(120000) });
       if (r.status >= 400) throw new Error(`o servidor respondeu ${r.status}`);
       const zip = path.join(tmp, 'pacote.zip');
-      fs.writeFileSync(zip, Buffer.from(await r.arrayBuffer()));
+      const total = Number(r.headers.get('content-length')) || 0;
+      const partes = [];
+      let veio = 0;
+      if (r.body && r.body.getReader) {
+        const leitor = r.body.getReader();
+        for (;;) {
+          const { done, value } = await leitor.read();
+          if (done) break;
+          partes.push(Buffer.from(value)); veio += value.length;
+          const mb = (veio / 1048576).toFixed(1);
+          prog(total ? 8 + (veio / total) * 70 : Math.min(75, 8 + veio / 40000), `Baixando a versão nova… ${mb} MB${total ? ` de ${(total / 1048576).toFixed(1)} MB` : ''}`);
+        }
+      } else partes.push(Buffer.from(await r.arrayBuffer()));
+      fs.writeFileSync(zip, Buffer.concat(partes));
+      prog(80, 'Abrindo o pacote…');
       const saida = path.join(tmp, 'x');
       fs.mkdirSync(saida);
       await tar(['-xf', zip, '-C', saida], tmp);
@@ -75,6 +90,7 @@ function criarAtualizador(o) {
       for (const f of ['main/main.js', 'main/preload.js', 'renderer/index.html']) {
         if (!fs.existsSync(path.join(srcNovo, f))) throw new Error(`pacote incompleto (${f})`);
       }
+      prog(90, 'Instalando…');
       const srcVelho = path.join(o.pastaApp, 'src');
       const backup = path.join(o.pastaApp, '_versao_anterior');
       fs.rmSync(backup, { recursive: true, force: true });
@@ -92,6 +108,7 @@ function criarAtualizador(o) {
       }
       fs.writeFileSync(arqVersao, JSON.stringify({ sha, quando: new Date().toISOString() }));
       o.log(`Atualização ${sha.slice(0, 7)} instalada.`);
+      prog(100, 'Pronto! Reiniciando o RADEON…');
       return { ok: true, reiniciar: true, msg: 'Versão nova instalada. Reinicie o RADEON para usar.' };
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });

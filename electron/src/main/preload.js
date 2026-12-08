@@ -4,7 +4,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 const CANAIS = ['estado', 'dados', 'log', 'som', 'aviso', 'festa', 'perguntar', 'procrastinando', 'conta', 'login', 'amigos',
-  'banner', 'popup', 'popupFechar', 'falar', 'calar', 'conversa', 'abrirConversa', 'irPara', 'setup', 'setupProg'];
+  'banner', 'popup', 'popupFechar', 'falar', 'calar', 'conversa', 'abrirConversa', 'irPara', 'setup', 'setupProg', 'att', 'attProg'];
 
 contextBridge.exposeInMainWorld('radeon', {
   acao: (nome, ...args) => ipcRenderer.invoke('acao', nome, ...args),

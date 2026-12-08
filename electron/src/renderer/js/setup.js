@@ -89,6 +89,36 @@
     setTimeout(() => el.remove(), 300);
   }
 
+  // ---------------- atualizacao ao abrir: mesma tela, com a barra de download, e reabre sozinho
+  function abrirAtt(a) {
+    if (aberto) aberto.remove();
+    const el = document.createElement('div');
+    el.className = 'setup';
+    el.innerHTML = `<div class="setup-caixa cartao hud"><i class="risco-acc"></i>
+      <div class="setup-ic">${R.emblema ? R.emblema(8, 64, null) : ''}</div>
+      <h3>Atualizando o RADEON</h3>
+      <p class="mudo">Saiu uma versão nova. Ela já está sendo baixada e o app reabre sozinho em seguida. Seus dados continuam iguais.</p>
+      <div class="setup-vs">${a.de ? `<span>${R.esc(a.de)}</span><span class="seta">→</span>` : ''}<span class="ok">${R.esc(a.para || 'nova')}</span></div>
+      <div class="setup-barra"><i id="st-fill"></i></div>
+      <div class="setup-prog"><span id="st-passo">Preparando…</span><b id="st-pct">0%</b></div>
+      <div class="bts" id="st-bts"></div></div>`;
+    document.body.appendChild(el);
+    aberto = el;
+  }
+  function progAtt(p) {
+    if (!aberto) return;
+    progresso(p);
+    if (p.erro) {
+      aberto.querySelector('#st-passo').classList.add('erro');
+      const bts = aberto.querySelector('#st-bts');
+      bts.innerHTML = '<button class="btn">Continuar sem atualizar</button>';
+      bts.firstChild.onclick = fechar;
+    }
+  }
+  window.radeon.on('att', abrirAtt);
+  window.radeon.on('attProg', progAtt);
+  R.abrirAtt = abrirAtt; R.progAtt = progAtt;
+
   R.abrirSetup = montar;
   window.radeon.on('setup', montar);
   window.radeon.on('setupProg', progresso);

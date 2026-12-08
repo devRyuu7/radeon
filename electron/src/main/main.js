@@ -360,12 +360,20 @@ async function conferirAtualizacao(manual = false) {
   try {
     const v = await atualizador.verificar();
     if (!v.nova) return { msg: 'Você já está na versão mais nova.' };
-    const r = await atualizador.atualizar(v.sha);
-    if (r.ok && !manual && Date.now() - ABRIU_EM < 5 * 60000) {
-      // acabou de abrir: atualiza e ja reabre sozinho na versao nova (os dados sao salvos antes de fechar)
+    // acabou de abrir: mostra a tela de atualizacao com a barra, baixa e reabre sozinho
+    const naTela = !manual && Date.now() - ABRIU_EM < 5 * 60000;
+    if (naTela) { mostrar(); enviar('att', { de: (v.local || '').slice(0, 7), para: v.sha.slice(0, 7) }); }
+    let r;
+    try {
+      r = await atualizador.atualizar(v.sha, naTela ? (p, txt) => enviar('attProg', { p, txt }) : undefined);
+    } catch (e) {
+      if (naTela) enviar('attProg', { p: 0, txt: `Não deu pra atualizar agora: ${e.message}`, erro: true });
+      throw e;
+    }
+    if (naTela && !r.ok) enviar('attProg', { p: 0, txt: r.msg, erro: true });
+    if (r.ok && naTela) {
       motor.log(`Atualizado para ${v.sha.slice(0, 7)}: reabrindo.`);
-      mini.popup('RADEON atualizado', 'Versão nova instalada. Reabrindo…', 'ok', { seg: 3 });
-      setTimeout(() => ACOES.reiniciar(), 2500);
+      setTimeout(() => ACOES.reiniciar(), 2200);
     } else if (r.ok) {
       mini.popup('Atualização do RADEON', 'Saiu uma versão nova e ela já foi baixada. Reinicie para usar: seus dados continuam iguais.', 'info',
         { seg: 0, tag: 'att', botoes: [['Reiniciar agora', 'reiniciar', [], true], ['Depois', null, [], false]] });

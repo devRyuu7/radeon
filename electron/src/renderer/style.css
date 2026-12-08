@@ -729,3 +729,5 @@ svg.ic { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke
 .setup-prog { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: var(--mudo); }
 .setup-prog b { font: 700 12px var(--f-tit); color: var(--txt); }
 .setup-caixa .bts { display: flex; gap: 10px; justify-content: center; margin-top: 16px; }
+.setup-vs .seta { border: 0; color: var(--mudo); padding: 3px 0; }
+.setup-prog span.erro { color: var(--acc-claro); }
