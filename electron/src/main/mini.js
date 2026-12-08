@@ -6,6 +6,7 @@ const path = require('path');
 
 const RAIZ = path.join(__dirname, '..', '..');
 const LARG_OV = 342;          // 330 + margem da sombra
+const LARG_PILULA = 190;      // ilha recolhida no canto
 const LARG_PP = 404;
 
 function janelinha(arquivo, opts) {
@@ -30,7 +31,7 @@ function janelinha(arquivo, opts) {
  */
 function criarMini(ctx) {
   const { motor } = ctx;
-  let ov = null, pp = null, ovAltura = 200, bannerTemp = false;
+  let ov = null, pp = null, ovAltura = 200, bannerTemp = false, ovLarg = LARG_PILULA;
   const cliques = new Map();      // id do pop-up -> funcao ao clicar
   let nPopup = 0;
 
@@ -45,7 +46,7 @@ function criarMini(ctx) {
   }
   function criarOverlay() {
     const { x, y } = posInicial();
-    ov = janelinha('overlay.html', { width: LARG_OV, height: ovAltura, x, y, title: 'RADEON - overlay' });
+    ov = janelinha('overlay.html', { width: ovLarg, height: ovAltura, x: x + LARG_OV - ovLarg, y, title: 'RADEON - overlay' });
     ov.once('ready-to-show', () => { if (motor.cfg.overlay_visivel !== false) ov.showInactive(); });
     ov.on('closed', () => { ov = null; });
   }
@@ -55,7 +56,7 @@ function criarMini(ctx) {
   }
   function recentralizar() {
     motor.cfg.overlay_pos = null; motor.salvarCfg();
-    if (ov) { const { x, y } = posInicial(); ov.setPosition(x, y); }
+    if (ov) { const { x, y } = posInicial(); ov.setPosition(x + LARG_OV - ovLarg, y); }
   }
   /** Aviso dentro do overlay (aparece mesmo com o overlay escondido, e some depois). */
   function banner(texto, botoes = [], seg = 15) {
@@ -100,10 +101,18 @@ function criarMini(ctx) {
   const acoes = {
     overlayTamanho: (h) => {
       ovAltura = Math.max(60, Math.min(600, Math.ceil(h)));
-      if (ov) { const [x, y] = ov.getPosition(); ov.setBounds({ x, y, width: LARG_OV, height: ovAltura }); }
+      if (ov) { const [x, y] = ov.getPosition(); ov.setBounds({ x, y, width: ovLarg, height: ovAltura }); }
+    },
+    // 'canto' (pilula) ou 'aberta': a borda direita fica parada, entao ela cresce/encolhe pro lado de dentro
+    overlayModo: (modo) => {
+      const nova = modo === 'aberta' ? LARG_OV : LARG_PILULA;
+      if (!ov || nova === ovLarg) return;
+      const [x, y] = ov.getPosition();
+      ov.setBounds({ x: x + ovLarg - nova, y, width: nova, height: ovAltura });
+      ovLarg = nova;
     },
     overlayMover: (dx, dy) => { if (ov) { const [x, y] = ov.getPosition(); ov.setPosition(Math.round(x + dx), Math.round(y + dy)); } },
-    overlaySoltou: () => { if (ov) { motor.cfg.overlay_pos = ov.getPosition(); motor.salvarCfg(); } },
+    overlaySoltou: () => { if (ov) { const [x, y] = ov.getPosition(); motor.cfg.overlay_pos = [x + ovLarg - LARG_OV, y]; motor.salvarCfg(); } },
     overlayMenu: () => { if (ov) Menu.buildFromTemplate(ctx.menuItens()).popup({ window: ov }); },
     bannerFechou,
     popupTamanho,
@@ -112,6 +121,12 @@ function criarMini(ctx) {
     recentralizarOverlay: () => recentralizar(),
   };
 
+  /** Foco bom: a ilha sai do canto, avisa e volta animando pro lado. */
+  function focoBom(f) {
+    if (!ov) return;
+    if (!ov.isVisible()) { bannerTemp = true; ov.showInactive(); }
+    ov.webContents.send('focoBom', f);
+  }
   function enviarEstado(st) {
     if (ov && !ov.isDestroyed() && ov.isVisible()) ov.webContents.send('estado', st);
   }
@@ -119,7 +134,7 @@ function criarMini(ctx) {
 
   criarOverlay();
   criarPopups();
-  return { acoes, enviarEstado, banner, popup, fecharPopup, mostrarOverlay, fechar,
+  return { acoes, enviarEstado, focoBom, banner, popup, fecharPopup, mostrarOverlay, fechar,
     get overlay() { return ov; }, get popups() { return pp; } };
 }
 

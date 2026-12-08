@@ -86,3 +86,27 @@ html, body { margin: 0; background: transparent; color: var(--txt); font: 13px v
 .pp-ic { border-radius: 50%; }
 .pp-card.voz .pp-ic::after { border-radius: 50%; }
 .pp .btn { border-radius: 999px; }
+
+/* ---------------- ilha no canto: pilula recolhida que abre e fecha deslizando pro lado */
+.ov-pilula { display: flex; align-items: center; gap: 8px; margin-left: auto; width: max-content; max-width: 100%; padding: 8px 14px;
+  border-radius: 999px; background: rgba(6, 6, 8, .96); border: 1px solid rgba(255, 255, 255, .08); cursor: grab;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .05); animation: pilulaEntra .45s var(--ease); }
+.ov-pilula.arrastando { cursor: grabbing; border-color: var(--acc); }
+@keyframes pilulaEntra { from { opacity: 0; transform: translateX(40px) scale(.9); } }
+.ov-pilula b { font: 700 15px var(--f-tit); letter-spacing: .5px; font-variant-numeric: tabular-nums; }
+.ov-pilula span { font: 700 11px var(--f-tit); color: var(--mudo); padding: 1px 7px; border-radius: 999px; background: var(--card2); }
+.ov-pilula span:empty { display: none; }
+.ov-pilula span.bom { color: var(--verde); } .ov-pilula span.ruim { color: var(--acc-claro); }
+.ov-pilula.distraido { border-color: rgba(255, 31, 61, .6); animation: alarme 1.2s infinite; }
+.ov-bola { width: 9px; height: 9px; border-radius: 50%; background: var(--apagado); flex: none; }
+.ov-bola.ativo { background: var(--verde); box-shadow: 0 0 8px var(--verde); animation: pisca 1.4s infinite; }
+.ov-bola.ocioso { background: var(--laranja); } .ov-bola.distraido { background: var(--acc); box-shadow: 0 0 8px var(--acc); }
+.ov-caixa.entra { animation: ilhaEntra .45s var(--ease); }
+.ov-caixa.sai { animation: ilhaSai .38s var(--ease) forwards; }
+@keyframes ilhaEntra { from { opacity: 0; transform: translateX(60px) scale(.94); } }
+@keyframes ilhaSai { to { opacity: 0; transform: translateX(110%) scale(.94); } }
+.ov-foco { display: flex; flex-direction: column; gap: 2px; margin: 6px 0 8px; padding: 10px 12px; border-radius: 16px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--verde) 22%, transparent), color-mix(in srgb, var(--acc) 18%, transparent));
+  border: 1px solid color-mix(in srgb, var(--verde) 45%, transparent); animation: ovEntra .4s var(--ease); }
+.ov-foco b { font: 700 20px var(--f-tit); letter-spacing: 1px; color: var(--verde); text-shadow: 0 0 14px color-mix(in srgb, var(--verde) 60%, transparent); }
+.ov-foco span { font: 600 12px var(--f-tit); }

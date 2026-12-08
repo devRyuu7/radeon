@@ -71,6 +71,25 @@ let voz = null;
 let comp = null;
 let atualizador = null;
 let ultimoEstado = null;
+// placar de foco: % do tempo trabalhando (vs procrastinando/parado) nos ultimos 20 min
+const FOCO_JANELA = 20 * 60, FOCO_BOM = 80;
+const focoAmostras = [];
+let focoUltimoAviso = Date.now();
+function placarFoco(st) {
+  const conta = ['ativo', 'distraido', 'ocioso'].includes(st.estado) && !st.antigoAberto && !st.semConta;
+  focoAmostras.push(conta ? st.estado : null);
+  if (focoAmostras.length > FOCO_JANELA) focoAmostras.shift();
+  const v = focoAmostras.filter(Boolean);
+  if (v.length < 120) return null;                                  // menos de 2 min contando: sem placar
+  const ativo = v.filter((e) => e === 'ativo').length;
+  const pct = Math.round((ativo / v.length) * 100);
+  // a cada 20 min: se o foco ta bom, a ilha aparece e avisa
+  if (Date.now() - focoUltimoAviso >= FOCO_JANELA * 1000) {
+    focoUltimoAviso = Date.now();
+    if (pct >= FOCO_BOM && ativo >= 12 * 60 && st.estado === 'ativo') mini.focoBom({ pct, min: Math.round(ativo / 60) });
+  }
+  return pct;
+}
 let saindo = false;
 let dadosSujos = true;
 const loops = [];
@@ -404,6 +423,7 @@ function iniciarLoops() {
     st.blender = blender;
     st.antigoAberto = antigo;
     st.semConta = !social.conta.logado;
+    st.foco = placarFoco(st);
     ultimoEstado = st;
     enviar('estado', st);
     mini.enviarEstado(st);
@@ -645,6 +665,17 @@ async function tirarPrints(pasta) {
     await janela.webContents.executeJavaScript('R.abrirConversa()');
     await espera(1500);
     fs.writeFileSync(path.join(pasta, 'conversa.png'), (await janela.webContents.capturePage()).toPNG());
+  }
+  if (process.env.RADEON_ILHA) {            // teste: ilha no canto -> aviso de foco -> volta pro canto
+    const ov = mini.overlay.webContents;
+    mini.enviarEstado({ ...(ultimoEstado || {}), estado: 'ativo', verbo: 'modelando', app: 'Blender', foco: 92 });
+    await espera(1200);
+    fs.writeFileSync(path.join(pasta, 'ilha_canto.png'), (await ov.capturePage()).toPNG());
+    mini.focoBom({ pct: 92, min: 18 });
+    await espera(1500);
+    fs.writeFileSync(path.join(pasta, 'ilha_foco.png'), (await ov.capturePage()).toPNG());
+    await espera(9000);
+    fs.writeFileSync(path.join(pasta, 'ilha_volta.png'), (await ov.capturePage()).toPNG());
   }
   if (process.env.RADEON_FESTA) {
     await janela.webContents.executeJavaScript(`R.festa('entregue','ENTREGUE','Ana – dragão\\n2h10 de trabalho')`);
