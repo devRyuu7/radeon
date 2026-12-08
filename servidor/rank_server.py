@@ -825,6 +825,22 @@ class Servico:
         st = row["status"]
         return "offline" if st == "invisivel" else (st if st in STATUS else "online")
 
+    def galera(self, limite=60):
+        """A galera do RADEON (pagina de download): membros, quem esta online e o elo de cada um.
+        So o que ja e publico no perfil (nome, foto, status, RR); quem esta invisivel aparece offline."""
+        rows = self._q("SELECT u.id, u.usuario, u.nome, u.cor, u.foto IS NOT NULL tem_foto, u.foto_ver, u.roblox_id, u.criado, "
+                       "p.status, p.visto, c.rr, c.partidas FROM usuarios u "
+                       "LEFT JOIN presenca p ON p.usuario_id=u.id LEFT JOIN competitivo c ON c.usuario_id=u.id")
+        itens = []
+        for r in rows:
+            st = self._status_de(r if r["visto"] is not None else None)
+            itens.append({"usuario": r["usuario"], "nome": r["nome"] or r["usuario"], "cor": r["cor"], "avatar": self.avatar_url(r),
+                          "status": st, "rr": r["rr"] if r["partidas"] else None, "desde": str(r["criado"] or "")[:10]})
+        ordem = {"online": 0, "ocupado": 1, "ausente": 2}
+        itens.sort(key=lambda x: (ordem.get(x["status"], 3), -(x["rr"] or -1), x["desde"]))
+        limite = max(1, min(200, int(limite or 60)))
+        return {"membros": len(itens), "online": sum(1 for x in itens if x["status"] != "offline"), "itens": itens[:limite]}
+
     def status_publico(self, uid):
         return self._status_de(self._q("SELECT status, visto FROM presenca WHERE usuario_id=?", (uid,), um=True))
 
@@ -1209,6 +1225,22 @@ def r_indice(s, h, m, u):
             "voz_fixa": bool(s.fala.voz_fixa)}
 
 
+@rota("GET", "/api/v1/status")
+def r_status(s, h, m, u):
+    """Estado do servidor para a pagina de download (online, versao do app publicada, voz)."""
+    return {"online": True, "servidor": VERSAO, "app": pacote.versao(), "voz": s.fala.ligada,
+            "no_ar_desde": NO_AR_DESDE, "agora": agora()}
+
+
+@rota("GET", "/api/v1/galera")
+def r_galera(s, h, m, u):
+    try:
+        limite = int(h.query().get("limite", 60))
+    except ValueError:
+        limite = 60
+    return s.galera(limite)
+
+
 @rota("GET", "/api/v1/moedas")
 def r_moedas(s, h, m, u):
     return {"taxas_brl": s.taxas, "obs": "quanto 1 unidade vale em reais; usado para somar faturamentos"}
@@ -1272,6 +1304,7 @@ def r_eu(s, h, m, u):
 
 
 REPO_GITHUB = "devRyuu7/radeon"
+NO_AR_DESDE = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 @rota("GET", "/baixar")
@@ -1434,7 +1467,28 @@ def r_avatar(s, h, m, u):
     return ("raw", dados, mime)
 
 
+PASTA_SITE = os.path.join(os.path.dirname(PASTA), "site")     # site de download (a mesma pasta sobe em qualquer hospedagem)
+TIPOS_SITE = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+              ".ico": "image/x-icon", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml"}
+
+
 @rota("GET", "/")
+def r_site(s, h, m, u):
+    with open(os.path.join(PASTA_SITE, "index.html"), "rb") as f:
+        return ("raw", f.read(), TIPOS_SITE[".html"])
+
+
+@rota("GET", r"/([a-z0-9_-]+\.(?:js|css|ico|png|jpg|webp|svg))")
+def r_site_arquivo(s, h, m, u):
+    nome = m.group(1)
+    caminho = os.path.join(PASTA_SITE, nome)
+    if not os.path.isfile(caminho):
+        raise ApiErro(404, "Não encontrado.")
+    with open(caminho, "rb") as f:
+        return ("raw", f.read(), TIPOS_SITE[os.path.splitext(nome)[1]])
+
+
+@rota("GET", "/ranking")
 def r_pagina(s, h, m, u):
     with open(os.path.join(PASTA, "pagina.html"), "rb") as f:
         return ("raw", f.read(), "text/html; charset=utf-8")

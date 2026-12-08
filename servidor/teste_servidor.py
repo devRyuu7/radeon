@@ -185,9 +185,21 @@ class Servidor(unittest.TestCase):
         self.assertEqual(self.req("POST", "/api/v1/sessoes", {"usuario": "fabio", "senha": "novasenha"})[0], 200)
         self.assertEqual(self.req("DELETE", "/api/v1/eu", {"senha": "novasenha"}, token=tok)[0], 200)
         self.assertEqual(self.req("GET", "/api/v1/usuarios/fabio")[0], 404)
-        st, html = self.req("GET", "/")
+        st, html = self.req("GET", "/ranking")
         self.assertEqual(st, 200)
         self.assertIn(b"Ranking", html)
+        st, html = self.req("GET", "/")                      # site de download
+        self.assertEqual(st, 200)
+        self.assertIn(b"/baixar", html)
+        self.assertEqual(self.req("GET", "/elos.js")[0], 200)
+        self.assertEqual(self.req("GET", "/nada.js")[0], 404)
+        st, d = self.req("GET", "/api/v1/status")
+        self.assertTrue(d["online"])
+        st, g = self.req("GET", "/api/v1/galera?limite=5")
+        self.assertEqual(st, 200)
+        self.assertLessEqual(len(g["itens"]), 5)
+        self.assertGreaterEqual(g["membros"], len(g["itens"]))
+        self.assertNotIn("email", json.dumps(g))
         self.assertEqual(self.req("GET", "/nada")[0], 404)
 
     def test_06_limite_de_tentativas(self):
