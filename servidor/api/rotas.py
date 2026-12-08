@@ -1,0 +1,295 @@
+import os
+
+import fala
+import pacote
+
+from api.despachante import PASTA_SERVIDOR, rota
+from nucleo.constantes import ADMIN_USUARIO, MOEDAS, NO_AR_DESDE, RANKINGS, REPO_GITHUB, VERSAO
+from nucleo.erros import ApiErro
+from nucleo.utilitarios import agora, mes_atual
+
+PASTA_SITE = os.path.join(os.path.dirname(PASTA_SERVIDOR), "site")     # site de download (a mesma pasta sobe em qualquer hospedagem)
+TIPOS_SITE = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+              ".ico": "image/x-icon", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml"}
+
+
+@rota("GET", "/api/v1")
+def r_indice(s, h, m, u):
+    return {"servico": "RADEON · Ranking", "versao": VERSAO, "docs": "veja docs/API.md na raiz do repositorio",
+            "moedas": list(MOEDAS), "metricas": list(RANKINGS), "mes_atual": mes_atual(), "voz": s.fala.ligada,
+            "voz_fixa": bool(s.fala.voz_fixa)}
+
+
+@rota("GET", "/api/v1/status")
+def r_status(s, h, m, u):
+    """Estado do servidor para a pagina de download (online, versao do app publicada, voz)."""
+    return {"online": True, "servidor": VERSAO, "app": pacote.versao(), "voz": s.fala.ligada,
+            "no_ar_desde": NO_AR_DESDE, "agora": agora()}
+
+
+@rota("GET", "/api/v1/galera")
+def r_galera(s, h, m, u):
+    try:
+        limite = int(h.query().get("limite", 60))
+    except ValueError:
+        limite = 60
+    return s.galera(limite)
+
+
+@rota("GET", "/api/v1/moedas")
+def r_moedas(s, h, m, u):
+    return {"taxas_brl": s.taxas, "obs": "quanto 1 unidade vale em reais; usado para somar faturamentos"}
+
+
+@rota("POST", "/api/v1/contas")
+def r_registrar(s, h, m, u):
+    return 201, s.registrar(h.json(), h.ip())
+
+
+@rota("POST", "/api/v1/sessoes")
+def r_entrar(s, h, m, u):
+    return s.entrar(h.json(), h.ip())
+
+
+@rota("POST", "/api/v1/sessoes/codigo")
+def r_entrar_codigo(s, h, m, u):
+    return s.entrar_com_codigo(h.json(), h.ip())
+
+
+@rota("POST", "/api/v1/senha/esqueci")
+def r_esqueci(s, h, m, u):
+    return s.esqueci_senha(h.json(), h.ip())
+
+
+@rota("POST", "/api/v1/senha/redefinir")
+def r_redefinir(s, h, m, u):
+    return s.redefinir_senha(h.json(), h.ip())
+
+
+@rota("PUT", "/api/v1/eu/email", auth="sessao")
+def r_email(s, h, m, u):
+    return s.definir_email(u, h.json())
+
+
+@rota("POST", "/api/v1/eu/email/reenviar", auth="sessao", muda_conta=False)
+def r_email_reenviar(s, h, m, u):
+    return s.reenviar_verificacao(u)
+
+
+@rota("POST", "/api/v1/eu/email/verificar", auth="sessao")
+def r_email_verificar(s, h, m, u):
+    return s.verificar_email(u, h.json(), h.ip())
+
+
+@rota("PATCH", "/api/v1/eu/seguranca", auth="sessao")
+def r_seguranca(s, h, m, u):
+    return s.seguranca(u, h.json())
+
+
+@rota("DELETE", "/api/v1/sessoes", auth="conta")
+def r_sair(s, h, m, u):
+    return s.sair(h.token())
+
+
+@rota("GET", "/api/v1/eu", auth="conta")
+def r_eu(s, h, m, u):
+    d = s.privado(u)
+    d["posicoes"] = {"periodo": mes_atual(), **s.posicoes(u["id"], mes_atual())}
+    return d
+
+
+@rota("GET", "/baixar")
+def r_baixar(s, h, m, u):
+    """Link fixo do instalador: o ultimo Release do GitHub (o Action "Instalador" publica a cada tag v*).
+    RADEON_DOWNLOAD_URL troca o destino, se um dia o arquivo morar em outro lugar."""
+    destino = (os.environ.get("RADEON_DOWNLOAD_URL") or "").strip()
+    if not destino.startswith("https://"):
+        destino = f"https://github.com/{REPO_GITHUB}/releases/latest/download/RADEON-Instalador.exe"
+    return ("redirect", destino)
+
+
+@rota("GET", "/api/v1/app/versao")
+def r_app_versao(s, h, m, u):
+    return {"sha": pacote.versao()}
+
+
+@rota("GET", "/api/v1/app/comando")
+def r_app_comando(s, h, m, u):
+    return s.comando_app()
+
+
+@rota("POST", "/api/v1/admin/reiniciar", auth="conta")
+def r_admin_reiniciar(s, h, m, u):
+    return s.forcar_reinicio(u, h.ip())
+
+
+@rota("POST", "/api/v1/admin/trocar_senha", auth="sessao")
+def r_admin_trocar_senha(s, h, m, u):
+    return s.admin_trocar_senha(u, h.ip(), h.json())
+
+
+@rota("GET", "/api/v1/app/pacote")
+def r_app_pacote(s, h, m, u):
+    """Codigo da versao publicada para o atualizador do app. Publico: todo mundo que usa o RADEON atualiza,
+    com ou sem conta (o instalador ja entrega o mesmo codigo; nenhum segredo vai no pacote)."""
+    return ("raw", pacote.montar_zip(), "application/zip")
+
+
+@rota("POST", "/api/v1/eu/voz", auth="sessao", muda_conta=False)
+def r_voz(s, h, m, u):
+    b = h.json() or {}
+    try:
+        return ("raw", s.fala.gerar(u["id"], b.get("texto"), b.get("voz")), "audio/wav")
+    except fala.ErroFala as e:
+        raise ApiErro(e.status, e.msg)
+
+
+@rota("PATCH", "/api/v1/eu", auth="sessao")
+def r_perfil(s, h, m, u):
+    return s.atualizar_perfil(u, h.json())
+
+
+@rota("DELETE", "/api/v1/eu", auth="sessao")
+def r_excluir(s, h, m, u):
+    return s.excluir_conta(u, h.json())
+
+
+@rota("PUT", "/api/v1/eu/foto", auth="sessao")
+def r_foto(s, h, m, u):
+    return s.salvar_foto(u, h.corpo)
+
+
+@rota("DELETE", "/api/v1/eu/foto", auth="sessao")
+def r_foto_del(s, h, m, u):
+    return s.remover_foto(u)
+
+
+@rota("POST", "/api/v1/eu/senha", auth="sessao")
+def r_senha(s, h, m, u):
+    return s.trocar_senha(u, h.json())
+
+
+@rota("POST", "/api/v1/eu/discord/teste", auth="sessao")
+def r_discord(s, h, m, u):
+    return s.testar_discord(u)
+
+
+@rota("PUT", "/api/v1/eu/stats", auth="conta", muda_conta=False)
+def r_stats(s, h, m, u):
+    return s.salvar_stats(u, h.json())
+
+
+@rota("POST", "/api/v1/eu/comissoes", auth="conta")
+def r_entrada_nova(s, h, m, u):
+    return 201, s.nova_entrada(u, h.json(), h.headers.get("User-Agent", ""))
+
+
+@rota("GET", "/api/v1/eu/comissoes/entrada", auth="conta")
+def r_entrada(s, h, m, u):
+    return s.listar_entrada(u)
+
+
+@rota("POST", "/api/v1/eu/comissoes/entrada/confirmar", auth="conta")
+def r_entrada_ok(s, h, m, u):
+    return s.confirmar_entrada(u, h.json())
+
+
+@rota("GET", "/api/v1/eu/tokens", auth="sessao")
+def r_tokens(s, h, m, u):
+    return s.listar_tokens(u)
+
+
+@rota("POST", "/api/v1/eu/tokens", auth="sessao")
+def r_token_novo(s, h, m, u):
+    return 201, s.criar_token(u, h.json())
+
+
+@rota("DELETE", r"/api/v1/eu/tokens/(\d+)", auth="sessao")
+def r_token_del(s, h, m, u):
+    return s.apagar_token(u, int(m.group(1)))
+
+
+@rota("PUT", "/api/v1/eu/presenca", auth="sessao", muda_conta=False)
+def r_presenca(s, h, m, u):
+    return s.presenca(u, h.json())
+
+
+@rota("DELETE", "/api/v1/eu/presenca", auth="sessao", muda_conta=False)
+def r_presenca_off(s, h, m, u):
+    return s.ficar_offline(u)
+
+
+@rota("GET", "/api/v1/eu/amigos", auth="sessao")
+def r_amigos(s, h, m, u):
+    return s.amigos(u)
+
+
+@rota("POST", "/api/v1/eu/amigos", auth="sessao")
+def r_amigo_add(s, h, m, u):
+    return s.adicionar_amigo(u, h.json())
+
+
+@rota("POST", r"/api/v1/eu/amigos/([A-Za-z0-9_.]{3,20})/aceitar", auth="sessao")
+def r_amigo_ok(s, h, m, u):
+    return s.aceitar_amigo(u, m.group(1))
+
+
+@rota("DELETE", r"/api/v1/eu/amigos/([A-Za-z0-9_.]{3,20})", auth="sessao")
+def r_amigo_del(s, h, m, u):
+    return s.remover_amigo(u, m.group(1))
+
+
+@rota("GET", "/api/v1/ranking", auth="opcional")
+def r_ranking(s, h, m, u):
+    q = h.query()
+    return s.ranking(q.get("periodo"), q.get("por", "foco"), q.get("moeda", "BRL"), q.get("limite", 50),
+                     eu=u["id"] if u else None)
+
+
+@rota("GET", r"/api/v1/usuarios/([A-Za-z0-9_.]{3,20})")
+def r_usuario(s, h, m, u):
+    return s.perfil_publico(m.group(1), h.query().get("periodo"))
+
+
+@rota("GET", r"/api/v1/usuarios/([A-Za-z0-9_.]{3,20})/capa")
+def r_capa(s, h, m, u):
+    dados, mime = s.capa(m.group(1))
+    return ("raw", dados, mime)
+
+
+@rota("PUT", "/api/v1/eu/capa", auth="sessao")
+def r_capa_put(s, h, m, u):
+    return s.salvar_capa(u, h.corpo)
+
+
+@rota("DELETE", "/api/v1/eu/capa", auth="sessao")
+def r_capa_del(s, h, m, u):
+    return s.remover_capa(u)
+
+
+@rota("GET", r"/api/v1/usuarios/([A-Za-z0-9_.]{3,20})/avatar")
+def r_avatar(s, h, m, u):
+    dados, mime = s.avatar(m.group(1))
+    return ("raw", dados, mime)
+
+
+@rota("GET", "/")
+def r_site(s, h, m, u):
+    with open(os.path.join(PASTA_SITE, "index.html"), "rb") as f:
+        return ("raw", f.read(), TIPOS_SITE[".html"])
+
+
+@rota("GET", r"/([a-z0-9_-]+\.(?:js|css|ico|png|jpg|webp|svg))")
+def r_site_arquivo(s, h, m, u):
+    nome = m.group(1)
+    caminho = os.path.join(PASTA_SITE, nome)
+    if not os.path.isfile(caminho):
+        raise ApiErro(404, "Não encontrado.")
+    with open(caminho, "rb") as f:
+        return ("raw", f.read(), TIPOS_SITE[os.path.splitext(nome)[1]])
+
+
+@rota("GET", "/ranking")
+def r_pagina(s, h, m, u):
+    with open(os.path.join(PASTA_SITE, "ranking.html"), "rb") as f:
+        return ("raw", f.read(), "text/html; charset=utf-8")

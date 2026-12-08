@@ -1,0 +1,195 @@
+import argparse
+import json
+import os
+import re
+import sys
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from nucleo.constantes import MAX_BODY, TAXAS_PADRAO, VERSAO
+from nucleo.erros import ApiErro
+from nucleo.servico import Servico
+
+PASTA_SERVIDOR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+ROTAS = []
+
+
+def rota(metodo, padrao, auth=None, muda_conta=True):
+    """auth: None = publico, 'opcional', 'conta' (sessao ou token de API), 'sessao' (so login, nao token de API).
+    muda_conta=False: a rota nao mexe no perfil nem nos tokens (o login guardado na memoria continua valendo)."""
+    def deco(fn):
+        fn.so_leitura = not muda_conta
+        ROTAS.append((metodo, re.compile("^" + padrao + "$"), fn, auth))
+        return fn
+    return deco
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "RADEON-Ranking/" + VERSAO
+    servico = None      # definido em criar_servidor
+    corpo = b""
+
+    def log_message(self, fmt, *args):
+        if not getattr(self.server, "silencioso", False):
+            sys.stderr.write(f"{self.log_date_time_string()} {self.address_string()} {fmt % args}\n")
+
+    def ip(self):
+        # atras do proxy do Render (ou outro com CONFIAR_PROXY=1) o IP real vem no X-Forwarded-For
+        if os.environ.get("RENDER") or os.environ.get("CONFIAR_PROXY"):
+            xf = self.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+            if xf:
+                return xf
+        return self.client_address[0]
+
+    def token(self):
+        a = self.headers.get("Authorization", "")
+        return a[7:].strip() if a.lower().startswith("bearer ") else ""
+
+    def query(self):
+        return {k: v[-1] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).items()}
+
+    def json(self):
+        if not self.corpo:
+            return {}
+        try:
+            d = json.loads(self.corpo.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            raise ApiErro(400, "JSON inválido.")
+        if not isinstance(d, dict):
+            raise ApiErro(400, "Mande um objeto JSON.")
+        return d
+
+    def _enviar(self, status, dados, mime="application/json; charset=utf-8"):
+        if not isinstance(dados, (bytes, bytearray)):
+            dados = json.dumps(dados, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(dados)))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if mime.startswith("image/"):
+            self.send_header("Cache-Control", "public, max-age=3600")
+        else:
+            self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(dados)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+        self.send_header("Access-Control-Max-Age", "86400")
+        self.end_headers()
+
+    def _tratar(self):
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > MAX_BODY:
+                raise ApiErro(413, "Requisição grande demais.")
+            self.corpo = self.rfile.read(n) if n > 0 else b""
+            caminho = urllib.parse.urlparse(self.path).path.rstrip("/") or "/"
+            achou_caminho = False
+            for metodo, padrao, fn, auth in ROTAS:
+                m = padrao.match(caminho)
+                if not m:
+                    continue
+                achou_caminho = True
+                if metodo != self.command and not (metodo == "GET" and self.command == "HEAD"):
+                    continue
+                u = None
+                if auth:
+                    u, tipo = self.servico.autenticar(self.token())
+                    if auth in ("conta", "sessao") and not u:
+                        raise ApiErro(401, "Entre na sua conta (token ausente ou expirado).")
+                    if auth == "sessao" and tipo != "sessao":
+                        raise ApiErro(403, "Tokens de API não podem fazer isso; use o app.")
+                try:
+                    res = fn(self.servico, self, m, u)
+                finally:
+                    if u is not None and self.command not in ("GET", "HEAD") and not getattr(fn, "so_leitura", False):
+                        self.servico.esquecer_sessoes(u["id"])
+                if isinstance(res, tuple) and res and res[0] == "raw":
+                    return self._enviar(200, res[1], res[2])
+                if isinstance(res, tuple) and res and res[0] == "redirect":
+                    self.send_response(302)
+                    self.send_header("Location", res[1])
+                    self.send_header("Content-Length", "0")
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    return None
+                status, dados = res if isinstance(res, tuple) else (200, res)
+                return self._enviar(status, dados)
+            raise ApiErro(405 if achou_caminho else 404, "Método não permitido." if achou_caminho else "Não existe.")
+        except ApiErro as e:
+            self._enviar(e.status, {"erro": e.msg})
+        except Exception as e:      # nunca derruba o servidor
+            sys.stderr.write(f"ERRO {self.command} {self.path}: {e!r}\n")
+            self._enviar(500, {"erro": "Erro interno do servidor."})
+
+    do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = _tratar
+
+
+def carregar_config(pasta_dados):
+    path = os.path.join(pasta_dados, "config_servidor.json")
+    cfg = {"host": "127.0.0.1", "porta": 8765, "taxas_brl": dict(TAXAS_PADRAO)}
+    if os.path.exists(path):
+        try:
+            with open(path, encoding="utf-8") as f:
+                cfg.update(json.load(f))
+        except (OSError, ValueError):
+            pass
+    else:
+        os.makedirs(pasta_dados, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(cfg, f, indent=2, ensure_ascii=False)
+    return cfg
+
+
+def criar_servidor(host, porta, servico, silencioso=False):
+    handler = type("H", (Handler,), {"servico": servico})
+    srv = ThreadingHTTPServer((host, porta), handler)
+    srv.daemon_threads = True
+    srv.silencioso = silencioso
+    return srv
+
+
+def main():
+    import banco
+    import correio
+    import fala
+
+    from api import rotas  # noqa: F401  (so importar ja registra as rotas em ROTAS; idempotente se ja importado)
+
+    ap = argparse.ArgumentParser(description="Servidor do RADEON (contas e ranking)")
+    ap.add_argument("--host")
+    ap.add_argument("--porta", type=int)
+    ap.add_argument("--dados", default=os.environ.get("C3D_RANK_DADOS") or os.path.join(PASTA_SERVIDOR, "dados"))
+    a = ap.parse_args()
+    cfg = carregar_config(a.dados)
+    host = a.host or os.environ.get("HOST") or cfg["host"]
+    porta = a.porta or int(os.environ.get("PORT") or cfg["porta"])   # PORT: Render/Railway definem sozinhos
+    servico = Servico(os.path.join(a.dados, "ranking.db"), cfg.get("taxas_brl"))
+    servico.fala = fala.de_config(cfg)
+    servico.correio = correio.de_config(cfg)
+    servico.supabase_url = cfg.get("supabase_url") or ""
+    import reserva
+    res = reserva.de_config(cfg)
+    if res:      # copia de seguranca no Supabase Storage (e restaura sozinho se o banco vier vazio)
+        reserva.Guardiao(servico, res, float(os.environ.get("RESERVA_HORAS") or cfg.get("reserva_horas") or 6),
+                         log=lambda m: print(m, flush=True)).iniciar()
+    srv = criar_servidor(host, porta, servico)
+    print(f"Servidor do RADEON rodando em http://{'127.0.0.1' if host in ('0.0.0.0', '') else host}:{porta}",
+          flush=True)
+    print(f"Banco: {banco.descrever()}" + ("" if banco.turso_configurado() else f" em {a.dados}")
+          + ("  ·  reserva no Supabase" if res else "") + ("  ·  voz Fish ligada" if servico.fala.ligada else "")
+          + ("  ·  e-mail ligado" if servico.correio.ligado else "")
+          + "  ·  Ctrl+C para parar", flush=True)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        srv.server_close()

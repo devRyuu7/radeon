@@ -1,0 +1,18 @@
+from nucleo.admin import AdminMixin
+from nucleo.amigos import AmigosMixin
+from nucleo.autenticacao import AutenticacaoMixin
+from nucleo.base import ServicoBase
+from nucleo.capa import CapaMixin
+from nucleo.donos import DonosMixin
+from nucleo.email import EmailMixin
+from nucleo.entrada import EntradaMixin
+from nucleo.perfil import PerfilMixin
+from nucleo.presenca import PresencaMixin
+from nucleo.stats import StatsMixin
+from nucleo.tela import TelaMixin
+from nucleo.tokens import TokensMixin
+
+
+class Servico(AutenticacaoMixin, EmailMixin, DonosMixin, PerfilMixin, CapaMixin, TokensMixin,
+              EntradaMixin, PresencaMixin, AmigosMixin, TelaMixin, StatsMixin, AdminMixin, ServicoBase):
+    """Tudo que o servidor faz, sem HTTP (da pra testar direto)."""
