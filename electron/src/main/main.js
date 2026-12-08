@@ -223,6 +223,8 @@ function iniciarDiscord() {
 
 // ---------------- add-on do Blender
 function registrarApp() {
+  // testes (dados de teste ou prints) nao podem trocar qual RADEON o add-on abre
+  if (process.env.C3D_DATA_DIR || process.env.RADEON_PRINTS) return;
   try {
     fs.mkdirSync(PASTA_EVENTOS_BASE, { recursive: true });
     const cmd = app.isPackaged ? [process.execPath] : [process.execPath, RAIZ];
