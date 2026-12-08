@@ -375,6 +375,23 @@ async function setupInstalar() {
 
 // ---------------- atualizacao
 const ABRIU_EM = Date.now();
+// o admin pode pedir pra todo mundo reiniciar agora (ex.: logo depois de uma atualizacao): o servidor guarda um
+// horario, e cada app que ve um horario mais novo do que o ultimo que aplicou reinicia sozinho.
+async function conferirComandoAdmin() {
+  try {
+    const r = await fetch(`${ATT.servidor}/api/v1/app/comando`, { signal: AbortSignal.timeout(10000) });
+    if (!r.ok) return;
+    const d = await r.json();
+    if (!d.reiniciar_apos || d.reiniciar_apos === motor.cfg.reiniciar_aplicado) return;
+    motor.cfg.reiniciar_aplicado = d.reiniciar_apos; motor.salvarCfg();
+    if (process.env.C3D_DATA_DIR || process.env.RADEON_PRINTS) return;      // testes: nao reinicia de verdade
+    motor.log('Reinício pedido pelo admin.');
+    mini.popup('RADEON', 'Pediram pra reiniciar o app agora. Reiniciando em 15s… (seus dados ficam salvos)', 'aviso',
+      { seg: 15, tag: 'cmdreiniciar', botoes: [['Reiniciar agora', 'reiniciar', [], true]] });
+    setTimeout(() => ACOES.reiniciar(), 15000);
+  } catch (_) { /* sem internet agora: tenta nos proximos 60s */ }
+}
+
 async function conferirAtualizacao(manual = false) {
   if (!atualizador || !atualizador.podeAtualizar()) return manual ? { msg: 'Esta cópia roda do código: atualize com git pull.' } : null;
   try {
@@ -541,6 +558,7 @@ const ACOES = {
   addonStatus: () => addonStatus(),
   // overlay e atualizacao
   verificarAtualizacao: () => conferirAtualizacao(true),
+  forcarReinicioTodos: () => social.forcarReinicioTodos(),
   versaoApp: () => ({ versao: app.getVersion(), sha: atualizador ? atualizador.versaoLocal() : '', empacotado: app.isPackaged }),
   // tela ao vivo
   abrirMinhaSala: () => social.abrirMinhaSala(false),
@@ -631,6 +649,8 @@ app.whenReady().then(() => {
   ligarMotor();
   criarBandeja();
   globalShortcut.register('Control+Alt+Shift+P', () => motor.alternarPausa());
+  setTimeout(conferirComandoAdmin, 8000);
+  loops.push(setInterval(conferirComandoAdmin, 60000));
   if (!globalShortcut.register(ATALHO, () => motor.concluirAtual('atalho'))) motor.log(`⚠ o atalho ${ATALHO} já está em uso por outro programa.`);
   iniciarLoops();
   social.iniciar();

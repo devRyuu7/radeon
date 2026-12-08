@@ -3,6 +3,7 @@
 
 const core = require('./core');
 const { Api, Conta, descreverAtividade } = require('./conta');
+const ADMIN_USUARIO = (process.env.RADEON_ADMIN_USUARIO || 'yRyuu3D').trim().toLowerCase();
 
 const STATS_MS = 5 * 60 * 1000;
 const PRESENCA_MS = 30 * 1000;
@@ -17,7 +18,8 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
 
   const api = () => conta.api();
   const info = () => ({ logado: conta.logado, usuario: conta.usuario, servidor: conta.servidor,
-    ultimoEnvio: conta.ultimoEnvio, posicoes: conta.posicoes, erroEnvio: st.erroEnvio, enviando: st.enviando });
+    ultimoEnvio: conta.ultimoEnvio, posicoes: conta.posicoes, erroEnvio: st.erroEnvio, enviando: st.enviando,
+    admin: conta.logado && String(conta.usuario || '').trim().toLowerCase() === ADMIN_USUARIO });
   const mudou = () => enviar('conta', info());
 
   function sessaoExpirou() {
@@ -259,6 +261,7 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
     perfil: (u, per) => guard(api().perfil(u, per)),
     ranking: (per, por, moeda) => guard(api().ranking(per, por, moeda)),
     enviarAgora: () => enviarStats(),
+    forcarReinicioTodos: () => guard(api().req('POST', '/api/v1/admin/reiniciar')),
     amigos: () => carregarAmigos(false),
     adicionarAmigo: async (u) => { const r = await guard(api().adicionarAmigo(String(u).replace(/^@/, '').trim())); await carregarAmigos(); return r; },
     aceitarAmigo: async (u) => { const r = await guard(api().aceitarAmigo(u)); await carregarAmigos(); return r; },

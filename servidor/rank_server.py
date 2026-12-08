@@ -120,6 +120,7 @@ CREATE TABLE IF NOT EXISTS capas(
 CREATE TABLE IF NOT EXISTS competitivo(
   usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
   rr INTEGER NOT NULL DEFAULT 0, partidas INTEGER NOT NULL DEFAULT 0, em TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS admin_cmd(chave TEXT PRIMARY KEY, valor TEXT NOT NULL, em TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS donos(
   tipo TEXT NOT NULL, chave TEXT NOT NULL,
   usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, em TEXT NOT NULL,
@@ -1177,6 +1178,23 @@ class Servico:
             out[por] = r["eu"]["pos"] if r["eu"] else None
         return out
 
+    # ---------------- admin: forcar todo mundo a reiniciar o app agora (ex.: depois de uma atualizacao)
+    def _eh_admin(self, u, ip):
+        if not u or str(u["usuario"]).strip().lower() != ADMIN_USUARIO:
+            return False
+        return not ADMIN_IPS or ip in ADMIN_IPS
+
+    def forcar_reinicio(self, u, ip):
+        if not self._eh_admin(u, ip):
+            raise ApiErro(403, "Essa ação é só para o admin.")
+        agora_iso = agora()
+        self._q("INSERT OR REPLACE INTO admin_cmd(chave, valor, em) VALUES('reiniciar_apos', ?, ?)", (agora_iso, agora_iso))
+        return {"ok": True, "em": agora_iso}
+
+    def comando_app(self):
+        r = self._q("SELECT valor FROM admin_cmd WHERE chave='reiniciar_apos'", um=True)
+        return {"reiniciar_apos": r["valor"] if r else None}
+
     def perfil_publico(self, usuario, periodo=None):
         u = self._usuario_por_nome(usuario)
         if not u:
@@ -1304,6 +1322,9 @@ def r_eu(s, h, m, u):
 
 
 REPO_GITHUB = "devRyuu7/radeon"
+# admin: so essa conta (e, se RADEON_ADMIN_IPS estiver definido, so a partir desses IPs) pode forcar o reinicio de todos
+ADMIN_USUARIO = (os.environ.get("RADEON_ADMIN_USUARIO") or "yRyuu3D").strip().lower()
+ADMIN_IPS = {x.strip() for x in (os.environ.get("RADEON_ADMIN_IPS") or "").split(",") if x.strip()}
 NO_AR_DESDE = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -1320,6 +1341,16 @@ def r_baixar(s, h, m, u):
 @rota("GET", "/api/v1/app/versao")
 def r_app_versao(s, h, m, u):
     return {"sha": pacote.versao()}
+
+
+@rota("GET", "/api/v1/app/comando")
+def r_app_comando(s, h, m, u):
+    return s.comando_app()
+
+
+@rota("POST", "/api/v1/admin/reiniciar", auth="conta")
+def r_admin_reiniciar(s, h, m, u):
+    return s.forcar_reinicio(u, h.ip())
 
 
 @rota("GET", "/api/v1/app/pacote")
