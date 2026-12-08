@@ -418,6 +418,8 @@ class ModoWebhook(unittest.TestCase):
         self.assertEqual([a[0] for a in p["arquivos"]], ["ranking_competitivo.png", "ranking_foco.png", "ranking_faturamento.png"])
         self.assertTrue(all(a[1][:8] == b"\x89PNG\r\n\x1a\n" for a in p["arquivos"]))
         self.assertNotIn("components", p["payload"])
+        self.assertEqual([e["image"]["url"] for e in p["payload"]["embeds"]],
+                         ["attachment://ranking_competitivo.png", "attachment://ranking_foco.png", "attachment://ranking_faturamento.png"])
         self.assertFalse(self.bot.atualizar_painel())          # nada mudou: nao mexe
         self.assertTrue(self.bot.atualizar_painel(forcar=True))
         p = self.rest.pedidos[-1]

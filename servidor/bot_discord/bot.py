@@ -33,6 +33,7 @@ CACHE_SEG = 45
 ARQUIVO = "ranking.png"
 BRT = dt.timezone(dt.timedelta(hours=-3))       # Brasilia (sem horario de verao desde 2019)
 FLAG_EFEMERA = 64
+COR_EMBED = 0xFF1F3D          # vermelho do RADEON na barrinha do embed
 
 
 # ------------------------------------------------------------------ funcoes puras (testaveis sem Discord)
@@ -357,7 +358,8 @@ class BotDiscord:
 
     def mensagem_webhook(self):
         """(payload, arquivos, assinatura): Competitivo (geral) + Foco e Faturamento do mes, numa mensagem so."""
-        arquivos, assins, anexos = [], [], []
+        # cada imagem dentro de um embed proprio: 3 imagens soltas viram mosaico e o Discord corta as pontas
+        arquivos, assins, anexos, embeds = [], ["embeds-v2"], [], []
         for i, aba in enumerate(ORDEM_ABAS):
             per = "total" if aba == "competitivo" else "mes"
             png, assin = self.imagem(aba, per)
@@ -365,9 +367,12 @@ class BotDiscord:
             arquivos.append((nome, png, "image/png"))
             anexos.append({"id": i, "filename": nome})
             assins.append(assin)
+            nome_aba, emoji = ABAS[aba]
+            embeds.append({"color": COR_EMBED, "title": f"{emoji} {nome_aba}" + ("" if aba == "competitivo" else " · este mês"),
+                           "image": {"url": f"attachment://{nome}"}})
         quando = int(self.relogio())
-        payload = {"content": f"🏆 **RADEON · Ranking** · Competitivo, Foco e Faturamento do mês · atualizado <t:{quando}:R>",
-                   "username": "RADEON", "embeds": [], "attachments": anexos, "allowed_mentions": {"parse": []}}
+        payload = {"content": f"🏆 **RADEON · Ranking** · atualizado <t:{quando}:R>",
+                   "username": "RADEON", "embeds": embeds, "attachments": anexos, "allowed_mentions": {"parse": []}}
         return payload, arquivos, hashlib.sha256("|".join(assins).encode()).hexdigest()
 
     def atualizar_painel_webhook(self, forcar=False):
