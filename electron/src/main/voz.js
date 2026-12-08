@@ -37,7 +37,7 @@ const VOZES = {
     ['c9d3da0bdf61417d929dc67966e4befe', 'Narrador grave'],
     ['a4cda660acdf45bea5125cd239095354', 'Sereno']],
 };
-const PADRAO = { ligada: true, fish_key: '', fish_modelo: 's3-pro', genero_voz: 'auto', voz_id: '', frequencia: 'normal',
+const PADRAO = { voz_nome: '', voz_genero: null, ligada: true, fish_key: '', fish_modelo: 's3-pro', genero_voz: 'auto', voz_id: '', frequencia: 'normal',
   ia_key: '', ia_ligada: false };
 
 // ---------------- nome -> genero (igual ao voz.py)
@@ -135,7 +135,10 @@ class Voz {
   }
   /** [id, nome, genero] */
   vozAtual() {
-    if (this.cfg.voz_id) { const [n, g] = nomeDaVoz(this.cfg.voz_id); return [this.cfg.voz_id, n, g]; }
+    if (this.cfg.voz_id) {
+      const [n, g] = nomeDaVoz(this.cfg.voz_id);
+      return [this.cfg.voz_id, g ? n : (this.cfg.voz_nome || n), g || this.cfg.voz_genero || null];
+    }
     const [vid, n] = escolherVoz(this.usuario, this.generoVoz());
     return [vid, n, nomeDaVoz(vid)[1]];
   }
@@ -226,6 +229,46 @@ class Voz {
       realista: this.realista(), ultimoErro: this.ultimoErro, falando: this.falando,
       vozes: Object.entries(VOZES).flatMap(([gg, l]) => l.map(([id, n]) => ({ id, nome: n, genero: gg }))) };
   }
+  /** usa uma voz qualquer da biblioteca do Fish */
+  usarVoz(v) {
+    const id = String((v && v.id) || '');
+    if (!/^[0-9a-f]{32}$/.test(id)) throw new Error('voz inválida');
+    this.cfg.voz_id = id;
+    this.cfg.voz_nome = String(v.nome || 'personalizada').slice(0, 60);
+    this.cfg.voz_genero = v.genero === 'F' || v.genero === 'M' ? v.genero : null;
+    this.salvar();
+  }
 }
 
-module.exports = { Voz, VOZES, generoDoNome, escolherVoz, nomeDaVoz, primeiroNome, pcmParaWav };
+/**
+ * Procura vozes na biblioteca publica do Fish (a mesma do site). idioma: 'pt', 'en', ... ou '' = todos.
+ * Devolve [{id, nome, autor, descricao, tags, genero, usos, curtidas, capa, amostra}]
+ */
+async function buscarVozesFish(busca, idioma = 'pt', pagina = 1) {
+  const p = new URLSearchParams({ page_size: '24', page_number: String(Math.max(1, pagina | 0)), sort_by: 'score' });
+  busca = String(busca || '').trim().slice(0, 80);
+  // sem texto: abre com as vozes oficiais do Fish (as genericas, sem clone de gente famosa)
+  if (busca) p.set('title', busca); else p.set('author_id', 'd8b0991f96b44e489422ca2ddf0bd31d');
+  if (idioma) p.set('language', idioma);
+  let r;
+  try { r = await fetch(`https://api.fish.audio/model?${p}`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(20000) }); }
+  catch (_) { throw new Error('sem conexão com o Fish'); }
+  if (!r.ok) throw new Error(`o Fish respondeu ${r.status}`);
+  const d = await r.json();
+  const itens = (d.items || []).filter((m) => m.type === 'tts' && m.state === 'trained' && !m.dmca_taken_down).map((m) => {
+    const tags = (m.tags || []).map(String);
+    const low = tags.map((t) => t.toLowerCase());
+    const s = (m.samples || [])[0];
+    return {
+      id: m._id, nome: m.title || 'sem nome', autor: (m.author && m.author.nickname) || '', descricao: String(m.description || '').slice(0, 160),
+      tags: tags.filter((t) => !['male', 'female'].includes(t.toLowerCase())).slice(0, 4),
+      genero: low.includes('female') ? 'F' : low.includes('male') ? 'M' : null,
+      idiomas: m.languages || [], usos: m.task_count || 0, curtidas: m.like_count || 0,
+      capa: m.cover_image ? `https://public-platform.r2.fish.audio/${m.cover_image}` : '',
+      amostra: s && /^https:\/\//.test(s.audio || '') ? s.audio : '',
+    };
+  });
+  return { total: d.total || itens.length, itens };
+}
+
+module.exports = { buscarVozesFish, Voz, VOZES, generoDoNome, escolherVoz, nomeDaVoz, primeiroNome, pcmParaWav };

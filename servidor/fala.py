@@ -131,7 +131,7 @@ class Fala:
             raise ErroFala(400, f"Fala grande demais (máximo {MAX_TEXTO} letras).")
         if self.voz_fixa:
             voz_id = self.voz_fixa
-        elif voz_id not in VOZES:
+        elif voz_id not in VOZES and not re.fullmatch(r"[0-9a-f]{32}", voz_id):     # qualquer voz da biblioteca do Fish
             raise ErroFala(400, "Voz desconhecida.")
         k = hashlib.sha1(f"{voz_id}|{self.modelo}|{texto}".encode("utf-8")).hexdigest()
         with self.lock:

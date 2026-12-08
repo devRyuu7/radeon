@@ -57,7 +57,7 @@
         ${linha('Quanto ela fala', 'falas espontâneas', '<div class="segm" id="aj-voz-freq"><button data-v="pouco">Pouco</button><button data-v="normal">Normal</button><button data-v="bastante">Bastante</button></div>')}
         <p class="mudo peq-txt">Voz realista (Fish Audio) já vem no RADEON: funciona com a sua conta, sem chave. Sem internet ela usa a voz do Windows.</p>
         ${linha('Usar IA na conversa', 'sem IA ele responde com os seus dados (grátis)', '<div class="toggle" id="aj-ia-on"></div>')}
-        <div class="aj-bts"><button class="btn peq" id="aj-voz-teste">▶ Testar voz</button>
+        <div class="aj-bts"><button class="btn peq primario" id="aj-voz-busca">🔎 Procurar voz</button><button class="btn peq" id="aj-voz-teste">▶ Testar voz</button>
           <button class="btn peq" id="aj-conversar">◉ Conversar</button><button class="btn peq" id="aj-calar">🔇 Calar</button></div>
         <div class="aj-status" id="aj-voz-st"></div>
       </div>
@@ -115,6 +115,9 @@
     R.$('#aj-ia-on').classList.toggle('on', !!v.cfg.ia_ligada);
     const sel = R.$('#aj-voz-id');
     sel.innerHTML = `<option value="">Automática (${R.esc(v.vozNome)})</option>` + v.vozes.map((x) => `<option value="${x.id}">${x.genero === 'F' ? '♀' : '♂'} ${R.esc(x.nome)}</option>`).join('');
+    if (v.cfg.voz_id && !v.vozes.some((x) => x.id === v.cfg.voz_id)) {
+      sel.insertAdjacentHTML('beforeend', `<option value="${R.esc(v.cfg.voz_id)}">★ ${R.esc(v.vozNome)}</option>`);
+    }
     sel.value = v.cfg.voz_id || '';
     R.$$('#aj-voz-freq button').forEach((b) => b.classList.toggle('on', (v.cfg.frequencia || 'normal') === b.dataset.v));
     st('#aj-voz-st', `${v.realista ? 'voz realista (Fish)' : 'voz do Windows (entre na conta para a realista)'} · ${v.cfg.ia_ligada && v.temIa ? 'IA ligada' : 'conversa offline'}${v.ultimoErro ? ` · último erro: ${v.ultimoErro}` : ''}`,
@@ -125,6 +128,7 @@
   R.$('#aj-ia-on').onclick = () => setVoz('ia_ligada', !R.$('#aj-ia-on').classList.contains('on'));
   R.$('#aj-voz-id').onchange = (e) => setVoz('voz_id', e.target.value);
   R.$$('#aj-voz-freq button').forEach((b) => { b.onclick = () => setVoz('frequencia', b.dataset.v); });
+  R.$('#aj-voz-busca').onclick = () => procurarVoz(pintarVoz);
   R.$('#aj-voz-teste').onclick = () => R.acao('testarVoz').then(() => setTimeout(() => pintarVoz(), 4000));
   R.$('#aj-conversar').onclick = () => R.abrirConversa();
   R.$('#aj-calar').onclick = () => R.acao('calar');
@@ -196,3 +200,74 @@
     r.setProperty('--acc-fundo', `rgba(${x}, ${y}, ${z}, .12)`);
   };
 })();
+
+// ---------------- procurar voz na biblioteca do Fish (igual ao site: pesquisa, ouve a amostra e usa)
+function procurarVoz(aoUsar) {
+  const IDIOMAS = [['pt', 'Português'], ['', 'Todos'], ['en', 'English'], ['es', 'Español'], ['ja', '日本語']];
+  let audio = null, pagina = 1, busca = '', idioma = 'pt', vez = 0;
+  const num = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}K` : String(n));
+  const parar = () => { if (audio) { audio.pause(); audio = null; } R.$$('.vz-play.on').forEach((b) => { b.classList.remove('on'); b.textContent = '▶'; }); };
+  const fecharModal = R.modal(`<h3>Procurar voz</h3><p class="mudo peq-txt">Abre com as vozes oficiais do Fish. Pesquise qualquer nome pra ver a biblioteca inteira; ▶ toca a amostra.</p>
+    <div class="vz-barra"><input type="text" id="vz-q" placeholder="Pesquisar voz… (ex.: jarvis, narrador, locutora)">
+      <select id="vz-lang">${IDIOMAS.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select></div>
+    <div class="vz-lista" id="vz-lista"></div>
+    <div class="bts"><button class="btn peq" id="vz-mais">Carregar mais</button><button class="btn" data-f>Fechar</button></div>`,
+  (cx, fechar) => {
+    cx.classList.add('larga');
+    cx.querySelector('[data-f]').onclick = () => { parar(); fechar(); };
+    const lista = cx.querySelector('#vz-lista');
+    const carregar = async (mais = false) => {
+      const eu = ++vez;
+      pagina = mais ? pagina + 1 : 1;
+      if (!mais) lista.innerHTML = '<p class="mudo carregando"><b>procurando vozes…</b></p>';
+      try {
+        const r = await R.acao('buscarVozes', busca, idioma, pagina);
+        if (eu !== vez) return;
+        if (!mais) lista.innerHTML = '';
+        if (!r.itens.length && !mais) lista.innerHTML = '<p class="mudo">Nenhuma voz achada. Tente outra palavra ou "Todos" os idiomas.</p>';
+        lista.insertAdjacentHTML('beforeend', r.itens.map((v) => `
+          <div class="vz-item" data-id="${R.esc(v.id)}">
+            <div class="vz-capa" style="${v.capa ? `background-image:url('${R.esc(v.capa)}')` : ''}"></div>
+            <div class="vz-txt"><b>${R.esc(v.nome)}</b> <small>· ${R.esc(v.autor)}</small>
+              <div class="vz-desc">${R.esc(v.descricao)}</div>
+              <div class="vz-tags">${v.genero ? `<span>${v.genero === 'F' ? 'Feminino' : 'Masculino'}</span>` : ''}${v.tags.map((t) => `<span>${R.esc(t)}</span>`).join('')}</div>
+              <div class="vz-num">▮ ${num(v.usos)} · ♡ ${num(v.curtidas)}</div></div>
+            <div class="vz-bts">${v.amostra ? `<button class="btn peq vz-play" title="Ouvir amostra">▶</button>` : ''}<button class="btn peq primario vz-usar">Usar</button></div>
+          </div>`).join(''));
+        r.itens.forEach((v) => {
+          const el = lista.querySelector(`.vz-item[data-id="${v.id}"]:not([data-ok])`);
+          if (!el) return;
+          el.dataset.ok = '1';
+          const play = el.querySelector('.vz-play');
+          if (play) play.onclick = () => {
+            const tocando = play.classList.contains('on');
+            parar();
+            if (tocando) return;
+            audio = new Audio(v.amostra); audio.volume = 0.9;
+            audio.play().catch(() => R.aviso('Amostra', 'Não consegui tocar a amostra.', 'aviso'));
+            audio.onended = parar;
+            play.classList.add('on'); play.textContent = '■';
+          };
+          el.querySelector('.vz-usar').onclick = async () => {
+            parar();
+            try {
+              const info = await R.acao('usarVoz', { id: v.id, nome: v.nome, genero: v.genero });
+              fechar(); aoUsar && aoUsar(info);
+              R.aviso('Voz trocada', `Agora a voz é “${v.nome}”.`, 'ok');
+              R.acao('testarVoz');
+            } catch (e) { R.erro(e); }
+          };
+        });
+        cx.querySelector('#vz-mais').style.display = r.itens.length >= 20 ? '' : 'none';
+      } catch (e) { if (eu === vez) lista.innerHTML = `<p class="mudo">${R.esc(e.message)}</p>`; }
+    };
+    let t = null;
+    const q = cx.querySelector('#vz-q');
+    q.oninput = () => { clearTimeout(t); t = setTimeout(() => { busca = q.value; carregar(); }, 350); };
+    cx.querySelector('#vz-lang').onchange = (e) => { idioma = e.target.value; carregar(); };
+    cx.querySelector('#vz-mais').onclick = () => carregar(true);
+    q.focus();
+    carregar();
+  });
+  return fecharModal;
+}

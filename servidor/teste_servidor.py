@@ -433,6 +433,8 @@ class ServidorNaTurso(Servidor):
             self.assertEqual(wav[:4], b"RIFF")
             self.req("POST", "/api/v1/eu/voz", {"texto": "Bora trabalhar!", "voz": voz}, token=tok)
             self.assertEqual(len(chamadas), 1)                    # a segunda veio do cache
+            # qualquer voz da biblioteca do Fish (id de 32 hex) vale
+            self.assertEqual(self.req("POST", "/api/v1/eu/voz", {"texto": "oi", "voz": "cd" * 16}, token=tok)[0], 200)
             uid = self.serv._usuario_por_nome("voz_3d")["id"]
             self.serv.fala.uso[uid] = [time.time()] * fala.POR_HORA
             self.assertEqual(self.req("POST", "/api/v1/eu/voz", {"texto": "outra", "voz": voz}, token=tok)[0], 429)

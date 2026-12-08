@@ -694,3 +694,21 @@ svg.ic { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke
 .festa-emb { display: flex; justify-content: center; margin-bottom: 6px; animation: festa-emb .9s cubic-bezier(.2,1.6,.4,1) both; }
 @keyframes festa-emb { from { transform: scale(.2) rotate(-20deg); opacity: 0; } to { transform: none; opacity: 1; } }
 .festa.elo { background: radial-gradient(circle at center, color-mix(in srgb, var(--ec, #ff6a1a) 30%, transparent), transparent 62%); }
+
+/* ---------------- procurar voz (biblioteca do Fish) */
+.vz-barra { display: flex; gap: 8px; margin-bottom: 12px; }
+.vz-barra input { flex: 1; }
+.vz-barra select { width: 140px; }
+.vz-lista { max-height: 52vh; overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-right: 4px; }
+.vz-item { display: flex; gap: 10px; align-items: flex-start; background: var(--card2, #202023); border: 1px solid var(--borda, #2a2a2f); padding: 10px; border-radius: 12px; min-width: 0; }
+.vz-item:hover { border-color: var(--linha, #34343a); }
+.vz-capa { flex: none; width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(135deg, #ff4417, #6b2cff) center / cover; }
+.vz-txt { flex: 1; min-width: 0; }
+.vz-txt b { font: 700 13px var(--f-tit); }
+.vz-txt small { color: var(--mudo); font-size: 11px; }
+.vz-desc { color: var(--mudo); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.vz-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.vz-tags span { font-size: 10px; padding: 1px 7px; border: 1px solid var(--linha, #34343a); border-radius: 999px; color: var(--txt); }
+.vz-num { color: var(--mudo); font-size: 10px; margin-top: 5px; }
+.vz-bts { display: flex; flex-direction: column; gap: 5px; flex: none; }
+.vz-play.on { border-color: var(--acc); color: var(--acc); }

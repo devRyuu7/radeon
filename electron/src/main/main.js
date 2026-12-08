@@ -441,6 +441,8 @@ const ACOES = {
   },
   // voz e conversa
   vozInfo: () => voz.info(),
+  buscarVozes: (busca, idioma, pagina) => require('./voz').buscarVozesFish(busca, idioma, pagina),
+  usarVoz: (v) => { voz.usarVoz(v); voz.calar(); return voz.info(); },
   setVoz: (k, v) => {
     if (!['ligada', 'genero_voz', 'voz_id', 'frequencia', 'ia_ligada', 'fish_modelo'].includes(k)) throw new Error('ajuste desconhecido');
     voz.cfg[k] = v; voz.salvar();
