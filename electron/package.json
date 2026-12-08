@@ -36,15 +36,15 @@
     ],
     "extraResources": [
       {
-        "from": "../comissoes_addon.py",
+        "from": "../addon/comissoes_addon.py",
         "to": "addon/comissoes_addon.py"
       },
       {
-        "from": "../LEIA-ME.md",
+        "from": "../docs/LEIA-ME.md",
         "to": "docs/LEIA-ME.md"
       },
       {
-        "from": "../N8N.md",
+        "from": "../docs/N8N.md",
         "to": "docs/N8N.md"
       }
     ],

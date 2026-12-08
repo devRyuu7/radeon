@@ -17,7 +17,11 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # nunca entra no pacote: dados do servidor, git, ambientes, caches e qualquer coisa com cara de segredo
 PASTAS_FORA = {".git", ".github", ".venv", "venv", "env", "node_modules", "__pycache__", ".pytest_cache",
                "_versao_anterior", "_atualizando", "voz_cache", "saida", "build", "dist"}
-CAMINHOS_FORA = ("servidor/dados/", "empacotar/saida/")
+CAMINHOS_FORA = ("servidor/dados/",)
+
+# o atualizador antigo (app.py/RADEON.pyw) e o do Electron esperam esses arquivos na raiz do zip,
+# mas aqui no repositorio eles moraram pra pastas proprias: achata de volta na hora de empacotar
+ACHATAR_PREFIXOS = ("legacy/", "addon/")
 ARQUIVOS_FORA = {"dados.json", "config.json", "conta.json", "voz.json", "memoria.json", "projetos.json",
                  "erro.log", ".radeon_versao.json", ".env"}
 EXTENSOES_FORA = (".pyc", ".pyo", ".db", ".db-journal", ".db-wal", ".sqlite", ".log", ".tmp", ".zip", ".exe",
@@ -67,7 +71,12 @@ def montar_zip(raiz=RAIZ, sha=None):
                     rel = os.path.relpath(full, raiz).replace("\\", "/")
                     if fora(rel) or not os.path.isfile(full):
                         continue
-                    z.write(full, topo + rel)
+                    rel_no_zip = rel
+                    for prefixo in ACHATAR_PREFIXOS:
+                        if rel_no_zip.startswith(prefixo):
+                            rel_no_zip = rel_no_zip[len(prefixo):]
+                            break
+                    z.write(full, topo + rel_no_zip)
         dados = buf.getvalue()
         _cache.clear()
         _cache[chave] = dados

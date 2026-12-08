@@ -310,7 +310,7 @@ def reiniciar_servidor_local(pasta=PASTA):
     """Se o codigo do servidor mudou, fecha o servidor deste PC (o app liga de novo com o codigo novo)."""
     if os.name != "nt":
         return
-    script = os.path.join(pasta, "servidor", "rank_server.py").replace("'", "''")
+    script = os.path.join(pasta, "..", "servidor", "rank_server.py").replace("'", "''")
     cmd = ("Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.Contains('"
            + script + "') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }")
     try:

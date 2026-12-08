@@ -1,0 +1,25 @@
+'use strict';
+
+const MOEDAS = ['BRL', 'USD', 'ROBUX'];
+const MOEDA_TXT = { BRL: 'R$', USD: 'US$', ROBUX: 'Robux' };
+const TAXAS_BRL = { BRL: 1.0, USD: 5.40, ROBUX: 0.0189 };
+const TIPOS = ['modelo', 'rig', 'textura', 'render', 'animação', 'cenário', 'personagem', 'outro'];
+const MODOS = ['perguntar', 'auto', 'ignorar'];
+
+const DEFAULT_CFG = {
+  overlay_pos: null, overlay_visivel: true, janela_pos: null,
+  ocio_seg: 120, exigir_processo_blender: true, meta_minima_h: 0.0, horas_max_dia: 8.0,
+  dias_trabalho: [0, 1, 2, 3, 4, 5],          // 0 = segunda ... 6 = domingo
+  pasta_eventos: '', pasta_entregas: '',
+  ao_renderizar: 'perguntar', ao_exportar: 'perguntar', ao_entregar_pasta: 'auto',
+  notificacao_windows: true, sons: true, volume_sons: 'médio',
+  webhook_url: '', discord_ao_concluir: true, n8n_url: '', n8n_segredo: '',
+  taxas_brl: { ...TAXAS_BRL },
+  vigiar_procrastinacao: true, procrastinacao_min: 3, apps_liberados: 'discord', apps_trabalho_extra: '',
+  x_minimiza: false, avisar_amigo_online: true,
+  discord_presence: true, discord_procrastinacao: true, discord_mostrar_projeto: true, discord_app_id: '',
+  presenca_modo: 'auto', mostrar_atividade: true, compartilhar_tela: false,
+  tema_cor: '', fundo_imagem: '', fundo_modo: 'banner', fundo_intensidade: 35, janela_opacidade: 100,
+};
+
+module.exports = { MOEDAS, MOEDA_TXT, TAXAS_BRL, TIPOS, MODOS, DEFAULT_CFG };

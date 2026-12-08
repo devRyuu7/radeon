@@ -182,7 +182,7 @@ class Carregamento:
             q.put(("etapa", 1, "rodando", ""))
             if rc.servidor_local(serv):
                 texto("Ligando o servidor do ranking…")
-                rc.garantir_servidor(serv, os.path.join(PASTA, "servidor"))
+                rc.garantir_servidor(serv, os.path.join(PASTA, "..", "servidor"))
                 ok = rc.servidor_responde(serv, 3)
             else:
                 texto("Conectando ao ranking online…")

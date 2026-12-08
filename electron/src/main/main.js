@@ -1,13 +1,13 @@
 // RADEON (Electron) — processo principal: janela, bandeja, atalho global, loops do motor e ponte com a interface.
 'use strict';
 
-const { app, BrowserWindow, ipcMain, Tray, Menu, globalShortcut, powerMonitor, Notification, shell, dialog,
-  nativeImage, clipboard } = require('electron');
-const crypto = require('crypto');
+const { app, BrowserWindow, ipcMain, Tray, Menu, globalShortcut, powerMonitor, Notification, shell,
+  nativeImage } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const win = require('./win');
 const core = require('./core');
+const { criarAcoes } = require('./acoes');
 const { Motor } = require('./motor');
 const { criarSocial } = require('./social');
 const { criarMini } = require('./mini');
@@ -26,11 +26,12 @@ const PASTA_EVENTOS_BASE = path.dirname(core.defaultEventsDir());
 const SINAL_MOSTRAR = path.join(PASTA_EVENTOS_BASE, 'mostrar.sinal');
 const BLENDER_STATUS = path.join(PASTA_EVENTOS_BASE, 'blender_status.json');
 const APP_INFO = path.join(PASTA_EVENTOS_BASE, 'radeon_app.json');
-const PASTA_ADDON = app.isPackaged ? path.join(process.resourcesPath, 'addon') : path.join(RAIZ, '..');
+const PASTA_ADDON = app.isPackaged ? path.join(process.resourcesPath, 'addon') : path.join(RAIZ, '..', 'addon');
 const ADDON_SRC = path.join(PASTA_ADDON, 'comissoes_addon.py');
-const DOCS = app.isPackaged ? path.join(process.resourcesPath, 'docs') : path.join(RAIZ, '..');
+const DOCS = app.isPackaged ? path.join(process.resourcesPath, 'docs') : path.join(RAIZ, '..', 'docs');
 function cfgAtualizacao() {
-  for (const p of [path.join(RAIZ, 'atualizacao.json'), path.join(RAIZ, '..', 'atualizacao.json')]) {
+  for (const p of [path.join(RAIZ, 'atualizacao.json'), path.join(RAIZ, '..', 'atualizacao.json'),
+    path.join(RAIZ, '..', 'legacy', 'atualizacao.json')]) {
     try { return JSON.parse(fs.readFileSync(p, 'utf-8')); } catch (_) { /* proximo */ }
   }
   return { servidor: 'https://radeon-ranking.onrender.com', discord_app_id: '1579534725070987444', verificar_a_cada_min: 30 };
@@ -469,156 +470,23 @@ function iniciarLoops() {
   loops.push(setInterval(() => { dadosSujos = true; }, 15000));     // tempos da fila andando
 }
 
-// ---------------- acoes que a interface pode pedir
-const ACOES = {
-  // janela / sistema
-  abrirPainel: () => mostrar(),
-  abrirConversa: () => abrirConversa(),
-  reiniciar: () => { app.relaunch(); saindo = true; app.quit(); },
-  copiar: (t) => { clipboard.writeText(String(t || '')); return true; },
-  abrirDoc: (nome) => { if (['LEIA-ME.md', 'N8N.md'].includes(nome)) return shell.openPath(path.join(DOCS, nome)); return ''; },
-  testarPopup: () => { mini.popup('Pop-up do RADEON funcionando', 'É assim que os avisos aparecem no canto da tela.', 'info', { seg: 8 }); return true; },
-  escolherImagem: async () => {
-    const r = await dialog.showOpenDialog(janela, { properties: ['openFile'], filters: [{ name: 'Imagens', extensions: ['png', 'jpg', 'jpeg', 'jfif', 'webp', 'gif', 'bmp', 'avif', 'svg', 'ico', 'apng'] }, { name: 'Todos os arquivos', extensions: ['*'] }] });
-    if (r.canceled) return '';
-    const dest = path.join(motor.pasta, `fundo${path.extname(r.filePaths[0]).toLowerCase()}`);
-    for (const f of fs.readdirSync(motor.pasta)) if (/^fundo\.\w+$/.test(f)) { try { fs.unlinkSync(path.join(motor.pasta, f)); } catch (_) { /* ok */ } }
-    fs.copyFileSync(r.filePaths[0], dest);
-    motor.setCfg('fundo_imagem', dest);
-    return dest;
-  },
-  imagemFundo: () => {
-    const p = motor.cfg.fundo_imagem;
-    if (!p || !fs.existsSync(p)) return '';
-    const ext = path.extname(p).slice(1).toLowerCase();
-    const mime = { jpg: 'jpeg', jfif: 'jpeg', svg: 'svg+xml', ico: 'x-icon', apng: 'apng' }[ext] || ext;
-    return `data:image/${mime};base64,${fs.readFileSync(p).toString('base64')}`;
-  },
-  setOpacidade: (v) => { v = Math.max(60, Math.min(100, Number(v) || 100)); motor.setCfg('janela_opacidade', v); janela.setOpacity(v / 100); return v; },
-  // n8n e Discord
-  salvarN8n: (url) => {
-    url = String(url || '').trim();
-    if (url && !core.validN8n(url)) throw new Error('Isso não parece a URL de um Webhook do n8n (http:// ou https://).');
-    motor.cfg.n8n_url = url;
-    if (url && !motor.cfg.n8n_segredo) motor.cfg.n8n_segredo = `rdn_${crypto.randomBytes(18).toString('base64url')}`;
-    motor.salvarCfg();
-    return { url, temSegredo: !!motor.cfg.n8n_segredo };
-  },
-  copiarSegredoN8n: () => {
-    if (!motor.cfg.n8n_segredo) throw new Error('o segredo é criado quando você salva a URL');
-    clipboard.writeText(motor.cfg.n8n_segredo);
-    return 'segredo copiado (cabeçalho X-RADEON-Segredo)';
-  },
-  resumoDiscord: () => {
-    const url = motor.cfg.webhook_url;
-    if (!core.validWebhook(url)) throw new Error('Configure o webhook do Discord em AJUSTES.');
-    const m = motor.metas;
-    const s = core.resumoHistorico(motor.store, motor.cfg.taxas_brl);
-    return core.sendWebhook(url, '📊 Resumo — RADEON', [['Hoje', `${core.fmtHm(motor.store.dia().total)} / meta ${core.fmtHm(m.meta)}`],
-      ['Sequência', `${motor.streak} dias`], ['Na fila', String(motor.store.fila().length)], ['Atual', core.labelOf(motor.store.atual(), 60)],
-      ['Entregues', String(s.qtd)], ['R$/hora médio', s.rph ? core.fmtMoney(s.rph) : '—']]);
-  },
-  discordInfo: () => {
-    const cid = String(motor.cfg.discord_app_id || ATT.discord_app_id || '');
-    if (!/^\d+$/.test(cid)) return { txt: 'falta o Application ID do app RADEON no Discord', cor: 'laranja' };
-    if (!motor.cfg.discord_presence) return { txt: 'desligado', cor: '' };
-    if (!discord) return { txt: 'ligando…', cor: '' };
-    const i = discord.info();
-    return ({ conectado: { txt: `conectado${i.usuario ? ` como ${i.usuario}` : ''} · aparece no seu perfil`, cor: 'verde' },
-      sem_discord: { txt: 'Discord fechado: liga sozinho quando você abrir', cor: '' },
-      erro: { txt: i.erro, cor: 'acc' } })[i.estado] || { txt: 'conectando…', cor: '' };
-  },
-  // voz e conversa
-  vozInfo: () => voz.info(),
-  buscarVozes: (busca, idioma, pagina) => require('./voz').buscarVozesFish(busca, idioma, pagina),
-  usarVoz: (v) => { voz.usarVoz(v); voz.calar(); return voz.info(); },
-  setVoz: (k, v) => {
-    if (!['ligada', 'genero_voz', 'voz_id', 'frequencia', 'ia_ligada', 'fish_modelo'].includes(k)) throw new Error('ajuste desconhecido');
-    voz.cfg[k] = v; voz.salvar();
-    if (k === 'ligada' && !v) voz.calar();
-    return voz.info();
-  },
-  salvarChaveIa: (k) => {
-    k = String(k || '').trim();
-    if (k && !/^(sk-ant-|vck_)/.test(k)) throw new Error('isso não parece uma chave do Claude (sk-ant-…) nem do Vercel AI Gateway (vck_…)');
-    voz.cfg.ia_key = k; voz.cfg.ia_ligada = !!k; voz.salvar();
-    return voz.info();
-  },
-  testarVoz: () => { voz.calar(); const n = comp.nome; voz.falar(`Oi${n ? `, ${n}` : ''}! Essa é a minha voz. Bora trabalhar?`, true); return true; },
-  calar: () => { voz.calar(); return true; },
-  vozAcabou: (gen) => { const fn = tocando.get(gen); if (fn) fn(); return true; },
-  conversaAberta: (v) => { conversaAberta = !!v; return true; },
-  conversaHistorico: () => comp.historico(),
-  conversar: (texto) => comp.responder(texto),
-  // add-on
-  instalarAddon: () => instalarAddon(),
-  setupInstalar: () => setupInstalar(),
-  setupConferir: () => setupEstado(),
-  removerAddon: () => instalador.remover(),
-  addonStatus: () => addonStatus(),
-  // overlay e atualizacao
-  verificarAtualizacao: () => conferirAtualizacao(true),
-  forcarReinicioTodos: () => social.forcarReinicioTodos(),
-  trocarSenhaAdmin: (usuario, senha) => social.trocarSenhaAdmin(usuario, senha),
-  versaoApp: () => ({ versao: app.getVersion(), sha: atualizador ? atualizador.versaoLocal() : '', empacotado: app.isPackaged }),
-  // tela ao vivo
-  abrirMinhaSala: () => social.abrirMinhaSala(false),
-  adicionarRapido: (t) => motor.adicionarRapido(t),
-  steamInfo: () => steamInfo(),
-  competitivo: () => ({ ...competitivo.calcular(motor.store), elos: competitivo.ELOS, rr_div: competitivo.RR_DIV, rr_topo: competitivo.RR_TOPO }),
-  steamUsar: (conta, mostrar) => steamUsar(conta, mostrar),
-  steamTirar: () => steamTirar(),
-  previaRapida: (t) => { try { return core.parseQuick(t); } catch (e) { return { erro: e.message }; } },
-  adicionar: (campos) => motor.adicionar(normalizar(campos)),
-  // comissao que ja foi feita antes do RADEON: entra direto no historico (e no ranking daquele mes)
-  adicionarPassada: (campos) => {
-    const c = normalizar(campos);
-    const dia = core.fromIso(String(c.concluido || '').slice(0, 10)) || core.fromIso(core.parseDate(String(c.concluido || '')) || '');
-    if (!dia) throw new Error('Data de entrega inválida.');
-    if (dia > core.today()) throw new Error('A data de entrega não pode ser no futuro.');
-    if (!String(c.cliente || '').trim() && !String(c.descricao || '').trim()) throw new Error('Coloque o cliente ou o que foi feito.');
-    const horas = Math.max(0, Number(c.horas) || 0);
-    delete c.horas;
-    const nova = motor.adicionar({ ...c, status: 'feito', concluido: `${core.isoDate(dia)}T12:00:00`, origem: 'anterior',
-      segundos: Math.round(horas * 3600) }, 'comissão anterior');
-    if (social) setTimeout(() => social.enviarStats(), 1500);
-    return nova;
-  },
-  editar: (cid, campos) => motor.editar(cid, normalizar(campos)),
-  remover: (cid) => motor.remover(cid),
-  reordenar: (ids) => motor.reordenar(ids),
-  mover: (cid, d) => motor.mover(cid, d),
-  trabalharEm: (cid) => motor.trabalharEm(cid),
-  pular: () => motor.pular(),
-  pausar: () => motor.alternarPausa(),
-  concluir: (cid, origem) => !!motor.concluir(cid, origem || 'manual'),
-  concluirAtual: () => !!motor.concluirAtual('manual'),
-  desfazer: () => motor.desfazer(),
-  reabrir: (cid) => motor.reabrir(cid),
-  setCfg: (k, v) => { if (k in core.DEFAULT_CFG) motor.setCfg(k, v); return motor.cfg; },
-  dados: () => motor.dados(),
-  escolherPasta: async () => {
-    const r = await dialog.showOpenDialog(janela, { properties: ['openDirectory'] });
-    return r.canceled ? '' : r.filePaths[0];
-  },
-  abrirPasta: (p) => shell.openPath(p || motor.pasta),
-  abrirLink: (u) => { if (/^https?:\/\//.test(u)) shell.openExternal(u); },
-  testarWebhook: () => core.validWebhook(motor.cfg.webhook_url)
-    ? core.sendWebhook(motor.cfg.webhook_url, '🔔 Teste do RADEON', [['Status', 'funcionando']]) : 'webhook inválido',
-  testarN8n: () => core.validN8n(motor.cfg.n8n_url)
-    ? core.sendN8n(motor.cfg.n8n_url, 'teste', { msg: 'teste do RADEON' }, motor.cfg.n8n_segredo) : 'URL inválida',
+// ---------------- acoes que a interface pode pedir (tabela em acoes.js; aqui so o contexto mutavel)
+const ctx = {
+  get janela() { return janela; },
+  get motor() { return motor; },
+  get social() { return social; },
+  get mini() { return mini; },
+  get discord() { return discord; },
+  get voz() { return voz; },
+  get comp() { return comp; },
+  get atualizador() { return atualizador; },
+  tocando, DOCS, ATT,
+  mostrar, abrirConversa, instalarAddon, setupInstalar, setupEstado, addonStatus,
+  conferirAtualizacao, steamInfo, steamUsar, steamTirar,
   sair: () => { saindo = true; app.quit(); },
+  setConversaAberta: (v) => { conversaAberta = v; },
 };
-
-function normalizar(c) {
-  const out = { ...c };
-  if ('valor' in out) out.valor = typeof out.valor === 'number' ? out.valor : core.parseMoney(String(out.valor));
-  if ('horas_est' in out) out.horas_est = typeof out.horas_est === 'number' ? out.horas_est : core.parseHours(String(out.horas_est));
-  if ('prazo' in out && out.prazo && !core.fromIso(out.prazo)) out.prazo = core.parseDate(out.prazo);
-  if ('segundos' in out) out.segundos = Math.max(0, Number(out.segundos) || 0);
-  if (!out.apelido && out.descricao) out.apelido = core.norm(String(out.descricao).split(/\s+/)[0]).replace(/[^a-z0-9]/g, '');
-  return out;
-}
+const ACOES = criarAcoes(ctx);
 
 ipcMain.handle('acao', async (_e, nome, ...args) => {
   const fn = ACOES[nome];

@@ -39,7 +39,7 @@ DATA_DIR = os.environ.get("C3D_DATA_DIR") or BASE_DIR
 DATA_FILE = os.path.join(DATA_DIR, "dados.json")
 CONFIG_FILE = os.path.join(DATA_DIR, "config.json")
 ERROR_LOG = os.path.join(DATA_DIR, "erro.log")
-ADDON_FILE = os.path.join(BASE_DIR, "comissoes_addon.py")
+ADDON_FILE = os.path.join(BASE_DIR, "..", "addon", "comissoes_addon.py")
 
 HOTKEY = (0x11, 0x12, 0x10, 0x43)       # Ctrl + Alt + Shift + C
 HOTKEY_TXT = "Ctrl+Alt+Shift+C"
@@ -1169,7 +1169,7 @@ class App:
         self.rank_panel = None                             # aba Ranking (montada na 1a vez que abre)
         self.perfil_panel = None                           # aba Perfil (idem, mesma classe em modo "perfil")
         self.amigos_panel = None                           # aba Amigos (idem)
-        self.servidor_dir = os.path.join(BASE_DIR, "servidor")
+        self.servidor_dir = os.path.join(BASE_DIR, "..", "servidor")
         self.gate = None                                   # tela de login (cobre o app ate entrar)
         self.popups = popup.Popups(self, sys.modules[__name__])   # avisos no canto da tela
         self.data_dir = DATA_DIR
@@ -2765,7 +2765,7 @@ class App:
         r.pack(fill="x", pady=(8, 0))
         pill(r, "Testar", self.test_n8n, size=8, padx=10).pack(side="left")
         pill(r, "Copiar segredo", self.copy_n8n_secret, size=8, padx=10).pack(side="left", padx=(6, 0))
-        pill(r, "Guia do n8n", lambda: winapi.open_in_explorer(os.path.join(BASE_DIR, "N8N.md")), size=8,
+        pill(r, "Guia do n8n", lambda: winapi.open_in_explorer(os.path.join(BASE_DIR, "..", "docs", "N8N.md")), size=8,
              padx=10).pack(side="left", padx=(6, 0))
         self.n8n_status = tk.Label(c, text="", bg=CARD, fg=MUTED, font=(MONO, 8), anchor="w", justify="left",
                                    wraplength=380)
@@ -2825,7 +2825,7 @@ class App:
         r.pack(fill="x", pady=(10, 0))
         pill(r, "⚡ Instalar no Blender", self.install_addon, "primary", size=9).pack(side="left")
         pill(r, "Remover", self.uninstall_addon, size=8, padx=10).pack(side="left", padx=(8, 0))
-        pill(r, "LEIA-ME", lambda: winapi.open_in_explorer(os.path.join(BASE_DIR, "LEIA-ME.md")), size=8,
+        pill(r, "LEIA-ME", lambda: winapi.open_in_explorer(os.path.join(BASE_DIR, "..", "docs", "LEIA-ME.md")), size=8,
              padx=10).pack(side="right")
         self.addon_status = tk.Label(c, text="", bg=CARD, fg=MUTED, font=(FONT, 8), wraplength=380, justify="left",
                                      anchor="w")

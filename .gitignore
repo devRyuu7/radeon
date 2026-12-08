@@ -22,10 +22,9 @@ servidor/dados/
 _versao_anterior/
 _atualizando/
 
-# Build do instalador (gerado por empacotar/build.py)
+# Build do instalador
 build/
 dist/
-empacotar/saida/
 *.spec
 _radeon_*.zip
 
