@@ -30,7 +30,8 @@ class Servidor(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp()
         cls.discord = []
-        roblox = {"builderman": {"id": 156, "usuario": "builderman", "nome": "Builder"}}
+        roblox = {"builderman": {"id": 156, "usuario": "builderman", "nome": "Builder"},
+                  "rbx_dono": {"id": 777, "usuario": "rbx_dono", "nome": "Dono"}}
         cls.serv = rs.Servico(os.path.join(cls.tmp, "r.db"),
                               roblox_buscar_fn=lambda n: roblox.get(n.lower()),
                               roblox_foto_fn=lambda i: PNG_1PX,
@@ -296,6 +297,32 @@ class Servidor(unittest.TestCase):
         # excluir conta apaga as amizades
         self.assertEqual(self.req("DELETE", "/api/v1/eu", {"senha": "segredo1"}, token=b)[0], 200)
         self.assertEqual(self.req("GET", "/api/v1/eu/amigos", token=a)[1]["amigos"], [])
+
+    def test_20_cada_dado_tem_um_dono(self):
+        a, b = self.conta("dono_a3d"), self.conta("dono_b3d")
+        # nome de exibicao: o mesmo nome (sem acento, maiuscula ou simbolo) nao pode ir para outra conta
+        self.assertEqual(self.req("PATCH", "/api/v1/eu", {"nome": "Mestre do Blender"}, token=a)[0], 200)
+        st, r = self.req("PATCH", "/api/v1/eu", {"nome": "mestre do blendér!"}, token=b)
+        self.assertEqual(st, 409, r)
+        self.assertIn("@dono_a3d", r["erro"] if "erro" in r else json.dumps(r, ensure_ascii=False))
+        self.assertEqual(self.req("PATCH", "/api/v1/eu", {"nome": "Dono_A3D"}, token=b)[0], 409)     # o @ de outra pessoa
+        self.assertEqual(self.req("POST", "/api/v1/contas", {"usuario": "copiao3d", "senha": "segredo1",
+                                                              "nome": "Mestre do Blender"})[0], 409)
+        self.assertEqual(self.req("PATCH", "/api/v1/eu", {"nome": "Mestre do Blender"}, token=a)[0], 200)   # o dono pode
+        self.assertEqual(self.req("PATCH", "/api/v1/eu", {"nome": "Outro Nome"}, token=a)[0], 200)        # trocou: libera
+        self.assertEqual(self.req("PATCH", "/api/v1/eu", {"nome": "Mestre do Blender"}, token=b)[0], 200)
+        # Roblox: a mesma conta do Roblox so em um perfil
+        self.assertEqual(self.req("PATCH", "/api/v1/eu", {"roblox": "rbx_dono"}, token=a)[0], 200)
+        self.assertEqual(self.req("PATCH", "/api/v1/eu", {"roblox": "RBX_DONO"}, token=b)[0], 409)
+        self.assertEqual(self.req("PATCH", "/api/v1/eu", {"roblox": ""}, token=a)[0], 200)
+        self.assertEqual(self.req("PATCH", "/api/v1/eu", {"roblox": "rbx_dono"}, token=b)[0], 200)
+        self.req("PATCH", "/api/v1/eu", {"roblox": ""}, token=b)
+        # Steam: a mesma conta da Steam so em um perfil (o servidor guarda so um hash dela)
+        self.assertEqual(self.req("PATCH", "/api/v1/eu", {"blender_steam_min": 60, "steam_conta": "123456"}, token=a)[0], 200)
+        self.assertEqual(self.req("PATCH", "/api/v1/eu", {"blender_steam_min": 60, "steam_conta": "123456"}, token=b)[0], 409)
+        self.assertEqual(self.req("PATCH", "/api/v1/eu", {"blender_steam_min": 60, "steam_conta": "abc"}, token=b)[0], 400)
+        self.assertEqual(self.req("PATCH", "/api/v1/eu", {"blender_steam_min": None}, token=a)[0], 200)
+        self.assertEqual(self.req("PATCH", "/api/v1/eu", {"blender_steam_min": 60, "steam_conta": "123456"}, token=b)[0], 200)
 
 
 class TursoFalsa:

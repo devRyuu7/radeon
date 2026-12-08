@@ -22,6 +22,7 @@ import sqlite3
 import sys
 import threading
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -119,6 +120,10 @@ CREATE TABLE IF NOT EXISTS capas(
 CREATE TABLE IF NOT EXISTS competitivo(
   usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
   rr INTEGER NOT NULL DEFAULT 0, partidas INTEGER NOT NULL DEFAULT 0, em TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS donos(
+  tipo TEXT NOT NULL, chave TEXT NOT NULL,
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, em TEXT NOT NULL,
+  PRIMARY KEY(tipo, chave));
 CREATE TABLE IF NOT EXISTS steam(
   usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
   blender_min INTEGER NOT NULL DEFAULT 0, em TEXT NOT NULL);
@@ -223,6 +228,7 @@ class Servico:
         self.lock = threading.RLock()
         self.db = banco.abrir(arquivo_db)
         self.db.executescript(SCHEMA)
+        self._preencher_donos()
         self.falhas = {}          # ip -> [tempos de login errado]
         self.salas = {}           # usuario_id -> link da sala no Crystal (cache do banco)
         self.correio = correio.Correio()   # main() liga com o Gmail (SMTP_USUARIO / SMTP_SENHA)
@@ -335,15 +341,17 @@ class Servico:
             if not correio.email_valido(email):
                 raise ApiErro(400, "E-mail inválido.")
             self._email_livre(email)
+        nome = str(body.get("nome") or usuario).strip()[:40]
+        self._checar_dono("nome", self.chave_nome(nome), None)
         self._checar_limite(ip)
         sal = secrets.token_bytes(16)
-        nome = str(body.get("nome") or usuario).strip()[:40]
         try:
             self._q("INSERT INTO usuarios(usuario, senha_hash, sal, nome, criado) VALUES(?,?,?,?,?)",
                     (usuario, hash_senha(senha, sal), sal, nome, agora()))
         except sqlite3.IntegrityError:
             raise ApiErro(409, "Esse nome de usuário já existe.")
         u = self._usuario_por_nome(usuario)
+        self._registrar_dono("nome", self.chave_nome(nome), u["id"])
         res = {"token": self._novo_token(u["id"], "sessao", "app")}
         if email:
             self._q("INSERT OR REPLACE INTO emails(usuario_id, email, verificado, dois_fatores) VALUES(?,?,0,1)",
@@ -382,6 +390,54 @@ class Servico:
     # ---- e-mail da conta, codigos e recuperacao de senha
     def _email_de(self, uid):
         return self._q("SELECT * FROM emails WHERE usuario_id=?", (uid,), um=True)
+
+    # ---------------- donos: o mesmo dado nao pode ficar em duas contas
+    ROTULO_DONO = {"nome": "Esse nome", "roblox": "Essa conta do Roblox", "steam": "Essa conta da Steam"}
+
+    @staticmethod
+    def chave_nome(nome):
+        """'Bruno', 'bruno.', 'BRUNÔ' -> 'bruno' (sem acento, sem simbolo, minusculo)."""
+        s = unicodedata.normalize("NFKD", str(nome or "")).encode("ascii", "ignore").decode().lower()
+        return re.sub(r"[^a-z0-9]", "", s)
+
+    @staticmethod
+    def chave_steam(conta):
+        return hashlib.sha256(f"radeon-steam:{conta}".encode()).hexdigest()
+
+    def _dono(self, tipo, chave):
+        r = self._q("SELECT d.usuario_id, u.usuario FROM donos d JOIN usuarios u ON u.id=d.usuario_id "
+                    "WHERE d.tipo=? AND d.chave=?", (tipo, chave), um=True)
+        return r
+
+    def _checar_dono(self, tipo, chave, uid):
+        """Erro 409 se o dado ja for de outra conta."""
+        if not chave:
+            return
+        r = self._dono(tipo, chave)
+        if r and r["usuario_id"] != uid:
+            raise ApiErro(409, f"{self.ROTULO_DONO[tipo]} já é de @{r['usuario']}. Cada dado só pode ficar em uma conta.")
+        if tipo == "nome":        # o nome de exibicao tambem nao pode ser o @ de outra pessoa
+            for o in self._q("SELECT id, usuario FROM usuarios WHERE id<>?", (uid or 0,)):
+                if self.chave_nome(o["usuario"]) == chave:
+                    raise ApiErro(409, f"Esse nome já é de @{o['usuario']}. Cada dado só pode ficar em uma conta.")
+
+    def _registrar_dono(self, tipo, chave, uid):
+        self._q("DELETE FROM donos WHERE tipo=? AND usuario_id=?", (tipo, uid))
+        if chave:
+            self._q("INSERT OR REPLACE INTO donos(tipo, chave, usuario_id, em) VALUES(?,?,?,?)", (tipo, chave, uid, agora()))
+
+    def _preencher_donos(self):
+        """Contas antigas: quem colocou primeiro fica de dono (nome de exibicao e Roblox)."""
+        try:
+            if self._q("SELECT 1 FROM donos LIMIT 1", um=True):
+                return                                   # ja preenchido antes
+            for r in self._q("SELECT id, nome, roblox_id FROM usuarios ORDER BY id"):
+                for tipo, chave in (("nome", self.chave_nome(r["nome"])), ("roblox", str(r["roblox_id"] or ""))):
+                    if chave and not self._dono(tipo, chave):
+                        self._q("INSERT OR IGNORE INTO donos(tipo, chave, usuario_id, em) VALUES(?,?,?,?)",
+                                (tipo, chave, r["id"], agora()))
+        except Exception as e:  # noqa: BLE001  (nao impede o servidor de subir)
+            print("donos:", e)
 
     def _email_livre(self, email, uid=None):
         r = self._q("SELECT usuario_id FROM emails WHERE email=? AND verificado=1", (email,), um=True)
@@ -523,6 +579,9 @@ class Servico:
             nome = str(body["nome"] or "").strip()
             if not 1 <= len(nome) <= 40:
                 raise ApiErro(400, "Nome de exibição: 1 a 40 caracteres.")
+            if not self.chave_nome(nome):
+                raise ApiErro(400, "O nome precisa ter pelo menos uma letra ou número.")
+            self._checar_dono("nome", self.chave_nome(nome), u["id"])
             campos["nome"] = nome
         if "bio" in body:
             campos["bio"] = str(body["bio"] or "").strip()[:160]
@@ -552,6 +611,7 @@ class Servico:
                     raise ApiErro(502, "Não consegui falar com o Roblox agora. Tente de novo.")
                 if not r:
                     raise ApiErro(404, f"Não achei o usuário \"{nome}\" no Roblox.")
+                self._checar_dono("roblox", str(r["id"]), u["id"])
                 try:
                     img = self.roblox_foto(r["id"])
                 except Exception:
@@ -560,8 +620,10 @@ class Servico:
                               roblox_img=img, roblox_img_em=time.time() if img else None)
         if "blender_steam_min" in body:      # horas do Blender na Steam (o app le do PC); None = tirar do perfil
             v = body["blender_steam_min"]
+            conta_steam = str(body.get("steam_conta") or "").strip()
             if v is None:
                 self._q("DELETE FROM steam WHERE usuario_id=?", (u["id"],))
+                self._registrar_dono("steam", "", u["id"])
             else:
                 try:
                     v = int(v)
@@ -577,7 +639,16 @@ class Servico:
                         passou = 0
                     if v - ant["blender_min"] > passou + 120:      # mais horas do que o relogio deixa: nao vale
                         raise ApiErro(400, "Essas horas de Blender não batem com o tempo que passou.")
+                if conta_steam:
+                    if not re.fullmatch(r"\d{1,20}", conta_steam):
+                        raise ApiErro(400, "Conta da Steam inválida.")
+                    self._checar_dono("steam", self.chave_steam(conta_steam), u["id"])
+                    self._registrar_dono("steam", self.chave_steam(conta_steam), u["id"])
                 self._q("INSERT OR REPLACE INTO steam(usuario_id, blender_min, em) VALUES(?,?,?)", (u["id"], v, agora()))
+        if "nome" in campos:
+            self._registrar_dono("nome", self.chave_nome(campos["nome"]), u["id"])
+        if "roblox_id" in campos:
+            self._registrar_dono("roblox", str(campos["roblox_id"] or ""), u["id"])
         if campos:
             sets = ", ".join(f"{k}=?" for k in campos)
             self._q(f"UPDATE usuarios SET {sets} WHERE id=?", (*campos.values(), u["id"]))
@@ -674,7 +745,7 @@ class Servico:
                         "DELETE FROM presenca WHERE usuario_id=?", "DELETE FROM capas WHERE usuario_id=?",
                         "DELETE FROM salas WHERE usuario_id=?", "DELETE FROM emails WHERE usuario_id=?",
                         "DELETE FROM codigos WHERE usuario_id=?", "DELETE FROM steam WHERE usuario_id=?",
-                        "DELETE FROM competitivo WHERE usuario_id=?",
+                        "DELETE FROM competitivo WHERE usuario_id=?", "DELETE FROM donos WHERE usuario_id=?",
                         "DELETE FROM amizades WHERE de_id=? OR para_id=?", "DELETE FROM usuarios WHERE id=?"):
                 self.db.execute(sql, (uid,) * sql.count("?"))
             self.db.commit()

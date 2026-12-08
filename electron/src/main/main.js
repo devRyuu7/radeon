@@ -287,7 +287,11 @@ async function steamUsar(conta, mostrar = true) {
   if (antes && antes.conta !== c.id && social && social.conta.logado) await social.conta.api().atualizar({ blender_steam_min: null }).catch(() => {});
   motor.cfg.steam_blender = { conta: c.id, nome: c.nome, minutos: c.minutos, mostrar: !!mostrar, lido: core.nowIso() };
   motor.salvarCfg();
-  await steamEnviar(true);
+  try { await steamEnviar(true); } catch (e) {
+    // essa Steam ja e de outra conta (ou outro erro do servidor): volta como estava
+    motor.cfg.steam_blender = antes || null; motor.salvarCfg();
+    throw e;
+  }
   return steamInfo();
 }
 async function steamTirar() {
@@ -306,7 +310,7 @@ async function steamEnviar(forcar = false) {
   if (c) { sb.minutos = c.minutos; sb.nome = c.nome; sb.lido = core.nowIso(); }
   if (mudou) motor.salvarCfg();
   if (!(mudou || forcar) || !social || !social.conta.logado) return;
-  await social.conta.api().atualizar({ blender_steam_min: sb.mostrar ? sb.minutos : null });
+  await social.conta.api().atualizar(sb.mostrar ? { blender_steam_min: sb.minutos, steam_conta: String(sb.conta) } : { blender_steam_min: null });
 }
 
 // ---------------- primeira vez: plugin RADEON no Blender (as "dependencias")
