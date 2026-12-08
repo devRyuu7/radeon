@@ -41,7 +41,7 @@
       criar ? 'A conta guarda seu perfil, seus amigos e sua posição no ranking.' : 'Sua conta guarda seu perfil e sua posição no ranking de foco, entregas e faturamento.',
       `<div class="segm g-modo"><button data-m="entrar" class="${criar ? '' : 'on'}">Entrar</button><button data-m="criar" class="${criar ? 'on' : ''}">Criar conta</button></div>
        <div class="campo"><label>Usuário${criar ? ' (letras, números, _ e .)' : ' ou e-mail'}</label><input type="text" name="usuario" spellcheck="false"></div>
-       ${criar ? '<div class="campo"><label>Nome que aparece</label><input type="text" name="nome"></div><div class="campo"><label>E-mail (confirmar a conta e recuperar a senha)</label><input type="text" name="email" spellcheck="false"></div>' : ''}
+       ${criar ? '<div class="campo"><label>Nome que aparece</label><input type="text" name="nome"></div>' : ''}
        <div class="campo"><label>Senha${criar ? ' (mín. 6)' : ''}</label><input type="password" name="senha"></div>
        ${criar ? '<div class="campo"><label>Repita a senha</label><input type="password" name="senha2"></div>' : ''}
        <button class="btn primario largo grande" id="g-ok">${criar ? 'Criar conta' : 'Entrar'}</button>
@@ -51,7 +51,7 @@
     if (msg) erro(msg);
     R.$$('.g-modo button', gate).forEach((b) => { b.onclick = () => R.mostrarLogin(b.dataset.m); });
     const esq = R.$('#g-esqueci');
-    if (esq) esq.onclick = () => mostrarRecuperar(val('usuario'));
+    if (esq) esq.onclick = () => erro('Recuperar a senha pelo e-mail está em desenvolvimento. Em breve!', true);
     R.$('#g-trocar').onclick = async () => {
       const atual = R.$('#g-serv').textContent;
       R.modal(`<h3>Servidor da conta</h3><div class="campo"><label>Endereço</label><input type="text" name="s" value="${R.esc(atual)}"></div>
@@ -67,9 +67,8 @@
       if (!u || !s) throw new Error('Preencha usuário e senha.');
       if (criar) {
         if (s !== gate.querySelector('[name=senha2]').value) throw new Error('As senhas não são iguais.');
-        if (!val('email')) throw new Error('Coloque um e-mail para confirmar a conta e recuperar a senha.');
-        const r = await R.acao('registrar', u, s, val('nome'), val('email'));
-        if (r.verificar_email || r.aviso) mostrarVerificar(r); else entrou();
+        await R.acao('registrar', u, s, val('nome'), '');     // e-mail: em desenvolvimento
+        entrou();
         return;
       }
       const r = await R.acao('entrar', u, s);

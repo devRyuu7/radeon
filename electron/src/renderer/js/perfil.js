@@ -35,45 +35,12 @@
   const pintarCores = (cor) => R.$$('#pf-cores button').forEach((b) => b.classList.toggle('on', b.dataset.c.toLowerCase() === String(cor || '').toLowerCase()));
   R.$$('#pf-cores button').forEach((b) => { b.onclick = () => { pintarCores(b.dataset.c); if (eu) eu._cor = b.dataset.c; }; });
 
+  // E-mail e 2 etapas: em desenvolvimento (o servidor ainda nao manda e-mail). O codigo antigo esta no git (ba77573).
   function pintarSeg() {
-    const s = R.$('#pf-seg');
-    const temEmail = !!eu.email;
-    s.innerHTML = `
-      <div class="campo mt"><label>E-mail ${temEmail ? (eu.email_verificado ? '<span class="chip verde">confirmado</span>' : '<span class="chip laranja">não confirmado</span>') : ''}</label>
-        <div class="rapido"><input type="text" id="pf-email" value="${R.esc(eu.email || '')}" spellcheck="false" placeholder="seu@email.com"><button class="btn" id="pf-email-ok">${temEmail ? 'Trocar' : 'Salvar'}</button></div></div>
-      ${temEmail && !eu.email_verificado ? `<div class="campo mt"><label>Código que chegou no e-mail</label>
-        <div class="rapido"><input type="text" id="pf-cod" class="codigo" maxlength="6"><button class="btn primario" id="pf-cod-ok">Confirmar</button><button class="btn peq" id="pf-reenviar">Reenviar</button></div></div>` : ''}
-      <div class="aj-linha mt"><div><b>Verificação em 2 etapas</b><span class="mudo">${eu.email_verificado ? 'Pede um código do e-mail quando você entra.' : 'Confirme o e-mail para ligar.'}</span></div>
-        <div class="toggle ${eu.dois_fatores ? 'on' : ''} ${eu.email_verificado ? '' : 'trava'}" id="pf-2fa"></div></div>`;
-    R.$('#pf-email-ok').onclick = async () => {
-      try {
-        const r = await R.acao('definirEmail', R.$('#pf-email').value.trim());
-        R.aviso('E-mail salvo', r.email_verificado ? 'Esse e-mail já está confirmado.' : 'Mandamos um código para confirmar.', 'ok');
-        carregar();
-      } catch (e) { R.erro(e); }
-    };
-    const cod = R.$('#pf-cod-ok');
-    if (cod) {
-      cod.onclick = async () => {
-        try { await R.acao('verificarEmail', R.$('#pf-cod').value.trim()); R.som('meta'); R.aviso('E-mail confirmado', 'Verificação em 2 etapas ligada.', 'ok'); carregar(); } catch (e) { R.erro(e); }
-      };
-      R.$('#pf-reenviar').onclick = () => R.acao('reenviarEmail').then(() => R.aviso('Código reenviado', 'Confira o e-mail (e o spam).')).catch(R.erro);
-    }
-    R.$('#pf-2fa').onclick = async () => {
-      if (!eu.email_verificado) { R.aviso('Confirme o e-mail', 'A verificação em 2 etapas usa o seu e-mail.'); return; }
-      const ligar = !eu.dois_fatores;
-      if (ligar) { try { await R.acao('seguranca', true, ''); carregar(); } catch (e) { R.erro(e); } return; }
-      R.modal(`<h3>Desligar 2 etapas</h3><p class="mudo">Confirme com sua senha. Sem isso, qualquer um com a senha entra direto.</p>
-        <div class="campo"><label>Senha</label><input type="password" name="s"></div>
-        <div class="bts"><button class="btn" data-n>Cancelar</button><button class="btn perigo" data-s>Desligar</button></div>`, (cx, fechar) => {
-        cx.querySelector('[name=s]').focus();
-        cx.querySelector('[data-n]').onclick = fechar;
-        cx.querySelector('[data-s]').onclick = async () => {
-          try { await R.acao('seguranca', false, cx.querySelector('[name=s]').value); fechar(); carregar(); } catch (e) { R.erro(e); }
-        };
-      });
-    };
+    R.$('#pf-seg').innerHTML = `<div class="aj-linha mt"><div><b>E-mail e verificação em 2 etapas</b>
+      <span class="mudo">E-mail, verificação em 2 etapas e recuperar senha pelo e-mail estão em desenvolvimento. Em breve!</span></div><span class="chip acc">em desenvolvimento</span></div>`;
   }
+
 
   async function carregar() {
     if (!R.conta.logado) return;
