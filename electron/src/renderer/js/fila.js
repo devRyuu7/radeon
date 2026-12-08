@@ -4,13 +4,37 @@
 (() => {
   const pg = R.$('#pg-fila');
   const TIPOS = ['modelo', 'rig', 'textura', 'render', 'animação', 'cenário', 'personagem', 'outro'];
+  const DICA_IA = 'Dica: você pode pedir para uma IA (ChatGPT, Claude…) montar essa planilha pra você: cole suas conversas com clientes ou suas anotações e peça para ela preencher nas colunas da planilha base. Depois é só importar.';
   pg.innerHTML = `
     <div class="cab entra"><h1><small>01 · Trabalho</small>Fila</h1>
       <div class="dir"><input type="text" class="busca" id="fl-busca" placeholder="buscar…" spellcheck="false">
       <button class="btn primario" id="fl-nova">+ Nova comissão</button></div></div>
+    <div class="fl-importar entra" id="fl-importar">
+      <div class="fl-imp-txt"><b>Muitas comissões de uma vez?</b>
+        <small>Baixe a planilha base, preencha no Excel (uma linha por serviço) e importe aqui.</small></div>
+      <div class="fl-imp-bts">
+        <button class="btn peq" id="fl-base" title="salva RADEON-servicos.csv com as colunas e exemplos">Baixar planilha base</button>
+        <button class="btn peq" id="fl-colar" title="colar o CSV que uma IA montou">Colar CSV</button>
+        <button class="btn peq primario" id="fl-importar-bt">Importar planilha</button></div>
+      <p class="fl-imp-dica">${DICA_IA} <a href="#" id="fl-prompt">Copiar prompt para IA</a></p>
+    </div>
     <div class="fila-lista entra" id="fl-lista"></div>`;
 
   R.$('#fl-nova').onclick = () => R.editarComissao(null);
+  R.$('#fl-base').onclick = async () => {
+    try {
+      const p = await R.acao('planilhaBase');
+      if (p) R.aviso('Planilha base salva', `${p} — apague as linhas de EXEMPLO, preencha e depois clique em Importar planilha.`, 'ok', [], 9);
+    } catch (e) { R.erro(e); }
+  };
+  R.$('#fl-importar-bt').onclick = async () => {
+    try {
+      const r = await R.acao('planilhaAbrir');
+      if (r) previaImportacao(r);
+    } catch (e) { R.aviso('Não deu para importar', e.message, 'mau', [], 12); }
+  };
+  R.$('#fl-colar').onclick = () => colarCsv();
+  R.$('#fl-prompt').onclick = (e) => { e.preventDefault(); copiarPrompt(); };
   R.$('#fl-busca').addEventListener('input', () => R.dados && pintar(R.dados));
 
   let arrastando = null;
@@ -30,7 +54,7 @@
       return `<div class="item${c.atual ? ' atual' : ''}" draggable="true" data-id="${c.id}">
         <div class="alca" title="arraste para reordenar">⋮⋮</div>
         ${R.avatar(c.cliente || c.descricao)}
-        <div class="nome"><b>${R.esc(c.cliente || '(sem cliente)')}${c.atual ? ' <span class="chip acc">agora</span>' : ''}</b>
+        <div class="nome"${c.obs ? ` title="${R.esc(c.obs)}"` : ''}><b>${R.esc(c.cliente || '(sem cliente)')}${c.atual ? ' <span class="chip acc">agora</span>' : ''}</b>
           <small>${R.esc([c.descricao, c.tipo].filter(Boolean).join(' · '))}${c.apelido ? ` · #${R.esc(c.apelido)}` : ''}</small></div>
         <div class="col"><small>TEMPO</small><span>${R.fmtHm(c.segundos)}${est ? ` / ${R.fmtHm(est)}` : ''}</span>
           <div class="mini"><i style="width:${pct}%"></i></div></div>
@@ -73,6 +97,98 @@
   }
 
   R.paginas.fila = { dados: pintar };
+
+  // ---------------- importar planilha (CSV): previa com o status de cada linha antes de importar
+  async function copiarPrompt() {
+    try { await R.acao('planilhaPrompt'); R.aviso('Prompt copiado', 'Cole numa IA junto com suas conversas/anotações. Salve a resposta como .csv (ou use Colar CSV) e importe.', 'ok', [], 8); }
+    catch (e) { R.erro(e); }
+  }
+
+  function colarCsv() {
+    R.modal(`<h3>Colar CSV</h3>
+      <p class="mudo">Cole aqui a planilha em texto (por exemplo, o CSV que uma IA montou). A primeira linha tem que ser o cabeçalho.</p>
+      <textarea class="fl-colar" rows="10" spellcheck="false" placeholder="Cliente;Serviço;Tipo;Valor;Moeda;Horas estimadas;Prazo (dd/mm/aaaa);Observações"></textarea>
+      <div class="erro"></div>
+      <div class="bts"><button class="btn" data-n>Cancelar</button><button class="btn primario" data-s>Ver prévia</button></div>`,
+    (cx, fechar) => {
+      const ta = cx.querySelector('textarea');
+      ta.focus();
+      cx.querySelector('[data-n]').onclick = fechar;
+      cx.querySelector('[data-s]').onclick = async () => {
+        const t = ta.value.replace(/^\s*```[a-z]*\s*\n?|\n?```\s*$/gi, '');      // tira o bloco de codigo da IA
+        if (!t.trim()) { cx.querySelector('.erro').textContent = 'Cole o CSV primeiro.'; return; }
+        try { const r = await R.acao('planilhaTexto', t); fechar(); previaImportacao(r); }
+        catch (e) { cx.querySelector('.erro').textContent = e.message; }
+      };
+    });
+  }
+
+  function previaImportacao(r) {
+    const ok = r.linhas.filter((l) => !l.erro);
+    const ruins = r.linhas.length - ok.length;
+    const fmtPrazo = (p) => (p ? R.fmtData(p) : '—');
+    const linhaHtml = (l) => {
+      const c = l.campos;
+      const status = l.erro ? `<span class="chip acc" title="${R.esc(l.erro)}">erro</span><small class="fl-imp-motivo">${R.esc(l.erro)}</small>`
+        : `<span class="chip ${l.avisos.length ? 'laranja' : 'verde'}">${l.duplicada ? 'repetida?' : 'ok'}</span>${l.avisos.length ? `<small class="fl-imp-motivo">${R.esc(l.avisos.join('; '))}</small>` : ''}`;
+      return `<tr class="${l.erro ? 'ruim' : ''}">
+        <td><input type="checkbox" data-n="${l.n}"${l.erro ? ' disabled' : l.duplicada ? '' : ' checked'}></td>
+        <td class="num">${l.n}</td>
+        <td><b>${R.esc(c.cliente || '—')}</b><small>${R.esc(c.descricao || '')}${c.obs ? ` · ${R.esc(c.obs)}` : ''}</small></td>
+        <td>${R.esc(c.tipo)}</td>
+        <td class="num">${l.erro && !c.valor ? '—' : c.valor ? R.fmtValor(c.valor, c.moeda) : '—'}</td>
+        <td class="num">${c.horas_est ? R.fmtHm(c.horas_est * 3600) : '—'}</td>
+        <td>${fmtPrazo(c.prazo)}</td>
+        <td>${status}</td></tr>`;
+    };
+    const extra = [r.ignoradas ? `${r.ignoradas} linha${r.ignoradas > 1 ? 's' : ''} de EXEMPLO ignorada${r.ignoradas > 1 ? 's' : ''}` : '',
+      r.desconhecidas.length ? `colunas ignoradas: ${r.desconhecidas.join(', ')}` : ''].filter(Boolean).join(' · ');
+    R.modal(`<h3>Importar planilha</h3>
+      <p class="mudo fl-imp-resumo"><b class="${ok.length ? 'verde' : ''}">${ok.length} serviço${ok.length === 1 ? '' : 's'} pronto${ok.length === 1 ? '' : 's'}</b>,
+        <b class="${ruins ? 'acc' : ''}">${ruins} com erro</b> <span>· ${R.esc(r.arquivo || '')}${extra ? ` · ${R.esc(extra)}` : ''}</span></p>
+      ${r.linhas.length ? `<div class="fl-imp-tabela"><table class="tabela">
+        <thead><tr><th><input type="checkbox" id="fl-imp-todas" title="marcar todas"></th><th>Linha</th><th>Cliente / serviço</th><th>Tipo</th><th>Valor</th><th>Horas</th><th>Prazo</th><th>Status</th></tr></thead>
+        <tbody>${r.linhas.map(linhaHtml).join('')}</tbody></table></div>`
+        : '<div class="vazio"><b>NENHUMA LINHA</b>A planilha só tem o cabeçalho (ou só linhas de EXEMPLO).</div>'}
+      ${ruins ? '<p class="mudo fl-imp-nota">Linhas com erro não entram. Corrija na planilha e importe de novo (as que já entraram aparecem como “repetida?”).</p>' : ''}
+      <p class="fl-imp-dica">${R.esc(DICA_IA)}</p>
+      <div class="erro"></div>
+      <div class="bts"><button class="btn" data-n>Cancelar</button><button class="btn primario" data-s>Importar</button></div>`,
+    (cx, fechar) => {
+      cx.classList.add('larga', 'fl-imp-caixa');
+      const caixas = () => R.$$('tbody input[type=checkbox]:not(:disabled)', cx);
+      const bt = cx.querySelector('[data-s]');
+      const todas = cx.querySelector('#fl-imp-todas');
+      const contar = () => {
+        const n = caixas().filter((x) => x.checked).length;
+        bt.textContent = `Importar ${n}`;
+        bt.disabled = !n;
+        if (todas) { todas.checked = n && n === caixas().length; todas.indeterminate = n > 0 && n < caixas().length; }
+        return n;
+      };
+      if (todas) todas.onchange = () => { caixas().forEach((x) => { x.checked = todas.checked; }); contar(); };
+      caixas().forEach((x) => { x.onchange = contar; });
+      contar();
+      cx.querySelector('[data-n]').onclick = fechar;
+      const importar = async () => {
+        const ns = caixas().filter((x) => x.checked).map((x) => Number(x.dataset.n));
+        if (!ns.length) return;
+        bt.disabled = true;
+        try {
+          const res = await R.acao('planilhaImportar', r.token, ns);
+          R.som('adicionar');
+          fechar();
+          R.aviso('Planilha importada', `${res.importadas} serviço${res.importadas === 1 ? '' : 's'} adicionado${res.importadas === 1 ? '' : 's'} à fila.`, 'ok');
+          if (R.aba !== 'fila' && R.irPara) R.irPara('fila');
+        } catch (e) { cx.querySelector('.erro').textContent = e.message; bt.disabled = false; }
+      };
+      bt.onclick = importar;
+      if (r.auto) setTimeout(importar, 600);
+    });
+  }
+
+  // teste: RADEON_IMPORTAR_TESTE=arquivo.csv abre a previa sozinho (sem dialogo)
+  R.acao('planilhaTeste').then((r) => { if (r) previaImportacao(r); }).catch((e) => console.log('[importar teste]', e.message));
 
   // ---------------- formulario (nova / editar)
   R.editarComissao = (c) => {

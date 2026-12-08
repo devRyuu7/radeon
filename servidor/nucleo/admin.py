@@ -1,5 +1,6 @@
 import datetime as dt
 import secrets
+import time
 
 from nucleo.constantes import ADMIN_IPS, ADMIN_USUARIO
 from nucleo.erros import ApiErro
@@ -42,11 +43,38 @@ class AdminMixin:
         print(f"[admin] {u['usuario']} trocou a senha de @{alvo['usuario']} em {agora()}")
         return {"ok": True, "usuario": alvo["usuario"]}
 
-    def perfil_publico(self, usuario, periodo=None):
+    # mesma pessoa abrindo o mesmo perfil dentro desse tempo conta uma vez so
+    VISITA_JANELA_S = 10 * 60
+
+    def contar_visita(self, uid, visitante_id):
+        """Conta uma visualizacao do perfil (o dono vendo o proprio perfil nao conta)."""
+        if not visitante_id or visitante_id == uid:
+            return
+        agora_s = time.time()
+        r = self._q("SELECT ultima FROM visitas WHERE usuario_id=? AND visitante_id=?", (uid, visitante_id), um=True)
+        if r and agora_s - float(r["ultima"] or 0) < self.VISITA_JANELA_S:
+            return
+        if r:
+            self._q("UPDATE visitas SET vezes=vezes+1, ultima=? WHERE usuario_id=? AND visitante_id=?",
+                    (agora_s, uid, visitante_id))
+        else:
+            self._q("INSERT INTO visitas(usuario_id, visitante_id, vezes, ultima) VALUES(?,?,1,?)",
+                    (uid, visitante_id, agora_s))
+
+    def visitas_de(self, uid):
+        r = self._q("SELECT COALESCE(SUM(vezes),0) total, COUNT(*) pessoas FROM visitas WHERE usuario_id=?", (uid,), um=True)
+        return {"total": int(r["total"] or 0) if r else 0, "pessoas": int(r["pessoas"] or 0) if r else 0}
+
+    def perfil_publico(self, usuario, periodo=None, visitante_id=None):
         u = self._usuario_por_nome(usuario)
         if not u:
             raise ApiErro(404, "Usuário não encontrado.")
+        try:
+            self.contar_visita(u["id"], visitante_id)
+        except Exception as e:          # contar visita nunca derruba o perfil
+            print(f"[visitas] erro: {e}")
         d = self.publico(u)
+        d["visualizacoes"] = self.visitas_de(u["id"])
         d["status"] = self.status_publico(u["id"])
         d["capa"] = self.capa_url(u)
         d["blender_steam"] = self.blender_steam(u["id"])

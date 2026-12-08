@@ -174,6 +174,15 @@ def r_discord(s, h, m, u):
     return s.testar_discord(u)
 
 
+@rota("POST", "/api/v1/discord/interacoes")
+def r_discord_interacoes(s, h, m, u):
+    """Botoes e /ranking do bot do Discord (o Discord assina cada pedido; veja docs/DISCORD_BOT.md)."""
+    bot = getattr(s, "bot_discord", None)
+    if bot is None or not bot.interacoes_ligadas:
+        raise ApiErro(503, "Bot do Discord desligado neste servidor.")
+    return bot.tratar_http(h.corpo, h.headers.get("X-Signature-Ed25519", ""), h.headers.get("X-Signature-Timestamp", ""))
+
+
 @rota("PUT", "/api/v1/eu/stats", auth="conta", muda_conta=False)
 def r_stats(s, h, m, u):
     return s.salvar_stats(u, h.json())
@@ -275,9 +284,9 @@ def r_ranking(s, h, m, u):
                      eu=u["id"] if u else None)
 
 
-@rota("GET", r"/api/v1/usuarios/([A-Za-z0-9_.]{3,20})")
+@rota("GET", r"/api/v1/usuarios/([A-Za-z0-9_.]{3,20})", auth="opcional")
 def r_usuario(s, h, m, u):
-    return s.perfil_publico(m.group(1), h.query().get("periodo"))
+    return s.perfil_publico(m.group(1), h.query().get("periodo"), visitante_id=u["id"] if u else None)
 
 
 @rota("GET", r"/api/v1/usuarios/([A-Za-z0-9_.]{3,20})/capa")

@@ -196,7 +196,9 @@ function decidirPedido({ amigo, podeTransmitir, temFonte, espectadores }) {
 
 const MOTIVOS = {
   nao_amigo: 'Vocês não são amigos no RADEON.',
-  desligado: 'Essa pessoa não está transmitindo agora.',
+  desligado: 'Essa pessoa não está aceitando pedidos para ver a tela.',
+  negou: 'A pessoa recusou o pedido para ver a tela.',
+  sem_resposta: 'A pessoa não respondeu ao pedido (30 s).',
   cheio: 'Já tem 3 pessoas assistindo essa tela.',
   sem_tela: 'Não deu pra capturar a tela dessa pessoa.',
   sem_blender: 'O Blender dessa pessoa não está aberto.',          // app antigo (transmitia so a janela do Blender)

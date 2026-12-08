@@ -1,6 +1,7 @@
 """Servidor do RANKING do Comissoes 3D: contas, perfil, ranking mensal e API para integrar.
 
-So usa a biblioteca padrao do Python (nada para instalar).
+So usa a biblioteca padrao do Python (nada para instalar). Opcional: o bot do Discord (docs/DISCORD_BOT.md) usa
+Pillow + PyNaCl (servidor/requirements.txt); sem eles ele so fica desligado.
 
     python rank_server.py                       -> http://127.0.0.1:8765
     python rank_server.py --host 0.0.0.0 --porta 8765 --dados C:\\pasta\\dos\\dados

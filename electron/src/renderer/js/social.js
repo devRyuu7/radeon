@@ -172,7 +172,8 @@
       <div class="rapido"><input type="text" id="am-novo" placeholder="@usuario" spellcheck="false"><button class="btn primario" id="am-add">Mandar pedido</button></div></div>
     <div class="cartao hud entra mt am-cfg"><i class="risco-acc"></i><span class="kick">Minha presença</span>
       <div class="aj-linha"><div class="txt"><b>Mostrar o que estou fazendo</b><small>ex.: “Pintando no Substance”</small></div><div class="toggle" data-sc="mostrar_atividade"></div></div>
-      <div class="aj-linha"><div class="txt"><b>Transmitir minha tela</b><small>tela inteira (todos os monitores) · só amigos · até 60 fps, direto de PC pra PC · também no botão do topo</small></div><div class="toggle" data-sc="compartilhar_tela"></div></div>
+      <div class="aj-linha"><div class="txt"><b>Pedidos para ver minha tela</b><small>quando você está online, amigos podem pedir · tela inteira (todos os monitores) · até 60 fps</small></div>
+        <div class="segm" id="am-tpd"><button data-v="perguntar">Perguntar</button><button data-v="aprovar">Aprovar sempre</button><button data-v="negar">Negar sempre</button></div></div>
       <div class="aj-linha"><div class="txt"><b>Qualidade da transmissão</b><small>o máximo que você manda · mais qualidade gasta mais internet</small></div>
         <div class="segm" id="am-tq"><button data-v="720p60">720p60</button><button data-v="1080p60">1080p60</button><button data-v="1080p30">1080p30</button></div></div>
       <div class="aj-linha"><div class="txt"><b>Rota de retransmissão</b><small id="am-rota-info">só é usada quando a conexão direta não passa</small></div>
@@ -244,6 +245,7 @@
   // ---------------- tela ao vivo: qualidade e rota (com o ping medido ate cada rota)
   function pintarTela(cfg) {
     marcar('am-tq', cfg.tela_qualidade || '720p60');
+    marcar('am-tpd', cfg.tela_pedidos || 'perguntar');
     const sel = R.$('#am-rota');
     if (![...sel.options].some((o) => o.value === (cfg.tela_rota || 'auto'))) {
       const o = document.createElement('option'); o.value = cfg.tela_rota; o.textContent = cfg.tela_rota; sel.appendChild(o);
@@ -267,6 +269,9 @@
   }
   R.$$('#am-tq button').forEach((b) => {
     b.onclick = async () => { try { const cfg = await R.acao('telaCfg', 'tela_qualidade', b.dataset.v); R.dados.cfg = cfg; pintarTela(cfg); } catch (e) { R.erro(e); } };
+  });
+  R.$$('#am-tpd button').forEach((b) => {
+    b.onclick = async () => { try { const cfg = await R.acao('setCfg', 'tela_pedidos', b.dataset.v); R.dados.cfg = cfg; pintarTela(cfg); } catch (e) { R.erro(e); } };
   });
   R.$('#am-rota').onchange = async (ev) => {
     try { const cfg = await R.acao('telaCfg', 'tela_rota', ev.target.value); R.dados.cfg = cfg; pintarTela(cfg); carregarRotas(); } catch (e) { R.erro(e); }
@@ -315,7 +320,7 @@
       <div class="pf-topo">${R.avatarDe(p, 'grande')}
         <div class="pf-nome"><b>${R.esc(p.nome)}${p.dono ? ' <span class=\"tag-dono\">👑 OWNER</span>' : ''}</b><span>@${R.esc(p.usuario)}${p.desde ? ` · desde ${R.fmtData(p.desde)}` : ''}</span></div>${extra}</div>
       ${p.bio ? `<p class="pf-bio">${R.esc(p.bio)}</p>` : ''}
-      <div class="pf-chips">${st}${chipPos('foco', 'foco')}${chipPos('entregas', 'entregas')}${chipPos('faturamento', 'faturamento')}${chipPos('blender', 'blender')}${p.competitivo ? (() => { const e = R.eloDe(p.competitivo.rr); return `<span class="chip chip-elo" style="color:${e.clara};border-color:${e.cor}">${R.emblema(e, 18)} ${R.esc(R.nomeElo(e))} · ${p.competitivo.rr} RR</span>`; })() : ''}${p.roblox ? `<span class="chip">roblox · ${R.esc(p.roblox.usuario || p.roblox.nome || '')}</span>` : ''}${p.blender_steam ? `<span class="chip acc" title="Horas no Blender pela Steam">blender · ${Math.round((p.blender_steam.minutos || 0) / 60).toLocaleString('pt-BR')}h na steam</span>` : ''}</div>
+      <div class="pf-chips">${st}${chipPos('foco', 'foco')}${chipPos('entregas', 'entregas')}${chipPos('faturamento', 'faturamento')}${chipPos('blender', 'blender')}${p.competitivo ? (() => { const e = R.eloDe(p.competitivo.rr); return `<span class="chip chip-elo" style="color:${e.clara};border-color:${e.cor}">${R.emblema(e, 18)} ${R.esc(R.nomeElo(e))} · ${p.competitivo.rr} RR</span>`; })() : ''}${p.roblox ? `<span class="chip">roblox · ${R.esc(p.roblox.usuario || p.roblox.nome || '')}</span>` : ''}${p.blender_steam ? `<span class="chip acc" title="Horas no Blender pela Steam">blender · ${Math.round((p.blender_steam.minutos || 0) / 60).toLocaleString('pt-BR')}h na steam</span>` : ''}${p.visualizacoes ? `<span class="chip" title="${p.visualizacoes.pessoas} ${p.visualizacoes.pessoas === 1 ? 'pessoa diferente' : 'pessoas diferentes'} (a mesma pessoa conta 1 vez a cada 10 min)">👁 ${p.visualizacoes.total.toLocaleString('pt-BR')} ${p.visualizacoes.total === 1 ? 'visualização' : 'visualizações'}</span>` : ''}</div>
       <div class="grade g3 mt pf-tiles">
         <div class="tile"><small>Foco no mês</small><b>${R.fmtHm((p.mes || {}).foco_seg)}</b><span>total ${R.fmtHm((p.total || {}).foco_seg)}</span></div>
         <div class="tile"><small>Entregas no mês</small><b>${(p.mes || {}).entregas || 0}</b><span>total ${(p.total || {}).entregas || 0}</span></div>

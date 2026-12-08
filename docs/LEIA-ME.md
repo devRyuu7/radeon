@@ -54,6 +54,30 @@ Diego modelo 50 usd +3 2h
 É cliente · o que é · valor · prazo · horas. Ele mostra embaixo o que entendeu antes de você confirmar.
 Moeda: `50 usd`, `$50`, `10.000 robux` (sem moeda = R$). Para preencher campo a campo, use **Fila › + Nova comissão**.
 
+### Importar comissões de uma planilha
+
+Para colocar muitas comissões de uma vez, use a caixa **Muitas comissões de uma vez?** no topo da aba **Fila**:
+
+1. **Baixar planilha base** salva `RADEON-servicos.csv` (em Documentos, ou onde você escolher). Ela abre direto no Excel, já em colunas.
+2. Apague as linhas que começam com `EXEMPLO` (se esquecer, tudo bem: o RADEON pula essas linhas) e preencha uma linha por serviço.
+3. Salve como CSV e clique em **Importar planilha**. Antes de importar aparece uma prévia com cada linha marcada como **ok** ou **erro** (e o motivo). Só entram as linhas sem erro que estiverem marcadas. As que parecem já estar na fila aparecem como **repetida?** e começam desmarcadas.
+
+| Coluna | Como preencher |
+|---|---|
+| Cliente | nome de quem encomendou |
+| Serviço | o que é (ex.: dragão low poly) |
+| Tipo | modelo, rig, textura, render, animação, cenário, personagem ou outro (vazio = modelo) |
+| Valor | `850`, `R$ 1.234,56`, `1234.56`, `US$ 50`, `5000 robux`, `1,5k` |
+| Moeda | `BRL`, `USD` ou `ROBUX`. Vazio = a moeda que aparece no valor (senão R$) |
+| Horas estimadas | `12`, `3h30`, `2,5`, `3:15`, `90 min` |
+| Prazo (dd/mm/aaaa) | `20/12/2026`, `2026-12-20`, `hoje`, `amanhã`, `sexta`, `+7` (dias). Vazio = sem prazo |
+| Observações | qualquer anotação (aparece ao passar o mouse no nome, na Fila) |
+
+O separador pode ser `;`, `,` ou tab, as colunas podem estar em qualquer ordem e os nomes podem variar (ex.: *Preço*, *Descrição*, *Data*, *Obs*, ou em inglês). Colunas que o RADEON não conhece são ignoradas.
+**Arquivo .xlsx não entra direto**: no Excel use *Arquivo › Salvar como › CSV UTF-8 (delimitado por vírgulas)*; no Google Planilhas, *Arquivo › Fazer download › CSV*.
+
+**Dica:** você pode pedir para uma IA (ChatGPT, Claude…) montar essa planilha pra você: cole suas conversas com clientes ou suas anotações e peça para ela preencher nas colunas da planilha base. Depois é só importar. O link **Copiar prompt para IA** copia um pedido pronto, com as colunas e os formatos certos. Quando a IA responder, use **Colar CSV** para colar o texto direto (sem precisar salvar arquivo).
+
 ## Atalhos
 
 | Atalho | O que faz |
@@ -164,6 +188,19 @@ mas não é garantido. Para esses, use a **pasta de entregas** ou **Marcar como 
   sem token. Em Ajustes dá para esconder o nome do projeto ou o "Procrastinando 👀".
 - **Webhook:** cole o link em Ajustes para mandar um resumo a cada entrega (e **Enviar resumo ao Discord** na hora).
   Ele fica só no `config.json` deste PC.
+- **DMs do Discord enquanto trabalho** (Ajustes › DMs do Discord, vem desligado): quando alguém te manda uma
+  mensagem direta, aparece um cartãozinho no lado da tela oposto ao overlay com quem mandou e o começo da mensagem.
+  É só leitura (não dá pra responder por ali) e só aparece **enquanto o timer está contando**; fora do foco nada
+  aparece e nada fica guardado pra depois (no máximo as DMs do último minuto, se você voltar ao foco logo em seguida).
+  Mensagens de servidor e de grupo não aparecem. Dá pra escolher a posição, a animação e quanto tempo o cartão fica
+  na tela, e **Testar** mostra um cartão de exemplo.
+  - **Como funciona:** o RADEON lê as notificações que o próprio Discord mostra no Windows (o banco de notificações
+    do Windows, só leitura). Não pede token nem login do Discord.
+  - **Precisa:** o Discord do PC aberto e com as notificações ligadas no Discord (Configurações › Notificações ›
+    Ativar notificações na área de trabalho) **e** no Windows (Configurações › Sistema › Notificações › Discord).
+    Se o Discord estiver em foco na tela, ele não manda notificação, e então o cartão também não aparece.
+  - Se alguém tiver parênteses no nome (ex.: "Ana (ela/dela)"), a DM pode não aparecer: o RADEON trata esse
+    formato como mensagem de grupo, pra nunca mostrar mensagem de servidor por engano.
 
 ## Voz do RADEON (o companheiro)
 
@@ -221,3 +258,6 @@ python servidor/teste_servidor.py  # testes do servidor (na pasta de cima)
 - **Publicar:** `push` no `main` faz o servidor (Render) entregar a versão nova a todo mundo que abrir o app.
 - **Instalador novo:** `git tag vX.Y.Z` + `git push origin vX.Y.Z` (ou Actions › Instalador › Run workflow).
 - Servidor online: [DEPLOY.md](DEPLOY.md) · API: [API.md](API.md).
+- **Testar as DMs do Discord sem o banco de verdade:** `node test/wpn_ficticio.js <arquivo.db> criar` cria um banco de
+  notificações de mentira e `node test/wpn_ficticio.js <arquivo.db> dm "Nome" "texto"` insere um toast do Discord.
+  Rode o app com `RADEON_WPN_DB=<arquivo.db>` (e `RADEON_DM_FOCO=1` para fingir que está em foco).

@@ -67,29 +67,15 @@
     else if (e.key === 'Escape' && digitando) document.activeElement.blur();
   });
 
-  // ---------------- botao "transmitir tela" no topo (espelha Amigos › Transmitir minha tela)
+  // ---------------- "AO VIVO" no topo: so aparece quando alguem esta vendo sua tela; clicar para na hora
   const telaBt = R.$('#tela-topo');
   function pintarTelaTopo(t) {
     if (!telaBt) return;
-    if (!t || !t.logado) { telaBt.className = 'tela-topo off escondido'; return; }
-    const quem = Array.isArray(t.espectadores) ? t.espectadores : [];
-    let cls, txt, tit;
-    if (t.ligado && quem.length) {
-      cls = 'vivo'; txt = `AO VIVO · ${quem.length}`;
-      tit = `${quem.map((u) => '@' + u).join(', ')} ${quem.length > 1 ? 'estão' : 'está'} vendo sua tela inteira agora. Clique para parar e desligar a transmissão.`;
-    } else if (t.ligado && t.disponivel) {
-      cls = 'disponivel'; txt = 'TRANSMITINDO';
-      tit = 'Amigos podem assistir sua tela inteira (todos os monitores). Nada é capturado até alguém abrir. Clique para desligar.';
-    } else if (t.ligado) {
-      cls = 'pausada'; txt = 'TELA · INVISÍVEL';
-      tit = 'Transmissão ligada, mas você está invisível: ninguém consegue assistir. Clique para desligar.';
-    } else {
-      cls = 'off'; txt = 'TRANSMITIR TELA';
-      tit = 'Deixar os amigos assistirem sua tela inteira (todos os monitores), até 60 fps. Só começa quando alguém abrir.';
-    }
-    telaBt.className = `tela-topo ${cls}`;
-    telaBt.lastElementChild.textContent = txt;
-    telaBt.title = tit;
+    const quem = t && t.logado && Array.isArray(t.espectadores) ? t.espectadores : [];
+    if (!quem.length) { telaBt.className = 'tela-topo off escondido'; return; }
+    telaBt.className = 'tela-topo vivo';
+    telaBt.lastElementChild.textContent = `AO VIVO · ${quem.length}`;
+    telaBt.title = `${quem.map((u) => '@' + u).join(', ')} ${quem.length > 1 ? 'estão' : 'está'} vendo sua tela inteira agora. Clique para parar.`;
   }
   R.pintarTelaTopo = pintarTelaTopo;
   if (telaBt) {
@@ -97,12 +83,8 @@
       telaBt.disabled = true;
       try {
         const r = await R.acao('alternarTela');
-        if (R.dados && r && r.cfg) {
-          R.dados.cfg = r.cfg;
-          if (R.paginas.amigos && R.paginas.amigos.dados) R.paginas.amigos.dados(R.dados);
-        }
         if (r) pintarTelaTopo(r.tela);
-        if (r && r.tela && r.tela.ligado) R.aviso('Transmissão ligada', 'Seus amigos já podem assistir sua tela inteira. Nada é capturado até alguém abrir.', 'ok');
+        R.aviso('Transmissão parada', 'Ninguém mais está vendo sua tela.', 'ok');
       } catch (e) { R.erro(e); } finally { telaBt.disabled = false; }
     };
   }

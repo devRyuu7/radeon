@@ -146,4 +146,4 @@ function criarMini(ctx) {
     get overlay() { return ov; }, get popups() { return pp; } };
 }
 
-module.exports = { criarMini };
+module.exports = { criarMini, janelinha, mudarBounds };

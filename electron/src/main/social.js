@@ -86,7 +86,8 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
   // invisivel) avisa os amigos que da pra assistir a tela inteira. Nada e capturado ate alguem pedir.
   const blenderNaFrente = () => motor.tracker.classe && motor.tracker.classe.tipo === 'trabalho' && motor.tracker.estado !== 'fora'
     && motor.tracker.appNome === 'Blender';
-  const podeTransmitir = () => !!(conta.logado && motor.cfg.compartilhar_tela && statusAtual() !== 'invisivel');
+  // sem botao de transmitir: online (e nao invisivel) os amigos podem pedir; quem decide e Ajustes > tela_pedidos
+  const podeTransmitir = () => !!(conta.logado && motor.cfg.tela_pedidos !== 'negar' && statusAtual() !== 'invisivel');
   const compartilhando = () => podeTransmitir();
 
   function atividade() {

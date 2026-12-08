@@ -5,6 +5,8 @@
   const pg = R.$('#pg-ajustes');
   const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   const MODOS = [['perguntar', 'Perguntar'], ['auto', 'Concluir sozinho'], ['ignorar', 'Ignorar']];
+  const POS_DM = [['auto', 'Automático (lado oposto ao overlay)'], ['esq-topo', 'Esquerda · topo'], ['esq-meio', 'Esquerda · meio'],
+    ['esq-baixo', 'Esquerda · embaixo'], ['dir-topo', 'Direita · topo'], ['dir-meio', 'Direita · meio'], ['dir-baixo', 'Direita · embaixo']];
   const CORES = ['#ff1f3d', '#ff4417', '#ff7a1a', '#e91e8c', '#7c4dff', '#2979ff', '#00b8d4', '#00c26e', '#ffcc33', '#c3c3c3'];
 
   const linha = (titulo, sub, controle) => `<div class="aj-linha"><div class="txt"><b>${titulo}</b>${sub ? `<small>${sub}</small>` : ''}</div>${controle}</div>`;
@@ -42,6 +44,9 @@
         ${linha('O X só minimiza', 'fica na bandeja contando', tog('x_minimiza'))}
         ${linha('Abrir junto com o Windows', 'fica quieto na bandeja e só aparece quando você abre o Blender, ZBrush ou Substance Painter', tog('iniciar_com_windows'))}
       </div>
+      <div class="cartao entra"><div class="kick">Tela ao vivo</div>
+        ${linha('Pedidos para ver minha tela', 'amigos só conseguem pedir quando você está online', segm('tela_pedidos', [['perguntar', 'Perguntar'], ['aprovar', 'Aprovar sempre'], ['negar', 'Negar sempre']]))}
+      </div>
       <div class="cartao entra"><div class="kick">Discord e automações</div>
         ${linha('Webhook do Discord', 'manda um resumo a cada entrega', '<input type="text" class="largo" data-txt="webhook_url" placeholder="https://discord.com/api/webhooks/…" style="width:220px">')}
         ${linha('Avisar no Discord ao entregar', '', tog('discord_ao_concluir'))}
@@ -51,6 +56,17 @@
         ${linha('Mostrar o nome do projeto', 'nome do arquivo .blend e triângulos', tog('discord_mostrar_projeto'))}
         <div class="aj-status" id="aj-drpc"></div>
         <div class="aj-bts"><button class="btn peq" id="aj-resumo">Enviar resumo ao Discord</button></div>
+      </div>
+      <div class="cartao entra"><div class="kick">DMs do Discord</div>
+        ${linha('Mostrar DMs do Discord enquanto trabalho', 'só quando o timer está contando · só DM de pessoa (servidor e grupo não) · só leitura', tog('dm_ativo'))}
+        ${linha('Onde aparece', 'clique no quadrado da telinha onde a notificação vai aparecer',
+    `<div class="dm-mapa-caixa"><div class="dm-mapa" id="aj-dm-pos">${POS_DM.filter(([v]) => v !== 'auto').map(([v, t]) => `<button type="button" class="dm-slot ${v}" data-v="${v}" title="${t}"></button>`).join('')}<i class="dm-barra"></i></div>
+    <button type="button" class="btn peq dm-auto" data-v="auto" title="Fica no lado contrário ao overlay do RADEON">Automático</button></div>`)}
+        ${linha('Animação', '', segm('dm_animacao', [['deslizar', 'Deslizar'], ['aparecer', 'Aparecer'], ['pular', 'Pular'], ['nenhuma', 'Nenhuma']]))}
+        ${linha('Tempo na tela (s)', 'de 2 a 30', '<input type="number" id="aj-dm-dur" min="2" max="30" step="1">')}
+        <div class="aj-status" id="aj-dm-st"></div>
+        <div class="aj-bts"><button class="btn peq" id="aj-dm-teste">Testar</button></div>
+        <p class="mudo peq-txt">Lê as notificações que o próprio Discord mostra no Windows (sem token, sem login). As notificações do Discord precisam estar ativadas no Windows.</p>
       </div>
       <div class="cartao entra"><div class="kick">Voz do RADEON</div>
         ${linha('Falar comigo', 'boas-vindas, entregas, elogios, perguntas…', '<div class="toggle" id="aj-voz-on"></div>')}
@@ -71,7 +87,7 @@
         <div class="aj-status" id="aj-att-st"></div>
       </div>
       <div class="cartao entra"><div class="kick">Aparência</div>
-        ${linha('Cor de destaque', 'muda o laranja do app inteiro', `<div class="cores" id="aj-cores">${CORES.map((c) => `<button style="--c:${c}" data-c="${c}"></button>`).join('')}</div>`)}
+        ${linha('Cor de destaque', 'muda o laranja do app inteiro', `<div class="cores" id="aj-cores">${CORES.map((c) => `<button style="--c:${c}" data-c="${c}"></button>`).join('')}<label class="cor-livre" id="aj-cor-livre" title="Qualquer cor"><input type="color"></label></div>`)}
         ${linha('Imagem no topo', 'PNG/JPG · aparece atrás do cabeçalho', '<div class="aj-bts" style="margin:0"><button class="btn peq" id="aj-fundo">Escolher…</button><button class="btn peq" id="aj-fundo-rm">Remover</button></div>')}
         ${linha('Força da imagem', 'quanto a imagem aparece', '<input type="range" min="10" max="100" id="aj-inten">')}
         ${linha('Opacidade da janela', 'menos = janela translúcida', '<input type="range" min="60" max="100" id="aj-opac">')}
@@ -94,6 +110,10 @@
     };
   });
   R.$$('#aj-cores button').forEach((b) => { b.onclick = () => set('tema_cor', b.dataset.c === '#ff1f3d' ? '' : b.dataset.c); });
+  // qualquer cor: mostra ao vivo enquanto arrasta e salva quando solta
+  const livre = R.$('#aj-cor-livre input');
+  livre.oninput = () => R.aplicarTema(livre.value);
+  livre.onchange = () => set('tema_cor', livre.value.toLowerCase());
   R.$('#aj-pasta-bt').onclick = async () => { const p = await R.acao('escolherPasta'); if (p) set('pasta_entregas', p); };
   R.$('#aj-wh-bt').onclick = async () => { R.$('#aj-wh').textContent = 'enviando…'; R.$('#aj-wh').textContent = await R.acao('testarWebhook'); };
   const st = (id, txt, cor = '') => { const e = R.$(id); e.textContent = txt; e.className = `aj-status ${cor}`; };
@@ -103,6 +123,15 @@
   R.$('#aj-t-som').onclick = () => R.som('entregue');
   R.$('#aj-t-pop').onclick = () => R.acao('testarPopup');
   R.$('#aj-recentrar').onclick = () => R.acao('recentralizarOverlay');
+  // DMs do Discord
+  async function pintarDm() { try { const d = await R.acao('dmInfo'); st('#aj-dm-st', `● ${d.txt}`, d.cor); } catch (_) { /* ok */ } }
+  R.$$('.dm-mapa-caixa [data-v]').forEach((b) => { b.onclick = () => set('dm_posicao', b.dataset.v); });
+  R.$('#aj-dm-dur').onchange = (e) => {
+    const v = Math.round(Number(e.target.value));
+    if (!Number.isNaN(v)) set('dm_duracao_s', Math.max(2, Math.min(30, v)));
+  };
+  R.$('#aj-dm-teste').onclick = () => R.acao('dmTestar');
+  R.$('[data-tog="dm_ativo"]', pg).addEventListener('click', () => setTimeout(pintarDm, 400));
   // aparencia
   R.$('#aj-fundo').onclick = async () => { if (await R.acao('escolherImagem')) R.aplicarFundo(); };
   R.$('#aj-fundo-rm').onclick = () => set('fundo_imagem', '').then(() => R.aplicarFundo());
@@ -152,7 +181,7 @@
     st('#aj-att-st', `RADEON ${v.versao}${v.sha ? ` · ${v.sha.slice(0, 7)}` : ''}${v.empacotado ? '' : ' · rodando do código'} · atualiza sozinho toda vez que abre`);
   }
   async function pintarDiscord() { const d = await R.acao('discordInfo'); st('#aj-drpc', `● ${d.txt}`, d.cor); }
-  const abrirAjustes = () => { pintarVoz(); pintarAddon(); pintarVersao(); pintarDiscord(); };
+  const abrirAjustes = () => { pintarVoz(); pintarAddon(); pintarVersao(); pintarDiscord(); pintarDm(); };
   setInterval(() => { if (R.aba === 'ajustes') pintarDiscord(); }, 5000);
   R.$('#aj-abrir').onclick = (e) => { e.preventDefault(); R.acao('abrirPasta'); };
 
@@ -164,8 +193,15 @@
     R.$$('[data-seg]', pg).forEach((s) => R.$$('button', s).forEach((b) => b.classList.toggle('on', cfg[s.dataset.seg] === b.dataset.v)));
     R.$$('#aj-dias button').forEach((b) => b.classList.toggle('on', (cfg.dias_trabalho || []).includes(Number(b.dataset.d))));
     R.$$('#aj-cores button').forEach((b) => b.classList.toggle('on', (cfg.tema_cor || '#ff1f3d') === b.dataset.c));
+    const corAtual = (cfg.tema_cor || '#ff1f3d').toLowerCase();
+    const ehLivre = !CORES.includes(corAtual);
+    R.$('#aj-cor-livre').classList.toggle('on', ehLivre);
+    R.$('#aj-cor-livre').style.setProperty('--c', ehLivre ? corAtual : 'transparent');
+    if (document.activeElement !== R.$('#aj-cor-livre input')) R.$('#aj-cor-livre input').value = corAtual;
     R.$('#aj-pasta').textContent = cfg.pasta_entregas || 'nenhuma';
     R.$('#aj-overlay').classList.toggle('on', cfg.overlay_visivel !== false);
+    R.$$('.dm-mapa-caixa [data-v]').forEach((b) => b.classList.toggle('on', (cfg.dm_posicao || 'auto') === b.dataset.v));
+    if (document.activeElement !== R.$('#aj-dm-dur')) R.$('#aj-dm-dur').value = cfg.dm_duracao_s ?? 6;
     R.$('#aj-inten').value = cfg.fundo_intensidade || 35;
     R.$('#aj-opac').value = cfg.janela_opacidade || 100;
     R.aplicarTema(cfg.tema_cor);

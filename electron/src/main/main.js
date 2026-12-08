@@ -12,7 +12,9 @@ const { Motor } = require('./motor');
 const { criarSocial } = require('./social');
 const { criarTela } = require('./tela');
 const { criarSegundoPlano } = require('./segundo_plano');
-const { criarMini } = require('./mini');
+const { criarTemaJanelas } = require('./tema_janelas');
+const { criarMini, janelinha, mudarBounds } = require('./mini');
+const { criarDms } = require('./dms');
 const { Presenca } = require('./discord');
 const { Voz } = require('./voz');
 const { Companheiro } = require('./companheiro');
@@ -70,6 +72,7 @@ let motor = null;
 let social = null;
 let tela = null;
 let mini = null;
+let dms = null;                  // cartoes de DM do Discord (dms.js)
 let discord = null;
 let voz = null;
 let comp = null;
@@ -143,16 +146,27 @@ function criarJanela() {
 /** Estado para o botao do topo: ligado (ajuste), disponivel (amigos podem assistir) e quem esta assistindo agora. */
 function estadoTela() {
   const logado = !!(social && social.conta.logado);
-  return { logado, ligado: !!motor.cfg.compartilhar_tela, disponivel: !!(social && social.podeTransmitir()),
+  return { logado, ligado: true, modo: motor.cfg.tela_pedidos || 'perguntar', disponivel: !!(social && social.podeTransmitir()),
     espectadores: tela ? tela.espectadoresAgora() : [] };
 }
-/** Liga/desliga a transmissao (sem argumento: inverte). Desligar derruba na hora quem estiver assistindo. */
-async function alternarTela(ligar) {
-  const v = typeof ligar === 'boolean' ? ligar : !motor.cfg.compartilhar_tela;
-  await social.acoes.setSocialCfg('compartilhar_tela', v);
-  if (!v && tela) await tela.pararTransmissao('desligou');
+/** Para na hora quem estiver vendo a tela (botao AO VIVO do topo e bandeja). */
+async function alternarTela() {
+  if (tela) await tela.pararTransmissao('desligou');
   dadosSujos = true;
   return { cfg: motor.cfg, tela: estadoTela() };
+}
+// ---------------- pedido para ver a tela: pop-up Aceitar/Recusar (30 s; sem resposta = null)
+const pedidosTela = new Map();
+function perguntarTela(de) {
+  return new Promise((ok) => {
+    const id = `tela-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const fim = (v) => { clearTimeout(t); pedidosTela.delete(id); try { mini.fecharPopup(id); } catch (_) { /* ok */ } ok(v); };
+    const t = setTimeout(() => fim(null), 30000);
+    pedidosTela.set(id, fim);
+    if (!mini) return;
+    mini.popup(`@${de} quer ver sua tela`, 'Se aceitar, a pessoa vê a sua tela inteira (todos os monitores) até você parar.', 'info',
+      { seg: 30, tag: id, rotulo: 'TELA AO VIVO', botoes: [['Aceitar', 'telaResponder', [id, true], true], ['Recusar', 'telaResponder', [id, false], false]] });
+  });
 }
 
 /** Menu do overlay e da bandeja (o mesmo do app antigo). */
@@ -160,9 +174,9 @@ function menuItens() {
   const vis = motor.cfg.overlay_visivel !== false;
   const tl = estadoTela();
   const n = tl.espectadores.length;
-  const itemTela = !tl.logado ? [] : [{
-    label: !tl.ligado ? 'Transmitir minha tela' : n ? `● Ao vivo · ${n} assistindo (clique para parar)` : '● Transmitindo a tela (clique para desligar)',
-    type: 'checkbox', checked: tl.ligado, click: () => alternarTela(!tl.ligado).catch((e) => motor.log('tela:', e.message)),
+  const itemTela = !tl.logado || !n ? [] : [{
+    label: `● Ao vivo · ${n} assistindo (clique para parar)`,
+    click: () => alternarTela().catch((e) => motor.log('tela:', e.message)),
   }];
   return [
     { label: 'Abrir painel', click: mostrar },
@@ -481,6 +495,7 @@ function iniciarLoops() {
     ultimoEstado = st;
     enviar('estado', st);
     mini.enviarEstado(st);
+    if (dms) { try { dms.tick(st); } catch (e) { motor.log('erro nas DMs:', e.message); } }
     if (dadosSujos) { dadosSujos = false; enviar('dados', motor.dados()); }
     if (tray) tray.setToolTip(`RADEON · ${st.estado === 'pausa' ? 'em pausa · ' : st.estado === 'ativo' ? `${st.verbo} · ` : ''}hoje ${core.fmtHm(st.hoje)}`);
     // pausa longa: lembra a cada 15 min
@@ -547,12 +562,14 @@ app.whenReady().then(() => {
   tela = criarTela({
     api: () => social.conta.api(), logado: () => social.conta.logado, servidor: () => social.conta.servidor,
     podeTransmitir: () => social.podeTransmitir(),
+    modoPedidos: () => motor.cfg.tela_pedidos || 'perguntar', perguntar: (de) => perguntarTela(de),
     amigos: () => social.listaAmigos(), cfg: () => motor.cfg, setCfg: (k, v) => motor.setCfg(k, v),
     log: (...m) => motor.log(...m), icone: ICONE,
     avisar: (titulo, texto) => notificar(titulo, texto, 'info', { seg: 8, tag: 'tela', sempre: true }),
   });
   Object.assign(ACOES, tela.acoes);
-  ACOES.alternarTela = (ligar) => alternarTela(ligar);       // botao do topo (true/false; outra coisa = inverte)
+  ACOES.alternarTela = () => alternarTela();
+  ACOES.telaResponder = (id, sim) => { const f = pedidosTela.get(id); if (f) f(sim === true); return true; };       // botao do topo (true/false; outra coisa = inverte)
   // abre com o Windows escondido e so acorda (mostra a janela e fala) quando abrir Blender, ZBrush ou Substance Painter
   segPlano = criarSegundoPlano({ app, ligado: () => motor.cfg.iniciar_com_windows !== false,
     janelaEmFoco: () => win.janelaEmFoco(),
@@ -565,7 +582,13 @@ app.whenReady().then(() => {
   if ((!process.env.C3D_DATA_DIR && !process.env.RADEON_PRINTS) || process.env.RADEON_SEGUNDO_PLANO_TESTE) segPlano.iniciar();
   else segPlano.parar();
   const setCfgBase = ACOES.setCfg;
-  ACOES.setCfg = (k, v) => { const r = setCfgBase(k, v); if (k === 'iniciar_com_windows') segPlano.aplicarLogin(); return r; };
+  const temaJanelas = criarTemaJanelas(() => motor.cfg.tema_cor);   // a cor de destaque vale tambem nas janelinhas
+  ACOES.setCfg = (k, v) => {
+    const r = setCfgBase(k, v);
+    if (k === 'iniciar_com_windows') segPlano.aplicarLogin();
+    if (k === 'tema_cor') temaJanelas.atualizar();
+    return r;
+  };
   criarJanela();
   mini = criarMini({ motor, menuItens, dormindo: () => segPlano.dormindo });
   // enquanto dorme, nada de pop-up nem voz
@@ -574,6 +597,8 @@ app.whenReady().then(() => {
   const dizerBase = comp.dizer.bind(comp);
   comp.dizer = (...a) => (segPlano.dormindo ? undefined : dizerBase(...a));
   Object.assign(ACOES, mini.acoes);
+  dms = criarDms({ motor, janelinha, mudarBounds, overlay: () => mini.overlay, log: (m) => motor.log(m) });
+  Object.assign(ACOES, dms.acoes);
   ligarMotor();
   criarBandeja();
   globalShortcut.register('Control+Alt+Shift+P', () => motor.alternarPausa());
@@ -643,6 +668,12 @@ async function tirarPrints(pasta) {
     await espera(700);
     fs.writeFileSync(path.join(pasta, 'festa.png'), (await janela.webContents.capturePage()).toPNG());
   }
+  if (process.env.RADEON_DMS) {             // teste: foto da janelinha de DMs (ex.: depois de =R.acao('dmTestar'))
+    await espera(Number(process.env.RADEON_DMS) || 1500);
+    const w = dms && dms.janela;
+    if (w && !w.isDestroyed()) fs.writeFileSync(path.join(pasta, 'dms.png'), (await w.webContents.capturePage()).toPNG());
+    else console.log('[dms] janela nao existe');
+  }
   saindo = true;
   app.quit();
 }
@@ -662,6 +693,7 @@ app.on('will-quit', () => {
   globalShortcut.unregisterAll();
   loops.forEach(clearInterval);
   if (mini) mini.fechar();
+  if (dms) dms.fechar();
   if (voz) voz.calar();
   if (motor) motor.fechar();
 });

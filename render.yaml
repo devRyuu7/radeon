@@ -5,7 +5,7 @@ services:
     runtime: python
     plan: free
     region: virginia        # mesma regiao do banco na Turso (aws-us-east-1)
-    buildCommand: echo "o servidor so usa a biblioteca padrao do Python"
+    buildCommand: pip install -r servidor/requirements.txt   # Pillow + PyNaCl, so para o bot do Discord (opcional)
     startCommand: python servidor/rank_server.py --host 0.0.0.0
     healthCheckPath: /api/v1
     autoDeploy: true
@@ -25,4 +25,14 @@ services:
       - key: SMTP_USUARIO     # Gmail que manda os e-mails do RADEON (codigos, recuperar senha)
         sync: false
       - key: SMTP_SENHA       # senha de app desse Gmail (16 letras) - so aqui, nunca no app
+        sync: false
+      - key: DISCORD_APP_ID          # bot do ranking no Discord (docs/DISCORD_BOT.md) - Application ID
+        sync: false
+      - key: DISCORD_PUBLIC_KEY      # Public Key da aplicacao (confere a assinatura dos botoes)
+        sync: false
+      - key: DISCORD_BOT_TOKEN       # token do bot - so aqui, nunca no app nem no GitHub
+        sync: false
+      - key: DISCORD_CANAL_RANKING   # id do canal da mensagem fixa do ranking
+        sync: false
+      - key: DISCORD_WEBHOOK_RANKING # link de webhook do canal (jeito simples, sem bot): ranking em 3 imagens + quem subiu
         sync: false

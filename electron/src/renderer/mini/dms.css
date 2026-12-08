@@ -1,0 +1,37 @@
+/* Cartoes de DM do Discord (lado oposto ao overlay). Mesmo visual escuro do RADEON. */
+.dm { display: flex; flex-direction: column; }
+.dm-pilha { width: 100%; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; }
+.dm-card { position: relative; display: flex; gap: 12px; align-items: flex-start; background: rgba(20, 20, 22, .97);
+  border: 1px solid var(--borda); border-left: 3px solid var(--acc); padding: 12px 14px 14px 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .6); overflow: hidden; }
+.lado-dir .dm-card { border-left-width: 1px; border-right: 3px solid var(--acc); }
+.dm-av { position: relative; flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
+  background: hsl(var(--h) 55% 40%); color: #fff; font: 700 17px var(--f-tit); }
+.dm-dc { position: absolute; right: -2px; bottom: -2px; width: 13px; height: 13px; border-radius: 50%; background: #5865f2;
+  border: 2px solid #141416; }
+.dm-cx { flex: 1; min-width: 0; }
+.dm-topo { display: flex; align-items: baseline; gap: 8px; }
+.dm-rot { flex: 1; font: 700 9px var(--f-tit); letter-spacing: 1.5px; color: var(--acc); }
+.dm-agora { font: 600 10px var(--f-tit); color: var(--mudo); letter-spacing: .5px; }
+.dm-nome { font: 700 14px var(--f-tit); letter-spacing: .3px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dm-txt { color: #c8c8cc; font-size: 12.5px; line-height: 1.38; margin-top: 2px; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.dm-tempo { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--acc); opacity: .75;
+  transform-origin: left; animation: dmTempo 6s linear forwards; }
+.lado-dir .dm-tempo { transform-origin: right; }
+@keyframes dmTempo { to { transform: scaleX(0); } }
+
+/* entrada / saida */
+.anim-deslizar { animation: dmDesliza .45s var(--ease); }
+.anim-deslizar.sai { animation: dmDeslizaSai .3s var(--ease) forwards; }
+.lado-esq { --dx: -110%; } .lado-dir { --dx: 110%; }
+@keyframes dmDesliza { from { opacity: 0; transform: translateX(var(--dx)); } }
+@keyframes dmDeslizaSai { to { opacity: 0; transform: translateX(var(--dx)); } }
+.anim-aparecer { animation: dmAparece .5s ease-out; }
+.anim-aparecer.sai { animation: dmApareceSai .3s ease-in forwards; }
+@keyframes dmAparece { from { opacity: 0; transform: scale(.98); } }
+@keyframes dmApareceSai { to { opacity: 0; } }
+.anim-pular { animation: dmPula .55s cubic-bezier(.34, 1.56, .64, 1); }
+.anim-pular.sai { animation: dmPulaSai .3s ease-in forwards; }
+@keyframes dmPula { 0% { opacity: 0; transform: scale(.6); } 60% { opacity: 1; } }
+@keyframes dmPulaSai { to { opacity: 0; transform: scale(.85); } }

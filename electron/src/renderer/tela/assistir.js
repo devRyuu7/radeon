@@ -30,12 +30,12 @@
   function pedir() {
     fecharPc();
     acabou = false;
-    estado('Conectando…', `Pedindo a tela de ${info.nome}.`, { giro: true });
+    estado('Esperando aceitar…', `Pedimos para ver a tela de ${info.nome}. Assim que aceitar, a tela aparece.`, { giro: true });
     T.enviar('pedido', { qualidade, v: 2 });
     clearTimeout(timerResp);
     timerResp = setTimeout(() => {
-      if (!pc) estado('Sem resposta', `${info.nome} não respondeu em 15 s. O RADEON dele pode estar fechado ou sem internet.`, { botao: true });
-    }, 15000);
+      if (!pc) estado('Sem resposta', `${info.nome} não respondeu ao pedido. O RADEON dele pode estar fechado ou sem internet.`, { botao: true });
+    }, 40000);
   }
 
   async function aoOferta(dados) {

@@ -409,6 +409,15 @@ select option { background: var(--card); }
 .cores { display: flex; gap: 8px; }
 .cores button { width: 26px; height: 26px; border: 2px solid transparent; cursor: pointer; background: var(--c); transition: transform .2s; outline: 1px solid var(--linha); }
 .cores button:hover { transform: scale(1.15); }
+/* qualquer cor: arco-iris quando nao escolhida, a propria cor quando escolhida */
+.cores .cor-livre { position: relative; width: 26px; height: 26px; cursor: pointer; border: 2px solid transparent; outline: 1px solid var(--linha);
+  background: linear-gradient(var(--c, transparent), var(--c, transparent)), conic-gradient(#ff1f3d, #ffcc33, #00c26e, #00b8d4, #2979ff, #7c4dff, #e91e8c, #ff1f3d);
+  transition: transform .2s; }
+.cores .cor-livre:hover { transform: scale(1.15); }
+.cores .cor-livre::after { content: '+'; position: absolute; inset: 0; display: grid; place-items: center; font: 700 14px var(--f-tit); color: #fff; text-shadow: 0 0 3px #000; }
+.cores .cor-livre.on { outline: 2px solid var(--txt); transform: scale(1.1); }
+.cores .cor-livre.on::after { content: ''; }
+.cores .cor-livre input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
 .cores button.on { border-color: #fff; }
 .log { font: 12px "Cascadia Mono", Consolas, monospace; color: var(--mudo); max-height: 220px; overflow-y: auto; user-select: text; }
 .log div { padding: 2px 0; }
@@ -759,3 +768,44 @@ svg.ic { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke
 #hero.em-pausa #f-relogio { animation: pausaPisca 1.6s ease-in-out infinite; }
 @keyframes pausaPisca { 50% { opacity: .35; } }
 .ao-vivo.pausa { color: var(--laranja); border-color: rgba(255, 159, 26, .45); background: rgba(255, 159, 26, .07); }
+
+/* ---------------- FILA: importar planilha */
+.fl-importar {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 14px; margin-bottom: 12px;
+  padding: 10px 14px; background: var(--sup); border: 1px dashed var(--linha);
+}
+.fl-imp-txt b { display: block; font: 700 12px var(--f-tit); letter-spacing: .5px; text-transform: uppercase; }
+.fl-imp-txt small { color: var(--mudo); }
+.fl-imp-bts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.fl-imp-dica { grid-column: 1 / -1; margin: 0; color: var(--apagado); font-size: 12px; line-height: 1.5; }
+.fl-imp-dica a { color: var(--acc-claro); text-decoration: none; white-space: nowrap; }
+.fl-imp-dica a:hover { text-decoration: underline; }
+.modal .caixa.fl-imp-caixa { width: 900px; }
+.fl-imp-caixa .fl-imp-dica { margin-top: 12px; }
+.fl-imp-resumo b.verde { color: var(--verde); }
+.fl-imp-resumo b.acc { color: var(--acc-claro); }
+.fl-imp-tabela { max-height: 48vh; overflow: auto; border: 1px solid var(--borda); }
+.fl-imp-tabela .tabela th { position: sticky; top: 0; background: var(--card); z-index: 1; }
+.fl-imp-tabela .tabela td { padding: 7px 10px; vertical-align: top; }
+.fl-imp-tabela .tabela td small { display: block; color: var(--mudo); font-size: 11px; }
+.fl-imp-tabela .tabela tr.ruim td { opacity: .75; }
+.fl-imp-tabela .fl-imp-motivo { display: block; margin-top: 3px; max-width: 220px; color: var(--mudo); }
+.fl-imp-tabela tr.ruim .fl-imp-motivo { color: var(--acc-claro); }
+.fl-imp-nota { font-size: 12px; margin: 10px 0 0; }
+textarea.fl-colar { width: 100%; box-sizing: border-box; resize: vertical; font: 12px/1.5 Consolas, monospace; }
+.modal .btn:disabled { opacity: .45; cursor: default; }
+
+/* Ajustes > DMs do Discord: telinha para escolher onde a notificacao aparece */
+.dm-mapa-caixa { display: flex; align-items: center; gap: 10px; }
+.dm-mapa { position: relative; width: 150px; height: 88px; background: #0a0a0c; border: 2px solid var(--linha); border-radius: 3px; }
+.dm-mapa .dm-barra { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; background: #1c1c20; border-top: 1px solid var(--linha); }
+.dm-slot { position: absolute; width: 34px; height: 16px; border: 1px dashed #3a3a42; background: transparent; cursor: pointer; padding: 0;
+  transition: background .15s, border-color .15s; }
+.dm-slot:hover { border-color: var(--acc); background: var(--acc-fundo); }
+.dm-slot.on { border: 1px solid var(--acc); background: var(--acc); box-shadow: 0 0 8px var(--acc); }
+.dm-slot.esq-topo, .dm-slot.esq-meio, .dm-slot.esq-baixo { left: 6px; }
+.dm-slot.dir-topo, .dm-slot.dir-meio, .dm-slot.dir-baixo { right: 6px; }
+.dm-slot.esq-topo, .dm-slot.dir-topo { top: 6px; }
+.dm-slot.esq-meio, .dm-slot.dir-meio { top: 32px; }
+.dm-slot.esq-baixo, .dm-slot.dir-baixo { top: 57px; }
+.dm-auto.on { border-color: var(--acc); color: var(--acc); background: var(--acc-fundo); }

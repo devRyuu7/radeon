@@ -14,7 +14,7 @@
       <div class="cartao hud"><i class="risco-acc"></i><span class="kick">Editar perfil</span>
         <div class="campo mt"><label>Nome que aparece</label><input type="text" id="pf-nome" maxlength="40"></div>
         <div class="campo mt"><label>Bio (até 160)</label><textarea id="pf-bio" maxlength="160" rows="3"></textarea></div>
-        <div class="campo mt"><label>Cor do perfil</label><div class="cores" id="pf-cores">${CORES_PERFIL.map((c) => `<button data-c="${c}" style="--c:${c}"></button>`).join('')}</div></div>
+        <div class="campo mt"><label>Cor do perfil</label><div class="cores" id="pf-cores">${CORES_PERFIL.map((c) => `<button data-c="${c}" style="--c:${c}"></button>`).join('')}<label class="cor-livre" id="pf-cor-livre" title="Qualquer cor"><input type="color"></label></div></div>
         <div class="acoes mt"><button class="btn primario" id="pf-salvar">Salvar perfil</button></div>
         <div class="kick mt">Imagens</div>
         <div class="acoes mt pf-imgs">
@@ -35,8 +35,18 @@
       <p class="mudo">Se você usa o Blender pela Steam, o RADEON lê as horas da sua conta da Steam neste PC (sem senha, sem internet) e mostra no seu perfil.</p>
       <div id="pf-steam" class="mt"></div></div>`;
 
-  const pintarCores = (cor) => R.$$('#pf-cores button').forEach((b) => b.classList.toggle('on', b.dataset.c.toLowerCase() === String(cor || '').toLowerCase()));
+  const pintarCores = (cor) => {
+    cor = String(cor || '').toLowerCase();
+    let achou = false;
+    R.$$('#pf-cores button').forEach((b) => { const on = b.dataset.c.toLowerCase() === cor; achou = achou || on; b.classList.toggle('on', on); });
+    const livre = R.$('#pf-cor-livre');
+    const ehLivre = !achou && /^#[0-9a-f]{6}$/.test(cor);
+    livre.classList.toggle('on', ehLivre);
+    livre.style.setProperty('--c', ehLivre ? cor : 'transparent');
+    if (/^#[0-9a-f]{6}$/.test(cor)) livre.querySelector('input').value = cor;
+  };
   R.$$('#pf-cores button').forEach((b) => { b.onclick = () => { pintarCores(b.dataset.c); if (eu) eu._cor = b.dataset.c; }; });
+  R.$('#pf-cor-livre input').oninput = (e) => { const c = e.target.value.toLowerCase(); pintarCores(c); if (eu) eu._cor = c; };
 
   // E-mail e 2 etapas: em desenvolvimento (o servidor ainda nao manda e-mail). O codigo antigo esta no git (ba77573).
   function pintarSeg() {

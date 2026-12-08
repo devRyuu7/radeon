@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const core = require('./core');
 const instalador = require('./instalador');
 const competitivo = require('./competitivo');
+const importar = require('./core/importar');
 
 function normalizar(c) {
   const out = { ...c };
@@ -19,12 +20,42 @@ function normalizar(c) {
   return out;
 }
 
+/** Le o arquivo da planilha como texto (UTF-8 ou, se nao for, Windows-1252 do "CSV" antigo do Excel). */
+function lerArquivoPlanilha(p) {
+  const ext = path.extname(p).toLowerCase();
+  const excel = 'Esse arquivo é do Excel/planilha, não CSV. No Excel: Arquivo > Salvar como > "CSV UTF-8 (delimitado por vírgulas)" e importe o .csv. (No Google Planilhas: Arquivo > Fazer download > CSV.)';
+  if (['.xlsx', '.xls', '.xlsm', '.xlsb', '.ods', '.numbers'].includes(ext)) throw new Error(excel);
+  const st = fs.statSync(p);
+  if (st.size > 5 * 1024 * 1024) throw new Error('Planilha grande demais (mais de 5 MB).');
+  const buf = fs.readFileSync(p);
+  if (buf.length >= 4 && buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04) throw new Error(excel);   // zip = xlsx renomeado
+  if (buf.length >= 2 && ((buf[0] === 0xff && buf[1] === 0xfe) || (buf[0] === 0xfe && buf[1] === 0xff))) {
+    return new TextDecoder(buf[0] === 0xff ? 'utf-16le' : 'utf-16be').decode(buf);       // "Texto Unicode" do Excel
+  }
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (_) { /* nao e UTF-8 */ }
+  try { return new TextDecoder('windows-1252').decode(buf); } catch (_) { return buf.toString('latin1'); }
+}
+
 /**
  * `ctx` dá acesso ao estado mutável do main.js (janela, motor, social, mini, discord, voz, comp, atualizador)
  * e às funções auxiliares que ele define (mostrar, abrirConversa, instalarAddon, ...), sem copiar nada: cada
  * getter lê o valor atual da variável do main.js no momento em que a ação é de fato chamada pela interface.
  */
 function criarAcoes(ctx) {
+  // ultima previa de planilha: a interface so devolve o token e os numeros das linhas escolhidas,
+  // e o que entra na fila e sempre o que o main validou (nunca campos vindos da interface)
+  let previa = null;
+  const previaPlanilha = (texto, arquivo) => {
+    const r = importar.analisarPlanilha(texto);
+    const naFila = new Set(ctx.motor.store.fila().map((c) => `${core.norm(c.cliente)}|${core.norm(c.descricao)}`));
+    for (const l of r.linhas) {
+      l.duplicada = !l.erro && naFila.has(`${core.norm(l.campos.cliente)}|${core.norm(l.campos.descricao)}`);
+      if (l.duplicada) l.avisos.push('parece que já está na fila');
+      delete l.bruto;
+    }
+    previa = { token: crypto.randomBytes(8).toString('hex'), linhas: r.linhas };
+    return { ...r, token: previa.token, arquivo };
+  };
   return {
     // janela / sistema
     abrirPainel: () => ctx.mostrar(),
@@ -138,6 +169,41 @@ function criarAcoes(ctx) {
       if (ctx.social) setTimeout(() => ctx.social.enviarStats(), 1500);
       return nova;
     },
+    // importar servicos de uma planilha (CSV): base -> previa -> importar so as linhas validas escolhidas
+    planilhaBase: async () => {
+      const r = await dialog.showSaveDialog(ctx.janela, { title: 'Salvar planilha base',
+        defaultPath: path.join(app.getPath('documents'), 'RADEON-servicos.csv'),
+        filters: [{ name: 'Planilha CSV', extensions: ['csv'] }] });
+      if (r.canceled || !r.filePath) return '';
+      fs.writeFileSync(r.filePath, importar.planilhaBase(), 'utf-8');
+      shell.showItemInFolder(r.filePath);
+      return r.filePath;
+    },
+    planilhaAbrir: async () => {
+      const r = await dialog.showOpenDialog(ctx.janela, { title: 'Importar planilha de serviços', properties: ['openFile'],
+        filters: [{ name: 'Planilha CSV', extensions: ['csv', 'txt', 'tsv'] }, { name: 'Todos os arquivos', extensions: ['*'] }] });
+      if (r.canceled || !r.filePaths[0]) return null;
+      return previaPlanilha(lerArquivoPlanilha(r.filePaths[0]), path.basename(r.filePaths[0]));
+    },
+    planilhaTexto: (texto) => previaPlanilha(String(texto || '').slice(0, 2 * 1024 * 1024), 'texto colado'),
+    planilhaImportar: (token, numeros) => {
+      if (!previa || previa.token !== token) throw new Error('A prévia expirou. Abra a planilha de novo.');
+      const quero = new Set((Array.isArray(numeros) ? numeros : []).map(Number));
+      const novas = [];
+      for (const l of previa.linhas) {
+        if (l.erro || !quero.has(l.n)) continue;
+        novas.push(ctx.motor.adicionar(normalizar(l.campos), 'planilha'));
+      }
+      previa = null;
+      return { importadas: novas.length };
+    },
+    planilhaPrompt: () => { clipboard.writeText(importar.promptIa()); return true; },
+    // teste: RADEON_IMPORTAR_TESTE=arquivo.csv abre a previa sem o dialogo (e RADEON_IMPORTAR_TESTE_OK=1 ja importa)
+    planilhaTeste: () => {
+      const p = process.env.RADEON_IMPORTAR_TESTE;
+      if (!p) return null;
+      return { ...previaPlanilha(lerArquivoPlanilha(p), path.basename(p)), auto: process.env.RADEON_IMPORTAR_TESTE_OK === '1' };
+    },
     editar: (cid, campos) => ctx.motor.editar(cid, normalizar(campos)),
     remover: (cid) => ctx.motor.remover(cid),
     reordenar: (ids) => ctx.motor.reordenar(ids),
@@ -165,4 +231,4 @@ function criarAcoes(ctx) {
   };
 }
 
-module.exports = { criarAcoes, normalizar };
+module.exports = { criarAcoes, normalizar, lerArquivoPlanilha };

@@ -180,12 +180,15 @@ def main():
     if res:      # copia de seguranca no Supabase Storage (e restaura sozinho se o banco vier vazio)
         reserva.Guardiao(servico, res, float(os.environ.get("RESERVA_HORAS") or cfg.get("reserva_horas") or 6),
                          log=lambda m: print(m, flush=True)).iniciar()
+    import bot_discord      # ranking no Discord (opcional: sem DISCORD_* ou sem Pillow fica desligado)
+    bot = bot_discord.iniciar(servico, log=lambda m: print(m, flush=True))
     srv = criar_servidor(host, porta, servico)
     print(f"Servidor do RADEON rodando em http://{'127.0.0.1' if host in ('0.0.0.0', '') else host}:{porta}",
           flush=True)
     print(f"Banco: {banco.descrever()}" + ("" if banco.turso_configurado() else f" em {a.dados}")
           + ("  ·  reserva no Supabase" if res else "") + ("  ·  voz Fish ligada" if servico.fala.ligada else "")
           + ("  ·  e-mail ligado" if servico.correio.ligado else "")
+          + ("  ·  bot do Discord ligado" if bot else "")
           + "  ·  Ctrl+C para parar", flush=True)
     try:
         srv.serve_forever()

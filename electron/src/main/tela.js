@@ -189,6 +189,7 @@ function criarTela(d) {
   const EVENTOS_TELA = ['display-added', 'display-removed', 'display-metrics-changed'];
   try { for (const ev of EVENTOS_TELA) screen.on(ev, aoMudarMonitores); } catch (_) { /* sem screen (teste) */ }
 
+  const pendentes = new Set();          // sessoes esperando a pessoa aceitar/recusar
   async function aoPedido(s, novo) {
     let amigo = false;
     try { amigo = (await d.amigos()).some((x) => x.usuario === s.de); } catch (_) { amigo = false; }
@@ -207,6 +208,21 @@ function criarTela(d) {
       log(`tela: pedido de @${s.de} recusado (${dec.motivo}).`);
       if (amigo || d.loopback) enviarSinal('transmissor', s.de, s.sessao, 'recusa', { motivo: dec.motivo });
       return;
+    }
+    // pedido velho (a pessoa estava offline quando foi mandado): ignora
+    if (s.em && Date.now() / 1000 - Number(s.em) > 20) { log(`tela: pedido antigo de @${s.de} ignorado.`); return; }
+    // perguntar (padrao): pop-up Aceitar/Recusar; aprovar: entra direto
+    if ((d.modoPedidos ? d.modoPedidos() : 'aprovar') !== 'aprovar' && d.perguntar) {
+      if (pendentes.has(s.sessao)) return;              // o mesmo pedido de novo enquanto espera a resposta
+      pendentes.add(s.sessao);
+      let sim = false;
+      try { sim = await d.perguntar(s.de); } catch (_) { sim = false; } finally { pendentes.delete(s.sessao); }
+      if (sim !== true) {
+        log(`tela: pedido de @${s.de} ${sim === null ? 'sem resposta' : 'recusado por você'}.`);
+        enviarSinal('transmissor', s.de, s.sessao, 'recusa', { motivo: sim === null ? 'sem_resposta' : 'negou' });
+        return;
+      }
+      if (transmitindo.size >= L.MAX_ESPECTADORES) { enviarSinal('transmissor', s.de, s.sessao, 'recusa', { motivo: 'cheio' }); return; }
     }
     transmitindo.set(s.sessao, s.de);
     garantirTx(monitores);
