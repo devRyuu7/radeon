@@ -5,7 +5,7 @@
   const pg = R.$('#pg-ajustes');
   const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   const MODOS = [['perguntar', 'Perguntar'], ['auto', 'Concluir sozinho'], ['ignorar', 'Ignorar']];
-  const CORES = ['#ff4417', '#e0182d', '#ff7a1a', '#e91e8c', '#7c4dff', '#2979ff', '#00b8d4', '#00c26e', '#ffcc33', '#c3c3c3'];
+  const CORES = ['#ff1f3d', '#ff4417', '#ff7a1a', '#e91e8c', '#7c4dff', '#2979ff', '#00b8d4', '#00c26e', '#ffcc33', '#c3c3c3'];
 
   const linha = (titulo, sub, controle) => `<div class="aj-linha"><div class="txt"><b>${titulo}</b>${sub ? `<small>${sub}</small>` : ''}</div>${controle}</div>`;
   const tog = (k) => `<div class="toggle" data-tog="${k}"></div>`;
@@ -92,7 +92,7 @@
       set('dias_trabalho', [...atual].sort());
     };
   });
-  R.$$('#aj-cores button').forEach((b) => { b.onclick = () => set('tema_cor', b.dataset.c === '#ff4417' ? '' : b.dataset.c); });
+  R.$$('#aj-cores button').forEach((b) => { b.onclick = () => set('tema_cor', b.dataset.c === '#ff1f3d' ? '' : b.dataset.c); });
   R.$('#aj-pasta-bt').onclick = async () => { const p = await R.acao('escolherPasta'); if (p) set('pasta_entregas', p); };
   R.$('#aj-wh-bt').onclick = async () => { R.$('#aj-wh').textContent = 'enviando…'; R.$('#aj-wh').textContent = await R.acao('testarWebhook'); };
   const st = (id, txt, cor = '') => { const e = R.$(id); e.textContent = txt; e.className = `aj-status ${cor}`; };
@@ -162,7 +162,7 @@
     R.$$('[data-txt]', pg).forEach((i) => { if (document.activeElement !== i) i.value = cfg[i.dataset.txt] || ''; });
     R.$$('[data-seg]', pg).forEach((s) => R.$$('button', s).forEach((b) => b.classList.toggle('on', cfg[s.dataset.seg] === b.dataset.v)));
     R.$$('#aj-dias button').forEach((b) => b.classList.toggle('on', (cfg.dias_trabalho || []).includes(Number(b.dataset.d))));
-    R.$$('#aj-cores button').forEach((b) => b.classList.toggle('on', (cfg.tema_cor || '#ff4417') === b.dataset.c));
+    R.$$('#aj-cores button').forEach((b) => b.classList.toggle('on', (cfg.tema_cor || '#ff1f3d') === b.dataset.c));
     R.$('#aj-pasta').textContent = cfg.pasta_entregas || 'nenhuma';
     R.$('#aj-overlay').classList.toggle('on', cfg.overlay_visivel !== false);
     R.$('#aj-inten').value = cfg.fundo_intensidade || 35;
@@ -191,7 +191,7 @@
 
   // cor de destaque no app inteiro
   R.aplicarTema = (cor) => {
-    cor = /^#[0-9a-f]{6}$/i.test(cor || '') ? cor : '#ff4417';
+    cor = /^#[0-9a-f]{6}$/i.test(cor || '') ? cor : '#ff1f3d';
     const r = document.documentElement.style;
     const [x, y, z] = [1, 3, 5].map((i) => parseInt(cor.slice(i, i + 2), 16));
     const claro = '#' + [x, y, z].map((v) => Math.round(v + (255 - v) * 0.25).toString(16).padStart(2, '0')).join('');

@@ -4,7 +4,7 @@
 (() => {
   const pg = R.$('#pg-hoje');
   const SEM = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
-  const FASE_COR = { modelagem: '#ff4417', escultura: '#ff9f1a', pintura: '#c2185b', textura: '#7c4dff', materiais: '#00a88f',
+  const FASE_COR = { modelagem: '#ff1f3d', escultura: '#ff9f1a', pintura: '#c2185b', textura: '#7c4dff', materiais: '#00a88f',
     render: '#2979ff', uv: '#ffcc33', referencias: '#8c8c92', teste: '#22dd55', outro: '#5a5a62' };
   pg.innerHTML = `
     <div class="cab entra"><h1><small>01 · Trabalho</small>Hoje e metas</h1></div>

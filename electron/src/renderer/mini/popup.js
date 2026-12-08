@@ -3,8 +3,8 @@
 'use strict';
 
 (() => {
-  const TIPOS = { ok: ['#22dd55', '✔', 'ENTREGA'], pergunta: ['#ff4417', '?', 'CONFIRMAR'], rank: ['#ffcc33', '▲', 'RANKING'],
-    aviso: ['#ff9f1a', '!', 'AVISO'], info: ['#ff4417', 'i', 'RADEON'], voz: ['#ff7046', '◉', 'FALANDO'] };
+  const TIPOS = { ok: ['#22dd55', '✔', 'ENTREGA'], pergunta: ['#ff1f3d', '?', 'CONFIRMAR'], rank: ['#ffcc33', '▲', 'RANKING'],
+    aviso: ['#ff9f1a', '!', 'AVISO'], info: ['#ff1f3d', 'i', 'RADEON'], voz: ['#ff5a6e', '◉', 'FALANDO'] };
   const pilha = document.getElementById('pilha');
   const acao = (n, ...a) => window.radeon.acao(n, ...a);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

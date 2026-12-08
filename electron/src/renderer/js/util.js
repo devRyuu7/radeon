@@ -28,7 +28,7 @@ R.label = (c, max = 44) => {
   const s = [c.cliente, c.descricao].filter(Boolean).join(' – ') || c.apelido || '(sem nome)';
   return s.length <= max ? s : s.slice(0, max - 1) + '…';
 };
-const CORES = ['#ff4417', '#ff7a1a', '#c2185b', '#7c4dff', '#00a88f', '#2979ff', '#b8860b'];
+const CORES = ['#ff1f3d', '#ff7a1a', '#c2185b', '#7c4dff', '#00a88f', '#2979ff', '#b8860b'];
 R.corDe = (txt) => {
   let h = 0;
   for (const ch of String(txt || '?')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;

@@ -1,7 +1,7 @@
 /* Janelinhas sempre no topo: overlay (mini timer) e pop-ups do canto. Mesmo visual techno do painel. */
 :root {
   --bg: #0c0c0e; --card: #18181a; --card2: #202023; --linha: #34343a; --borda: #2a2a2f; --txt: #dcdcdc; --mudo: #8c8c92;
-  --apagado: #5a5a62; --acc: #ff4417; --acc-claro: #ff7046; --verde: #22dd55; --laranja: #ff9f1a; --ouro: #ffcc33;
+  --apagado: #5a5a62; --acc: #ff1f3d; --acc-claro: #ff5a6e; --verde: #22dd55; --laranja: #ff9f1a; --ouro: #ffcc33;
   --f-tit: "Bahnschrift", "Segoe UI", sans-serif; --f-txt: "Segoe UI Variable Text", "Segoe UI", sans-serif;
   --ease: cubic-bezier(.2, .8, .2, 1);
 }
@@ -43,11 +43,11 @@ html, body { margin: 0; background: transparent; color: var(--txt); font: 13px v
 .ov-hoje b { font: 700 12px var(--f-tit); }
 .ov-seq { margin-left: auto; color: var(--ouro); font: 700 11px var(--f-tit); }
 .ov-prox { color: var(--mudo); font-size: 11px; }
-.ov-alerta { margin-top: 6px; background: rgba(255, 68, 23, .18); border-left: 3px solid var(--acc); padding: 4px 8px; font: 700 11px var(--f-tit); }
+.ov-alerta { margin-top: 6px; background: rgba(255, 31, 61, .18); border-left: 3px solid var(--acc); padding: 4px 8px; font: 700 11px var(--f-tit); }
 .ov-banner { margin-top: 8px; background: var(--card2); border-left: 3px solid var(--acc); padding: 8px 10px; font: 600 12px var(--f-tit);
   white-space: pre-line; animation: ovEntra .35s var(--ease); cursor: default; }
-.ov-caixa.distraido { border-color: rgba(255, 68, 23, .6); animation: alarme 1.2s infinite; }
-@keyframes alarme { 50% { box-shadow: 0 0 0 1px var(--acc), 0 0 22px rgba(255, 68, 23, .45); } }
+.ov-caixa.distraido { border-color: rgba(255, 31, 61, .6); animation: alarme 1.2s infinite; }
+@keyframes alarme { 50% { box-shadow: 0 0 0 1px var(--acc), 0 0 22px rgba(255, 31, 61, .45); } }
 
 /* ---------------- pop-ups */
 .pp { display: flex; align-items: flex-end; height: 100vh; }

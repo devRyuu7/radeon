@@ -3,7 +3,7 @@
 
 (() => {
   const pg = R.$('#pg-perfil');
-  const CORES_PERFIL = ['#ff4417', '#ff7a1a', '#ffcc33', '#22dd55', '#00a88f', '#2979ff', '#7c4dff', '#c2185b', '#dcdcdc'];
+  const CORES_PERFIL = ['#ff1f3d', '#ff7a1a', '#ffcc33', '#22dd55', '#00a88f', '#2979ff', '#7c4dff', '#c2185b', '#dcdcdc'];
   let eu = null;
 
   pg.innerHTML = `

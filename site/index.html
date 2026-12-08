@@ -12,7 +12,7 @@
   <style>
     :root {
       --bg: #0a0a0b; --card: #121214; --card2: #19191c; --linha: #2c2c32; --borda: #222227; --txt: #ececee; --mudo: #8d8d95;
-      --apagado: #55555e; --acc: #ff4417; --acc-claro: #ff7046; --verde: #22dd55; --ouro: #ffcc33; --amarelo: #ffe14d;
+      --apagado: #55555e; --acc: #ff1f3d; --acc-claro: #ff5a6e; --verde: #22dd55; --ouro: #ffcc33; --amarelo: #ffe14d;
       --f-tit: "Bahnschrift", "DIN Condensed", "Arial Narrow", "Segoe UI", sans-serif;
       --f-txt: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
       --f-mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
@@ -102,7 +102,7 @@
     .hud::before { content: "+"; position: absolute; left: 6px; top: 2px; color: var(--apagado); font: 12px var(--f-tit); }
     .hud::after { content: "+"; position: absolute; right: 6px; bottom: 2px; color: var(--apagado); font: 12px var(--f-tit); }
     .hud .risco { position: absolute; top: -1px; left: 20px; width: 48px; height: 3px; background: var(--acc); }
-    .janela { padding: 26px 28px; box-shadow: 14px 14px 0 rgba(255, 68, 23, .18), 0 40px 100px rgba(0,0,0,.6); }
+    .janela { padding: 26px 28px; box-shadow: 14px 14px 0 rgba(255, 31, 61, .18), 0 40px 100px rgba(0,0,0,.6); }
     .chips { display: flex; gap: 8px; flex-wrap: wrap; }
     .chip { font: 700 10px var(--f-tit); letter-spacing: 1.5px; border: 1px solid var(--linha); padding: 4px 9px; color: var(--mudo); }
     .chip.on { color: var(--verde); border-color: rgba(34, 221, 85, .4); }
@@ -528,7 +528,7 @@
 
     const avatar = (p) => {
       const url = p.avatar ? (p.avatar.startsWith('http') ? p.avatar : SERV + p.avatar) : '';
-      return url ? `style="background-image:url('${R.esc(url)}')"` : `style="background:${R.esc(p.cor || '#ff4417')}"`;
+      return url ? `style="background-image:url('${R.esc(url)}')"` : `style="background:${R.esc(p.cor || '#ff1f3d')}"`;
     };
     const inicial = (p) => (p.avatar ? '' : R.esc((p.nome || p.usuario || '?').trim().charAt(0).toUpperCase()));
 

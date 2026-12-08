@@ -721,7 +721,7 @@ function validWebhook(url) {
     'https://ptb.discord.com/api/webhooks/', 'https://canary.discord.com/api/webhooks/'].some((p) => url.startsWith(p));
 }
 
-async function sendWebhook(url, title, fields, color = 0xFF4417) {
+async function sendWebhook(url, title, fields, color = 0xFF1F3D) {
   const payload = { username: 'RADEON', embeds: [{ title, color,
     fields: fields.map(([name, value]) => ({ name, value: String(value), inline: true })),
     timestamp: new Date().toISOString() }] };
