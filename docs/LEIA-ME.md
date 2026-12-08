@@ -1,151 +1,213 @@
 # RADEON
 
-Organizador de comissões do Blender: fila de serviços, timer automático, overlay no canto da tela, metas diárias,
-histórico, **conta com login** e **ranking** de foco, entregas e faturamento (R$, US$ ou Robux).
+Painel para artista 3D freelancer: timer de foco no Blender, fila de comissões com prazo e valor
+(R$, US$ ou Robux), meta do dia, histórico, ranking competitivo com os amigos e um companheiro com voz.
 
-## Abrir
+## Instalar
 
-Dê **dois cliques em `RADEON.pyw`** (o `Comissoes 3D.pyw` antigo também funciona). Não abre janela de cmd.
-- Na primeira vez aparece a tela de **entrar / criar conta**. O app só começa a contar tempo depois que você entra.
-- Abre o painel e um **overlay** pequeno no canto superior direito (arraste para mudar de lugar).
-- Fechar o painel = minimizar (o overlay continua). Para encerrar: botão **Sair**, ou clique direito no overlay › Sair.
-- Dica: clique direito no `.pyw` › Enviar para › Área de trabalho (criar atalho).
-
-## Instalar em outro PC e atualização automática
-
-- **Baixar:** https://radeon-ranking.onrender.com/baixar
-  (dois cliques; não precisa de administrador nem de Python). Instala em `%LOCALAPPDATA%\Programs\RADEON`,
-  cria atalhos, aparece em "Aplicativos instalados" e tem desinstalador próprio (que pergunta se apaga seus dados).
-- **Toda vez que abre**, a tela de carregamento confere o GitHub (`devRyuu7/radeon`, ramo `main`), baixa e instala o
-  que mudou, liga o servidor do ranking e puxa seu perfil. Com o app aberto, ele confere a cada 30 min e mostra
-  "Reiniciar agora" quando sai versão nova.
-- Seus dados nunca são trocados (`dados.json`, `config.json`, `conta.json`, `voz.json`, `memoria.json`,
-  `servidor/dados/`). Se a versão nova tiver erro de código ela é recusada; a anterior fica em `_versao_anterior/`.
-- **Neste PC (pasta com git)** ele faz `git pull` sozinho só se você não tiver mudança local sem enviar.
-- **Publicar uma versão:** `git commit` + `git push`. O Render pega o código e os apps se atualizam pelo
-  servidor (só quem tem conta; o repositório é privado).
-- **Instalador novo:** aba Actions › Instalador › Run workflow.
-- O Windows pode avisar "O Windows protegeu o computador" (instalador sem assinatura digital):
+- **Baixar:** <https://radeon-ranking.onrender.com/baixar> (ou a aba **Releases** do GitHub).
+  Dois cliques, não precisa de administrador. Cria atalho na área de trabalho e no Iniciar e aparece em
+  "Aplicativos instalados" com desinstalador próprio.
+- O Windows pode avisar "O Windows protegeu o computador" (o instalador não é assinado):
   **Mais informações › Executar assim mesmo**.
+- **Primeira vez:** o app confere se o add-on do RADEON está no Blender e oferece instalar, com barra de progresso.
+  Depois aparece a tela de **entrar / criar conta**. O timer só começa a contar depois que você entra.
+- Já usava o RADEON antigo (Python)? Na primeira abertura ele traz sozinho suas comissões, ajustes, conta e memória
+  (nunca sobrescreve o que já existe).
 
-## Tela FOCO (a primeira do app)
+## Atualização automática
 
-- O serviço de **agora** em letras grandes, o tempo nele, quanto falta da estimativa e o prazo.
-- **Anel da meta do dia** à direita (fica verde quando você bate) e a sequência 🔥 de dias.
-- **✔ ENTREGUEI** conclui e já mostra o próximo; **Próximo ▸** troca de serviço sem concluir.
-- **Próximos na fila:** clique num para trabalhar nele agora.
-- **+ Adicionar rápido:** escreva numa linha só e aperte Enter, ex.:
-  `Ana dragão 850 sexta 12h`  ·  `Bruno rig robô 400 +2 5h`  ·  `Carla render garrafa 1.200,00 15/12 4h`
-  (cliente · o que é · valor · prazo · horas). Ele mostra embaixo o que entendeu antes de você confirmar.
+- Ao abrir, o app pergunta ao servidor qual é a versão publicada. Se tiver uma nova, mostra a tela com a barra,
+  baixa, instala e reabre sozinho. Com o app aberto ele confere de novo de tempos em tempos e reinicia sozinho
+  em 15 s quando sai versão nova (seus dados ficam salvos).
+- Só o código do app e o add-on são trocados. Seus dados **nunca** são tocados.
+- Se a versão nova precisar de dependências novas, ele não troca nada e avisa para baixar o instalador novo.
+- O add-on no Blender também é atualizado sozinho quando o app atualiza.
 
-## Atalhos, sons e barra de status
+## As abas
 
-- **Ctrl+N** adicionar rápido · **Ctrl+Enter** entregar a atual · **Ctrl+1…6** trocar de aba ·
-  **Ctrl+Alt+Shift+C** entregar de qualquer lugar (até com o Blender em foco).
-- **Sons:** entregar (com confete na tela), meta do dia batida, pausou por ócio, voltou a contar, comissão adicionada.
-  Liga/desliga e volume em **Ajustes › Overlay e avisos**.
-- **Barra de status** (rodapé): se o Blender está em foco, qual arquivo .blend está aberto e para qual comissão
-  o tempo está indo, segundos de ócio, se o add-on está instalado e sua posição no ranking (clique para abrir).
+Troque de aba com **Ctrl+1 … Ctrl+9**.
 
-## Instalar o add-on no Blender (Steam ou normal, é igual)
+| Aba | O que tem |
+|---|---|
+| **Foco** | o serviço de agora em letras grandes, o tempo nele, quanto falta da estimativa e o prazo; anel da meta do dia; **Entreguei**, **Pausar**, próximos da fila e os últimos 7 dias |
+| **Fila** | todas as comissões: arraste para reordenar, buscar, trabalhar, editar, entregar, remover |
+| **Hoje e metas** | meta do dia, sequência 🔥, ritmo por prazo, últimos 14 dias, atrasos e risco |
+| **Histórico** | horas reais × estimadas, diferença em % e R$/hora de cada comissão entregue |
+| **Ranking** | competitivo (elos e RR), foco, entregas, faturamento e horas de Blender na Steam |
+| **Amigos** | pedidos de amizade, quem está online e o que está fazendo, tela ao vivo |
+| **Meu perfil** | seu cartão público, foto, capa, bio, cor, senha, sair e excluir a conta |
+| **Ajustes** | trabalho e metas, Blender e entregas, avisos, Discord, voz, add-on, aparência e registro |
+| **Painel** | só aparece para a conta do dono do RADEON (administração) |
 
-**Jeito fácil (1 clique):** no app, aba **AJUSTES › ⚡ Instalar no Blender** (ou clique direito no overlay ›
-Instalar add-on no Blender; na primeira vez o próprio overlay oferece **⚡ Instalar agora**).
-Depois **feche e abra o Blender** — o add-on liga sozinho. Na Vista 3D aperte **N** › aba **RADEON** ›
-**Testar conexão**: em ~2 s aparece "Add-on do Blender conectado" no overlay.
-O botão instala em todas as versões do Blender que você já abriu (inclusive o da Steam) e, quando o app
-for atualizado, atualiza o add-on sozinho. Para tirar: **Remover do Blender**.
+### Adicionar rápido
 
-Jeito manual (se preferir): Blender › Edit › Preferences › Add-ons › setinha ▾ no canto › **Install from Disk…** ›
-`comissoes_addon.py` › marque **RADEON (conector)**.
+Na aba Foco (ou **Ctrl+N** de qualquer aba), escreva numa linha só e aperte Enter:
 
-O add-on avisa o app quando: um **render termina**, você **exporta FBX ou glTF** (testado) ou clica em **Marcar como entregue**.
-OBJ/STL/USD são exportadores internos do Blender: o add-on tenta detectar, mas não é garantido — para esses,
-use a **pasta de entregas** (veja abaixo) ou o botão **Marcar como entregue**.
-O Blender da Steam atualiza sozinho; se mudar de versão (ex.: 4.5 → 5.0), instale o add-on de novo na versão nova.
+```
+Ana dragão 850 sexta 12h
+Bruno rig robô 400 +2 5h
+Carla render garrafa 1.200,00 15/12 4h
+Diego modelo 50 usd +3 2h
+```
 
-## Como testar (5 minutos)
+É cliente · o que é · valor · prazo · horas. Ele mostra embaixo o que entendeu antes de você confirmar.
+Moeda: `50 usd`, `$50`, `10.000 robux` (sem moeda = R$). Para preencher campo a campo, use **Fila › + Nova comissão**.
 
-0. **Add-on:** AJUSTES › ⚡ Instalar no Blender, depois feche e abra o Blender.
-1. **Fila:** no painel › FILA › **+ Nova comissão**. Ex.: Cliente `Teste`, Prazo `+3`, Horas `2`, Apelido `teste`.
-2. **Timer:** no Blender, salve um arquivo como `teste_v1.blend`. Clique no Blender e mexa o mouse:
-   o overlay mostra **● CONTANDO · pelo arquivo** e o tempo sobe.
-3. **Fora do Blender:** clique em outra janela (navegador) → **○ FORA DO BLENDER**, o tempo para.
-4. **Ócio:** em AJUSTES ponha "Pausar depois de" = `15` seg. Deixe o Blender em foco sem tocar em nada:
-   depois de 15 s vira **⏸ PAUSADO · ócio** (e esses segundos parados não contam). Volte para 120 depois.
-5. **Add-on:** no Blender aperte **F12** (render). O overlay pergunta "Render terminado… Concluir?".
-   Clique **Agora não** (ou **Concluir** e depois **Desfazer**).
-6. **Concluir:** **Ctrl+Alt+Shift+C** (funciona até com o Blender em foco), ou o botão no painel/overlay.
-   Aparece o pop-up do RADEON no canto da tela "entregue — Próximo: X" e a fila avança.
-   Dá para **Desfazer** pelo overlay.
+## Atalhos
 
-Testes automáticos (opcional): `python teste_core.py` e `python servidor/teste_servidor.py` nesta pasta.
+| Atalho | O que faz |
+|---|---|
+| **Ctrl+Alt+Shift+C** | entregar a comissão atual, de qualquer lugar (até com o Blender em foco) |
+| **Ctrl+Alt+Shift+P** | pausar / voltar a contar, de qualquer lugar |
+| **Ctrl+N** | adicionar rápido |
+| **Ctrl+Enter** | entregar a atual (com o painel aberto) |
+| **Ctrl+1 … Ctrl+9** | trocar de aba |
 
-## Como funciona
+O ícone na bandeja do Windows (clique direito) também tem: abrir painel, entregar, pausar, ranking, conversar,
+instalar o add-on, mostrar/esconder o overlay e **Sair do RADEON**.
 
-- **Timer:** conta só com a janela do `blender.exe` em primeiro plano e com mouse/teclado em uso.
-  Ficou parado olhando o modelo menos que o limite de ócio? Conta. Passou do limite? Pausa e descarta o tempo parado.
-- **Qual comissão:** se o **apelido** aparece no nome do `.blend` aberto (`dragao` → `Dragao_v3.blend`), o tempo vai para ela;
-  senão vai para a **atual (★)** da fila.
-- **Conclusão automática** (AJUSTES › Conclusão automática; clique no botão para trocar *perguntar → concluir sozinho → ignorar*):
-  - Render terminou / Exportou: padrão **perguntar** (renders de teste não concluem nada sozinhos).
+## Overlay e pop-ups
+
+- **Overlay:** mini timer sempre no topo, no canto da tela: o que você está fazendo, tempo na comissão, dia × meta
+  e o próximo. Arraste para mover; se sumir da tela, **Ajustes › Recentralizar overlay**.
+  A cada 20 min, se o seu foco estiver bom, ele se abre e avisa.
+- **Pop-ups:** avisos no canto da tela no estilo do app (entregou, confirmar entrega, subiu de elo, amigo online…).
+  Não roubam o foco do Blender e pausam com o mouse em cima. Liga/desliga e **Testar pop-up** em Ajustes.
+- **Sons:** entregar, meta batida, pausou por ócio, voltou a contar, comissão adicionada. Volume em Ajustes.
+- **O X só minimiza** (Ajustes): fechar a janela deixa o RADEON na bandeja contando.
+
+## Como o timer funciona
+
+- Conta só com o `blender.exe` em primeiro plano **e** com mouse/teclado em uso.
+  Ficou parado olhando o modelo menos que o limite de ócio (padrão 120 s)? Conta.
+  Passou do limite? Pausa e descarta o tempo parado.
+- **Outros programas de trabalho** (Substance, ZBrush…): coloque o nome do .exe ou do título em Ajustes,
+  separados por vírgula.
+- **Só contar o blender.exe** (ligado por padrão) ignora abas com "Blender" no título do navegador.
+- **Qual comissão recebe o tempo:** se o **apelido** da comissão aparece no nome do `.blend` aberto
+  (`dragao` → `Dragao_v3.blend`), vai para ela; senão vai para a **atual (★)** da fila.
+- **Pausa:** botão **Pausar** na aba Foco, no menu da bandeja ou **Ctrl+Alt+Shift+P**.
+  Em pausa longa ele lembra a cada 15 min.
+- **Procrastinação:** se você ficar no YouTube, TikTok etc. no meio do trabalho por alguns minutos, ele dá uma bronca.
+  Em Ajustes dá para desligar, mudar os minutos e liberar apps (ex.: `discord`).
+
+## Metas e entrega
+
+- **Meta do dia** = horas por dia de trabalho necessárias para cumprir **todos** os prazos da fila
+  (ou a meta mínima, se for maior). Ajuste os **dias de trabalho**, a meta mínima e o máximo por dia em Ajustes.
+- **Conclusão automática** (Ajustes › Blender e entregas), cada uma com *Perguntar / Concluir sozinho / Ignorar*:
+  - **Render terminou** e **Exportou** (FBX, glTF…): padrão *Perguntar*, para render de teste não concluir nada.
   - **Pasta de entregas:** arquivo novo nela conclui a comissão cujo apelido está no nome do arquivo (ou a atual).
+    Padrão *Concluir sozinho*.
   - **Marcar como entregue** no add-on: sempre conclui.
-- **Metas:** a meta do dia = horas por dia de trabalho necessárias para cumprir **todos** os prazos da fila
-  (ou a meta mínima, se maior). A aba HOJE mostra progresso, sequência 🔥 de dias batendo a meta, atrasos e risco.
-- **Histórico:** horas reais × estimadas, diferença em % e **R$/hora** de cada comissão entregue.
-- **Discord (opcional):** cole o link do webhook em AJUSTES › Discord › SALVAR. Ele fica só no `config.json` deste PC.
-- **Moedas:** cada comissão tem valor em **R$, US$ ou Robux** (no adicionar rápido: `50 usd`, `$50`, `10.000 robux`).
-  Os totais convertem para reais (US$ 5,40 · Robux pela taxa DevEx; as taxas vêm do servidor).
-- **Pop-ups:** avisos no canto da tela no estilo do app (entregou, confirmar entrega, subiu no ranking).
-  Passe o mouse em cima para pausar; liga/desliga e **Testar pop-up** em AJUSTES › Overlay e avisos.
-- **n8n (automações):** o app manda eventos (entregou, adicionou, meta, ranking) pro seu Webhook do n8n e o n8n
-  pode criar comissões na sua fila. Ajustes › N8N · AUTOMAÇÕES. Passo a passo em `N8N.md`; fluxos prontos em `n8n/`.
+- Entregou sem querer? **Desfazer** no pop-up que aparece logo depois.
+
+## Add-on do Blender
+
+**Jeito fácil:** Ajustes › **⚡ Instalar no Blender** (ou clique direito no ícone da bandeja › Instalar add-on).
+Depois **feche e abra o Blender**: o add-on liga sozinho. Na Vista 3D aperte **N** › aba **RADEON** ›
+**Testar conexão**: em ~2 s o overlay mostra "Add-on do Blender conectado".
+
+- Instala em todas as versões do Blender que você já abriu (inclusive o da Steam).
+- Para tirar: Ajustes › **Remover**.
+- Se o Blender mudar de versão (ex.: 4.5 → 5.0), o app avisa ao abrir e oferece instalar na versão nova.
+
+Jeito manual: Blender › Edit › Preferences › Add-ons › ▾ › **Install from Disk…** › `comissoes_addon.py`
+(fica em `resources\addon\` na pasta do RADEON instalado) › marque **RADEON (conector)**.
+
+O add-on avisa o app quando um **render termina**, você **exporta FBX ou glTF** ou clica em **Marcar como entregue**,
+e manda o nome do projeto para o Discord. OBJ/STL/USD são exportadores internos do Blender: o add-on tenta detectar,
+mas não é garantido. Para esses, use a **pasta de entregas** ou **Marcar como entregue**.
 
 ## Conta, perfil e ranking
 
-- **Conta:** usuário + senha (mín. 6). A senha é guardada no servidor com hash (PBKDF2); o token da sessão
-  fica no `conta.json` deste PC e nunca aparece na tela. **Sair da conta**: aba Ranking › Sair da conta.
-- **Perfil (estilo GitHub):** foto, nome, bio, cor, conta do **Roblox** (só o nome: a foto do Roblox aparece sozinha),
-  quadradinhos do foco de cada dia do último ano, sequências e totais. Clique em qualquer pessoa do ranking para ver o perfil.
-- **Discord da conta:** um webhook (opcional) que avisa quando você sobe no ranking. Ele nunca volta para a tela.
-- **Ranking:** este mês, mês passado ou geral, por **foco**, **entregas** ou **faturamento** (em R$, US$ ou Robux).
-  O app manda seus números sozinho a cada 5 min e na hora que você entrega.
-- **Servidor:** por padrão é o deste PC (`http://127.0.0.1:8765`) e o app liga ele sozinho, escondido.
-  Para jogar com amigos, hospede a pasta `servidor` num serviço com **HTTPS** e troque o endereço em "trocar"
-  na tela de entrar. API para integrar: `API.md`. Página pública do ranking: abra o endereço do servidor no navegador.
-- Os números do ranking são enviados pelo próprio app de cada pessoa — é um ranking entre amigos, não uma prova.
+- **Conta:** usuário + senha (mín. 6). A senha fica no servidor com hash; o token da sessão fica no `conta.json`
+  deste PC e nunca aparece na tela.
+- **Recuperar senha pelo e-mail e verificação em 2 etapas:** em desenvolvimento.
+- **Perfil (estilo GitHub):** foto, capa, nome, bio, cor, conta do **Roblox** (só o nome: a foto aparece sozinha),
+  quadradinhos do foco de cada dia, sequências e totais. Clique em qualquer pessoa do ranking para ver o perfil.
+  Nome de exibição, conta do Roblox e conta da Steam só podem estar em uma conta do RADEON.
+- **Ranking:** este mês, mês passado ou geral, por:
+  - **Competitivo:** 9 elos (Ferro, Bronze, Prata, Ouro, Platina, Diamante, Lendário, Mítico e RADEON),
+    3 divisões cada, 100 RR por divisão. Cada comissão entregue é uma "partida": ganha RR pelas horas de foco,
+    por entregar no prazo e dentro da estimativa; **perde** RR se atrasar. Bater a meta do dia também dá RR.
+    Quanto mais alto o elo, menos RR por vitória e mais por derrota. Contra farm: comissão quase sem foco vale pouco
+    e, depois da 3ª entrega no mesmo dia, cada uma vale metade.
+  - **Foco**, **Entregas**, **Faturamento** (em R$, US$ ou Robux).
+  - **Blender (Steam):** horas de Blender da Steam, lidas dos arquivos da Steam neste PC (sem login nem chave).
+    Você escolhe a conta da Steam e se quer mostrar; só os minutos saem do PC.
+- O app manda seus números sozinho de tempos em tempos e na hora que você entrega.
+  É um ranking entre amigos, não uma prova: os números vêm do app de cada pessoa.
+- **Moedas:** os totais convertem para reais (US$ e Robux pela taxa DevEx; as taxas vêm do servidor).
+
+## Amigos
+
+- Mande e aceite pedidos de amizade, veja quem está online e o que cada um está fazendo, ao vivo.
+- Aviso quando um amigo fica online (dá para desligar).
+- **Transmitir minha tela:** só para amigos, só se você ligar, e abre sozinho com o Blender.
+  Quem é seu amigo vê o botão **● Ver tela ao vivo**.
+
+## Discord
+
+- **Status no perfil do Discord** ("Jogando RADEON · Modelando dragao_v3"): funciona com o Discord aberto,
+  sem token. Em Ajustes dá para esconder o nome do projeto ou o "Procrastinando 👀".
+- **Webhook:** cole o link em Ajustes para mandar um resumo a cada entrega (e **Enviar resumo ao Discord** na hora).
+  Ele fica só no `config.json` deste PC.
 
 ## Voz do RADEON (o companheiro)
 
-- **O que ele faz:** fala com você de vez em quando: boas-vindas, entregas, meta batida, "tá ficando daora",
-  sugestão de pausa, quem tá perto de você no ranking. Também faz perguntas (como te chamar, o que quer melhorar,
-  dúvidas, objetivo...) e vai lembrando das respostas.
-- **Conversar:** botão **◉ Conversar** no topo (ou no menu do overlay). Sem IA ele responde sobre o seu dia, fila,
-  prazos, faturamento, ranking e dicas, usando os seus dados.
-- **Voz:** usa o **Fish Audio** (cole a chave `sk-fish-...` em Ajustes › VOZ DO RADEON). Sem chave, usa a voz do Windows.
-  A voz é sorteada pelo nome da conta e fica sempre a mesma: nome masculino → voz de homem, feminino → voz de mulher
-  (e ele fala "bem-vindo"/"bem-vinda"). Dá para forçar masculina/feminina no botão **Voz**. Frases repetidas ficam em
-  `voz_cache/`, então não gastam crédito de novo.
-- **Frequência:** pouco / normal / bastante. **Falar comigo** desliga a voz; **🔇 Calar** corta a fala na hora.
-- **IA (opcional):** com uma chave da API do Claude (`sk-ant-...`) em Ajustes ele conversa sobre qualquer assunto.
-  O app instala o pacote `anthropic` sozinho ao salvar a chave.
-- O que ele aprende fica em `memoria.json`, só neste PC. Se outra conta entrar neste PC, ele começa do zero.
+- **O que ele faz:** fala com você de vez em quando: boas-vindas, entregas, meta batida, elogios, sugestão de pausa,
+  quem está perto de você no ranking. Também faz perguntas (como te chamar, o que quer melhorar, objetivo…) e
+  vai lembrando das respostas em `memoria.json`, só neste PC.
+- **Conversar:** botão **◉ Conversar** (no app ou na bandeja). Sem IA ele responde sobre o seu dia, fila, prazos,
+  faturamento, ranking e dicas, usando os seus dados.
+- **Voz:** a voz realista (Fish Audio) já vem no RADEON e funciona com a sua conta, sem chave. Sem internet
+  ele usa a voz do Windows. A voz automática é escolhida pelo nome da conta; em **🔎 Procurar voz** você escolhe
+  outra da biblioteca do Fish. Frases repetidas ficam em `voz_cache/` e não são geradas de novo.
+- **Quanto ele fala:** pouco / normal / bastante. **Falar comigo** desliga a voz; **🔇 Calar** corta na hora.
+- **Usar IA na conversa:** com uma chave do Claude (`sk-ant-…`) ou do Vercel AI Gateway (`vck_…`) ele conversa sobre
+  qualquer assunto. A chave fica em `voz.json`.
 
-## Arquivos
+## n8n (automações)
+
+O app manda eventos (entregou, adicionou, meta, subiu no ranking) para um Webhook do n8n, e o n8n pode criar
+comissões na sua fila. Passo a passo em [N8N.md](N8N.md); fluxos prontos na pasta `n8n/` do repositório.
+
+## Aparência
+
+Cor de destaque, imagem no topo (com a força da imagem) e opacidade da janela, em Ajustes › Aparência.
+
+## Seus arquivos
+
+Tudo fica em `%APPDATA%\RADEON` (Ajustes › Registro › **abrir pasta dos dados**). Faça backup de vez em quando.
 
 | Arquivo | O que é |
 |---|---|
-| `RADEON.pyw` | abre o app (`Comissoes 3D.pyw` é o atalho antigo) |
-| `carregamento.py`, `atualizador.py`, `atualizacao.json` | tela de carregamento e atualização pelo GitHub |
-| `comissoes_addon.py` | add-on do Blender |
-| `dados.json` | suas comissões e horas (faça backup de vez em quando) |
-| `config.json` | ajustes (inclui o webhook; não compartilhe) |
-| `conta.json` | sua sessão no ranking (não compartilhe) |
-| `servidor/` | servidor do ranking (`rank_server.py`), página pública e a documentação da API |
-| `N8N.md`, `n8n/` | guia do n8n e fluxos prontos para importar |
-| `voz.json` | chaves do Fish Audio e da IA (não compartilhe) |
+| `dados.json` | suas comissões e horas |
+| `projetos.json` | tempo de foco por projeto (fora das comissões) |
+| `config.json` | ajustes (inclui o webhook do Discord; não compartilhe) |
+| `conta.json` | sua sessão no servidor (não compartilhe) |
+| `voz.json` | ajustes da voz e a chave da IA, se tiver (não compartilhe) |
 | `memoria.json`, `voz_cache/` | o que o RADEON aprendeu sobre você e as falas já geradas |
-| `servidor/dados/` | banco do servidor (contas e estatísticas) |
-| `%APPDATA%\Comissoes3D\eventos` | pasta onde o add-on deixa os avisos para o app |
-| `erro.log` | só aparece se der erro |
+| `_electron/` | cache da janela do app (pode apagar com o app fechado) |
+| `%APPDATA%\Comissoes3D\eventos` | onde o add-on do Blender deixa os avisos para o app |
+
+Desinstalar o RADEON **não** apaga essa pasta.
+
+## Para quem desenvolve
+
+```
+cd electron
+npm install
+npm start                          # abre o app a partir do código (não se atualiza sozinho: use git pull)
+npm test                           # testes do app
+npm run empacotar                  # gera electron/dist/RADEON-Instalador.exe
+python servidor/teste_servidor.py  # testes do servidor (na pasta de cima)
+```
+
+- `electron/` é o app (Electron), `addon/` o add-on do Blender, `servidor/` o servidor do ranking (Python),
+  `site/` o site de download, `n8n/` os fluxos prontos e `legacy/` o app antigo em Python (não é mais usado).
+- **Publicar:** `push` no `main` faz o servidor (Render) entregar a versão nova a todo mundo que abrir o app.
+- **Instalador novo:** `git tag vX.Y.Z` + `git push origin vX.Y.Z` (ou Actions › Instalador › Run workflow).
+- Servidor online: [DEPLOY.md](DEPLOY.md) · API: [API.md](API.md).

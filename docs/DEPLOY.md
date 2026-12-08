@@ -36,22 +36,15 @@ Você só precisa fazer isto **uma vez**. Nenhuma senha ou token vai para o GitH
 
 ## 3. Fazer o RADEON usar o servidor online
 
-**Para todo mundo (recomendado):** abra o `atualizacao.json` e coloque o endereço:
+O app já vem apontando para `https://radeon-ranking.onrender.com`: é o `SERVIDOR_PADRAO` em
+`electron/src/main/conta.js` (conta, ranking, amigos, voz) e o padrão de `cfgAtualizacao()` em
+`electron/src/main/main.js` (atualização automática).
 
-```json
-{
-  "repo": "devRyuu7/radeon",
-  "ramo": "main",
-  "verificar_a_cada_min": 30,
-  "servidor": "https://radeon-ranking.onrender.com"
-}
-```
+**Se o seu endereço no Render for outro:** troque nesses dois lugares e mande pro GitHub. Na próxima abertura,
+**todos os apps** se atualizam e passam a usar o servidor novo. Quem nunca trocou o servidor na mão vai junto.
 
-Mande pro GitHub. Na próxima abertura, **todos os apps** se atualizam e passam a usar o servidor online.
-Quem nunca trocou o servidor na mão vai junto automaticamente.
-
-**Só no seu PC (para testar antes):** Ranking → *Sair da conta* → embaixo, em "servidor", clique em **trocar**
-e cole o endereço.
+**Só no seu PC (para testar antes):** Meu perfil → *Sair da conta* → na tela de entrar, em "servidor", clique em
+**trocar** e cole o endereço.
 
 ## 3b. Reserva (backup) no Supabase
 
@@ -87,8 +80,9 @@ Faça isso **antes** do passo 3, para ninguém criar a mesma conta duas vezes.
 - **Atualizei o código e quero que o servidor pegue:** com `autoDeploy: true`, todo push no `main` já
   reinicia o servidor no Render.
 - **Trocar o token da Turso:** Render → `radeon-ranking` → **Environment** → edite `TURSO_TOKEN` → *Save*.
-- **Rodar sem internet / só no seu PC:** deixe `"servidor"` fora do `atualizacao.json`. O app liga o
-  servidor local sozinho (SQLite em `servidor/dados/`).
+- **Rodar o servidor só no seu PC (testes):** `python servidor/rank_server.py` (SQLite em `servidor/dados/`,
+  porta 8765) e, na tela de entrar do app, **trocar** o servidor para `http://127.0.0.1:8765`.
+  O app Electron não liga o servidor local sozinho.
 - **Privacidade da prévia da tela:** só aparece para quem é seu amigo, só se você ligar
   *Compartilhar prévia da tela* e só enquanto um app de trabalho (Blender, Substance, ZBrush…) está na frente.
   A imagem fica só na memória do servidor (some em 3 minutos ou quando você sai).
