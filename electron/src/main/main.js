@@ -17,6 +17,7 @@ const { Companheiro } = require('./companheiro');
 const instalador = require('./instalador');
 const { criarAtualizador } = require('./atualizador');
 const steam = require('./steam');
+const competitivo = require('./competitivo');
 
 const RAIZ = path.join(__dirname, '..', '..');
 const ICONE = path.join(RAIZ, 'assets', 'radeon.ico');
@@ -166,7 +167,9 @@ function ligarMotor() {
     notificar(`${core.labelOf(c, 50)} — entregue`, `${resumo}\n${prox}`, 'ok',
       { botoes: [['Desfazer', 'desfazer', [], false]], seg: 12 });
     comp.aoEntregar(motor.store.get(c.id) || c, nxt);
+    setTimeout(conferirElo, 3200);              // depois da festa de ENTREGUE
   });
+  motor.on('meta', () => setTimeout(conferirElo, 3200));
   motor.on('perguntar', (p) => {
     enviar('perguntar', p);
     notificar(`Foi a entrega de “${p.label}”?`, p.motivo, 'pergunta', { seg: 60, tag: `perg-${p.cid}`,
@@ -247,6 +250,30 @@ function addonStatus() {
   const vs = instalador.versoes(), inst = instalador.instaladoEm(), velho = instalador.desatualizado(ADDON_SRC);
   return { versoes: vs, instalado: inst, desatualizado: velho, arquivo: fs.existsSync(ADDON_SRC) };
 }
+// ---------------- rank competitivo: avisa quando sobe ou cai de elo/divisao
+function conferirElo() {
+  try {
+    const r = competitivo.calcular(motor.store);
+    const agora = { i: r.elo.indice, d: r.elo.div || 4, nome: r.nome };
+    const antes = motor.cfg.comp_elo;
+    if (!antes || antes.i !== agora.i || antes.d !== agora.d) {
+      motor.cfg.comp_elo = agora;
+      motor.salvarCfg();
+      if (!antes) return;                                  // primeira vez: so guarda
+      const subiu = agora.i > antes.i || (agora.i === antes.i && agora.d > antes.d);
+      const mudouElo = agora.i !== antes.i;
+      if (subiu) {
+        enviar('festa', { tipo: 'elo', titulo: mudouElo ? `NOVO ELO: ${r.nome.toUpperCase()}` : `SUBIU PARA ${r.nome.toUpperCase()}`,
+          texto: `${r.rr} RR · ${r.elo.prox ? `faltam ${r.elo.prox} RR para a próxima divisão` : 'topo do ranking competitivo'}`, elo: r.elo });
+        notificar(`Subiu para ${r.nome}!`, `${r.rr} RR no rank competitivo`, 'rank', { seg: 10 });
+        enviar('som', 'meta');
+      } else {
+        notificar(`Caiu para ${r.nome}`, 'Entrega atrasada custa RR. Entregue a próxima no prazo pra voltar.', 'aviso', { seg: 10 });
+      }
+    }
+  } catch (e) { motor.log('rank competitivo:', e.message); }
+}
+
 // ---------------- Blender da Steam: le as horas deste PC e (se a pessoa quiser) mostra no perfil
 function steamInfo() {
   const r = steam.blenderNaSteam();
@@ -443,6 +470,7 @@ const ACOES = {
   abrirMinhaSala: () => social.abrirMinhaSala(false),
   adicionarRapido: (t) => motor.adicionarRapido(t),
   steamInfo: () => steamInfo(),
+  competitivo: () => ({ ...competitivo.calcular(motor.store), elos: competitivo.ELOS, rr_div: competitivo.RR_DIV, rr_topo: competitivo.RR_TOPO }),
   steamUsar: (conta, mostrar) => steamUsar(conta, mostrar),
   steamTirar: () => steamTirar(),
   previaRapida: (t) => { try { return core.parseQuick(t); } catch (e) { return { erro: e.message }; } },
@@ -533,6 +561,7 @@ app.whenReady().then(() => {
   atualizador = app.isPackaged ? criarAtualizador({ pastaApp: app.getAppPath(), pastaAddon: PASTA_ADDON, servidor: () => ATT.servidor, log: (m) => motor.log(m) }) : null;
   setTimeout(conferirAddon, 8000);
   setTimeout(() => steamEnviar().catch(() => {}), 15000);
+  setTimeout(conferirElo, 4000);
   setInterval(() => steamEnviar().catch(() => {}), 30 * 60 * 1000);
   setTimeout(() => conferirAtualizacao(false), 1500);      // toda vez que abre, ja confere e atualiza
   loops.push(setInterval(() => conferirAtualizacao(false), Math.max(10, Number(ATT.verificar_a_cada_min) || 30) * 60000));

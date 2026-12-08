@@ -110,6 +110,13 @@ class Servidor(unittest.TestCase):
         st, p = self.req("PATCH", "/api/v1/eu", {"blender_steam_min": None}, token=tok)
         self.assertIsNone(p["blender_steam"])
         self.assertEqual(self.req("GET", "/api/v1/ranking?por=blender")[1]["participantes"], 0)
+        # rank competitivo: o RR vem junto com as estatisticas
+        st, r = self.req("PUT", "/api/v1/eu/stats", {"meses": {}, "competitivo": {"rr": 735, "partidas": 12}}, token=tok)
+        self.assertEqual((st, r["posicoes"]["competitivo"]), (200, 1), r)
+        st, r = self.req("GET", "/api/v1/ranking?por=competitivo")
+        self.assertEqual((r["itens"][0]["usuario"], r["itens"][0]["rr"], r["itens"][0]["partidas"]), ("bruno", 735, 12))
+        self.assertEqual(self.req("GET", "/api/v1/usuarios/bruno")[1]["competitivo"]["rr"], 735)
+        self.assertEqual(self.req("PUT", "/api/v1/eu/stats", {"meses": {}, "competitivo": "x"}, token=tok)[0], 400)
         self.assertEqual(self.req("PATCH", "/api/v1/eu", {"discord_webhook": "https://evil.com/x"}, token=tok)[0], 400)
         # foto propria: so PNG/GIF
         self.assertEqual(self.req("PUT", "/api/v1/eu/foto", raw=b"JFIF....", token=tok, ctype="image/jpeg")[0], 415)

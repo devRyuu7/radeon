@@ -26,14 +26,14 @@
   const pgR = R.$('#pg-rank');
   const agora = new Date();
   const PERIODOS = [[mesIso(agora), 'Este mês'], [mesIso(new Date(agora.getFullYear(), agora.getMonth() - 1, 1)), 'Mês passado'], ['total', 'Geral']];
-  const rk = { periodo: PERIODOS[0][0], por: 'foco', moeda: 'BRL', ultimo: null, carregando: false };
+  const rk = { periodo: PERIODOS[0][0], por: 'competitivo', moeda: 'BRL', ultimo: null, carregando: false };
 
   pgR.innerHTML = `
     <div class="cab entra"><h1><small>02 · Social</small>Ranking</h1>
       <div class="dir"><div class="segm" id="rk-per">${PERIODOS.map(([v, t]) => `<button data-v="${v}">${t}</button>`).join('')}</div></div></div>
     <div class="rk-eu entra" id="rk-eu"></div>
     <div class="rk-barra entra">
-      <div class="segm" id="rk-por"><button data-v="foco">⏱ Foco</button><button data-v="entregas">✔ Entregas</button><button data-v="faturamento">$ Faturamento</button><button data-v="blender">Blender (Steam)</button></div>
+      <div class="segm" id="rk-por"><button data-v="competitivo">🏆 Competitivo</button><button data-v="foco">⏱ Foco</button><button data-v="entregas">✔ Entregas</button><button data-v="faturamento">$ Faturamento</button><button data-v="blender">Blender (Steam)</button></div>
       <div class="segm" id="rk-moeda"><button data-v="BRL">R$</button><button data-v="USD">US$</button><button data-v="ROBUX">Robux</button></div>
       <span class="mudo peq-txt" id="rk-info"></span>
       <button class="btn peq" id="rk-enviar">↑ Enviar meus números</button>
@@ -45,10 +45,48 @@
     if (por === 'foco') return R.fmtHm(v);
     if (por === 'entregas') return `${v} entrega${v === 1 ? '' : 's'}`;
     if (por === 'blender') return `${Math.round(v / 60).toLocaleString('pt-BR')}h`;
+    if (por === 'competitivo') return `${v.toLocaleString('pt-BR')} RR`;
     return R.fmtValor(v, moeda);
   }
 
+  // ---------------- rank competitivo: meu elo, barra de RR e ultimas "partidas"
+  async function pintarMeuElo() {
+    let r;
+    try { r = await R.acao('competitivo'); } catch (e) { return; }
+    if (rk.por !== 'competitivo') return;
+    const e = R.eloDe(r.rr), pos = (R.conta.posicoes || {}).competitivo;
+    const pct = e.div ? e.rrDiv : 100;
+    const part = r.partidas.slice(0, 8).map((p) => `<div class="cp-part ${p.delta > 0 ? 'ganho' : p.delta < 0 ? 'perda' : ''}">
+        <b>${p.delta > 0 ? '+' : ''}${p.delta}</b><span>${R.esc(p.titulo)}<small>${R.fmtData(p.quando.slice(0, 10))}${p.motivos.length ? ` · ${R.esc(p.motivos.join(' · '))}` : ''}</small></span></div>`).join('')
+      || '<div class="mudo peq-txt">Entregue comissões e bata metas para ganhar RR.</div>';
+    R.$('#rk-eu').innerHTML = `<div class="cartao hud cp-meu" style="--ec:${e.cor};--el:${e.clara}"><i class="risco-acc"></i>
+      <div class="cp-emb">${R.emblema(e, 132)}</div>
+      <div class="cp-info"><span class="kick">Seu rank competitivo${pos ? ` · #${pos} no geral` : ''}</span>
+        <b class="cp-nome">${R.esc(R.nomeElo(e))}</b>
+        <div class="cp-rr"><b>${e.div ? e.rrDiv : e.rrDiv.toLocaleString('pt-BR')}</b><span>${e.div ? '/ 100 RR' : 'RR acima do topo'}</span></div>
+        <div class="cp-barra"><i style="width:${pct}%"></i></div>
+        <span class="mudo peq-txt">${e.prox ? `faltam <b>${e.prox} RR</b> para ${R.esc(R.nomeElo(R.eloDe(r.rr + e.prox)))}` : 'você está no topo: agora é disputar o #1'} · ${r.total_partidas} partida${r.total_partidas === 1 ? '' : 's'}</span>
+        <div class="aj-bts"><button class="btn peq" id="cp-como">Como funciona</button></div></div>
+      <div class="cp-hist"><span class="kick">Últimas partidas</span>${part}</div></div>`;
+    R.$('#cp-como').onclick = comoFunciona;
+  }
+  function comoFunciona() {
+    R.modal(`<h3>Rank competitivo</h3>
+      <div class="cp-elos">${R.ELOS.map((x, i) => `<div>${R.emblema(i, 58, i === 8 ? null : 3)}<small>${x.nome}</small></div>`).join('')}</div>
+      <p class="mudo">Cada elo tem 3 divisões de 100 RR (o RADEON não tem teto: quem tem mais RR lidera). Cada comissão entregue é uma partida:</p>
+      <ul class="cp-regras">
+        <li><b>Foco nela</b>: 12 RR + mais quanto mais horas (curva que cresce devagar).</li>
+        <li><b>Prazo</b>: no dia +8, adiantado 2+ dias +10. <b>Atrasou = perde RR</b> (5 + 3 por dia de atraso).</li>
+        <li><b>Estimativa</b>: terminou dentro das horas +5; estourou mais de 50% −3.</li>
+        <li><b>Meta do dia batida</b>: +3, e +1 por dia seguido (até +7).</li>
+        <li>Quanto mais alto o elo, <b>menos RR por vitória e mais por derrota</b>.</li>
+        <li>Contra farm: comissão com menos de 15 min de foco vale pouco; da 4ª no mesmo dia em diante vale metade; comissão “já feita” vale metade.</li>
+      </ul>
+      <div class="bts"><button class="btn primario" data-n>Bora subir</button></div>`, (cx, fechar) => { cx.querySelector('[data-n]').onclick = fechar; });
+  }
+
   function pintarEu() {
+    if (rk.por === 'competitivo') { pintarMeuElo(); R.$('#rk-enviar').disabled = !!R.conta.enviando; return; }
     const c = R.conta, p = c.posicoes || {};
     const caixa = (k, t, ic) => `<div class="rk-pos ${p[k] ? '' : 'sem'}" style="--m:${MEDALHA[p[k]] || 'var(--txt)'}">
       <small>${ic} ${t}</small><b>${p[k] ? `#${p[k]}` : '—'}</b></div>`;
@@ -66,7 +104,8 @@
     rk.carregando = true;
     marcar('rk-per', rk.periodo); marcar('rk-por', rk.por); marcar('rk-moeda', rk.moeda);
     R.$('#rk-moeda').style.visibility = rk.por === 'faturamento' ? '' : 'hidden';
-    R.$('#rk-per').style.visibility = rk.por === 'blender' ? 'hidden' : '';     // Steam = total da conta
+    R.$('#rk-per').style.visibility = rk.por === 'blender' || rk.por === 'competitivo' ? 'hidden' : '';     // totais, nao mudam por mes
+    pintarEu();
     const lista = R.$('#rk-lista');
     if (!rk.ultimo) lista.innerHTML = '<div class="vazio carregando"><b>Carregando…</b>O servidor grátis pode levar uns segundos para acordar.</div>';
     try {
@@ -81,7 +120,11 @@
 
   function pintarRanking(r) {
     const lista = R.$('#rk-lista');
-    R.$('#rk-info').textContent = `${r.participantes} pessoa${r.participantes === 1 ? '' : 's'} · ${r.por === 'blender' ? 'horas de Blender na Steam (total)' : nomeMes(r.periodo)}`;
+    R.$('#rk-info').textContent = `${r.participantes} pessoa${r.participantes === 1 ? '' : 's'} · ${r.por === 'blender' ? 'horas de Blender na Steam (total)' : r.por === 'competitivo' ? 'rank competitivo' : nomeMes(r.periodo)}`;
+    if (!r.itens.length && r.por === 'competitivo') {
+      lista.innerHTML = `<div class="vazio"><b>Ninguém ranqueado ainda</b>Entregue uma comissão e clique em “Enviar meus números” pra aparecer aqui.</div>`;
+      return;
+    }
     if (!r.itens.length && r.por === 'blender') {
       lista.innerHTML = `<div class="vazio"><b>Ninguém no ranking de Blender ainda</b>Usa o Blender pela Steam? Vá em Meu perfil › Blender na Steam e clique em “É a minha”.</div>`;
       return;
@@ -94,10 +137,11 @@
     const linha = (x, i) => {
       const eu = x.usuario === R.conta.usuario;
       const med = MEDALHA[x.pos];
-      const sub = r.por === 'blender' ? 'no Blender pela Steam' : r.por === 'foco' ? `${x.entregas} entrega${x.entregas === 1 ? '' : 's'}` : `${R.fmtHm(x.foco_seg)} de foco`;
+      const ex = r.por === 'competitivo' ? R.eloDe(x.valor) : null;
+      const sub = ex ? `<span style="color:${ex.clara}">${R.esc(R.nomeElo(ex))}</span> · ${x.partidas} partida${x.partidas === 1 ? '' : 's'}` : r.por === 'blender' ? 'no Blender pela Steam' : r.por === 'foco' ? `${x.entregas} entrega${x.entregas === 1 ? '' : 's'}` : `${R.fmtHm(x.foco_seg)} de foco`;
       return `<div class="rk-linha ${eu ? 'eu' : ''} ${med ? 'podio' : ''}" data-u="${R.esc(x.usuario)}" style="--i:${i};--m:${med || 'var(--linha)'};--k:${Math.max(.02, x.valor / topo)}">
         <span class="rk-n">${med ? `<svg viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z"/></svg>` : ''}<b>${x.pos}</b></span>
-        ${R.avatarDe(x, 'mini')}
+        ${ex ? `<span class="rk-emb">${R.emblema(ex, 40)}</span>` : ''}${R.avatarDe(x, 'mini')}
         <div class="rk-nome"><b>${R.esc(x.nome)}${eu ? ' <span class="chip acc">você</span>' : ''}</b><span>@${R.esc(x.usuario)} · ${sub}${x.roblox ? ` · roblox ${R.esc(x.roblox)}` : ''}</span></div>
         <div class="rk-val"><b>${fmtRk(x.valor, r.por, r.moeda)}</b><i class="rk-barra-v"></i></div></div>`;
     };
@@ -229,7 +273,7 @@
       <div class="pf-topo">${R.avatarDe(p, 'grande')}
         <div class="pf-nome"><b>${R.esc(p.nome)}</b><span>@${R.esc(p.usuario)}${p.desde ? ` · desde ${R.fmtData(p.desde)}` : ''}</span></div>${extra}</div>
       ${p.bio ? `<p class="pf-bio">${R.esc(p.bio)}</p>` : ''}
-      <div class="pf-chips">${st}${chipPos('foco', 'foco')}${chipPos('entregas', 'entregas')}${chipPos('faturamento', 'faturamento')}${chipPos('blender', 'blender')}${p.roblox ? `<span class="chip">roblox · ${R.esc(p.roblox.usuario || p.roblox.nome || '')}</span>` : ''}${p.blender_steam ? `<span class="chip acc" title="Horas no Blender pela Steam">blender · ${Math.round((p.blender_steam.minutos || 0) / 60).toLocaleString('pt-BR')}h na steam</span>` : ''}</div>
+      <div class="pf-chips">${st}${chipPos('foco', 'foco')}${chipPos('entregas', 'entregas')}${chipPos('faturamento', 'faturamento')}${chipPos('blender', 'blender')}${p.competitivo ? (() => { const e = R.eloDe(p.competitivo.rr); return `<span class="chip chip-elo" style="color:${e.clara};border-color:${e.cor}">${R.emblema(e, 18)} ${R.esc(R.nomeElo(e))} · ${p.competitivo.rr} RR</span>`; })() : ''}${p.roblox ? `<span class="chip">roblox · ${R.esc(p.roblox.usuario || p.roblox.nome || '')}</span>` : ''}${p.blender_steam ? `<span class="chip acc" title="Horas no Blender pela Steam">blender · ${Math.round((p.blender_steam.minutos || 0) / 60).toLocaleString('pt-BR')}h na steam</span>` : ''}</div>
       <div class="grade g3 mt pf-tiles">
         <div class="tile"><small>Foco no mês</small><b>${R.fmtHm((p.mes || {}).foco_seg)}</b><span>total ${R.fmtHm((p.total || {}).foco_seg)}</span></div>
         <div class="tile"><small>Entregas no mês</small><b>${(p.mes || {}).entregas || 0}</b><span>total ${(p.total || {}).entregas || 0}</span></div>

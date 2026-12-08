@@ -40,7 +40,9 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
     st.enviando = true; mudou();
     try {
       const a = api();
-      const res = await a.enviarStats(core.statsMensais(motor.store), core.statsDiarios(motor.store));
+      const cp = require('./competitivo').calcular(motor.store);
+      const res = await a.enviarStats(core.statsMensais(motor.store), core.statsDiarios(motor.store),
+        { rr: cp.rr, partidas: cp.total_partidas });
       try {
         const taxas = await a.moedas();
         if (taxas && JSON.stringify(taxas) !== JSON.stringify(motor.cfg.taxas_brl)) {

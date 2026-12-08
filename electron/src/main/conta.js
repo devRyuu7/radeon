@@ -70,7 +70,7 @@ class Api {
   trocarSenha(atual, nova) { return this.req('POST', '/api/v1/eu/senha', { body: { atual, nova } }); }
   excluirConta(senha) { return this.req('DELETE', '/api/v1/eu', { body: { senha } }); }
   // ranking
-  enviarStats(meses, dias) { return this.req('PUT', '/api/v1/eu/stats', { body: { meses, substituir: true, dias } }); }
+  enviarStats(meses, dias, competitivo) { return this.req('PUT', '/api/v1/eu/stats', { body: { meses, substituir: true, dias, competitivo } }); }
   ranking(periodo, por = 'foco', moeda = 'BRL', limite = 100) {
     const q = new URLSearchParams(Object.entries({ periodo, por, moeda, limite }).filter(([, v]) => v));
     return this.req('GET', `/api/v1/ranking?${q}`);

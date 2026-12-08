@@ -664,3 +664,31 @@ svg.ic { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke
   padding: 7px 10px; cursor: pointer; transition: all .15s; }
 .chip-bt:hover { color: var(--txt); border-color: var(--acc); }
 .chip-bt.on { color: #fff; border-color: var(--acc); background: var(--acc-fundo); }
+/* ---------------- rank competitivo */
+.cp-meu { display: grid; grid-template-columns: 170px 1fr 1.15fr; gap: 22px; align-items: center; padding: 20px 24px;
+  background: radial-gradient(circle at 12% 50%, color-mix(in srgb, var(--ec) 22%, transparent), transparent 55%), var(--card); }
+.cp-emb { display: flex; justify-content: center; animation: cp-flutua 4s ease-in-out infinite; }
+@keyframes cp-flutua { 50% { transform: translateY(-4px); } }
+.cp-info { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cp-nome { font: 700 34px/1 var(--f-tit); text-transform: uppercase; letter-spacing: 1px; color: var(--el);
+  text-shadow: 0 0 22px color-mix(in srgb, var(--ec) 55%, transparent); }
+.cp-rr { display: flex; align-items: baseline; gap: 6px; }
+.cp-rr b { font: 700 26px var(--f-num); }
+.cp-rr span { color: var(--mudo); font-size: 12px; }
+.cp-barra { height: 8px; background: var(--sup); border: 1px solid var(--linha); overflow: hidden; }
+.cp-barra i { display: block; height: 100%; background: linear-gradient(90deg, var(--ec), var(--el)); box-shadow: 0 0 12px var(--ec); transition: width .6s; }
+.cp-hist { display: flex; flex-direction: column; gap: 4px; max-height: 230px; overflow: auto; }
+.cp-part { display: flex; gap: 10px; align-items: center; padding: 5px 8px; border-left: 3px solid var(--linha); background: rgba(255,255,255,.02); }
+.cp-part b { font: 700 14px var(--f-num); min-width: 42px; text-align: right; }
+.cp-part span { display: flex; flex-direction: column; font-size: 12px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cp-part small { color: var(--mudo); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; }
+.cp-part.ganho { border-left-color: var(--verde); } .cp-part.ganho b { color: var(--verde); }
+.cp-part.perda { border-left-color: #ff3b55; } .cp-part.perda b { color: #ff5a6e; }
+.cp-elos { display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; margin: 6px 0 14px; text-align: center; }
+.cp-elos small { display: block; font: 700 9px var(--f-tit); letter-spacing: 1px; text-transform: uppercase; color: var(--mudo); margin-top: 4px; }
+.cp-regras { margin: 0 0 8px 18px; padding: 0; color: var(--txt); font-size: 13px; line-height: 1.65; }
+.rk-emb { display: inline-flex; margin-right: 4px; }
+.chip-elo { display: inline-flex; align-items: center; gap: 5px; }
+.festa-emb { display: flex; justify-content: center; margin-bottom: 6px; animation: festa-emb .9s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes festa-emb { from { transform: scale(.2) rotate(-20deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.festa.elo { background: radial-gradient(circle at center, color-mix(in srgb, var(--ec, #ff6a1a) 30%, transparent), transparent 62%); }

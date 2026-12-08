@@ -139,13 +139,14 @@ R.confirmar = (titulo, texto, sim = 'Confirmar') => new Promise((ok) => {
 });
 
 // ---------------- festa (ENTREGUE / META) + confete
-R.festa = (tipo, titulo, texto) => {
+R.festa = (tipo, titulo, texto, elo = null) => {
   const f = R.$('#festa');
   f.className = `festa ${tipo}`;
-  f.innerHTML = `<div class="txt"><h2>${R.esc(titulo)}</h2><p>${R.esc(texto || '')}</p></div>`;
+  f.innerHTML = `<div class="txt">${elo && R.emblema ? `<div class="festa-emb">${R.emblema(elo, 170)}</div>` : ''}<h2>${R.esc(titulo)}</h2><p>${R.esc(texto || '')}</p></div>`;
+  if (elo) f.style.setProperty('--ec', elo.cor); else f.style.removeProperty('--ec');
   clearTimeout(R._festa);
-  R._festa = setTimeout(() => f.classList.add('escondido'), 2700);
-  R.confete(tipo === 'meta' ? ['#22dd55', '#ffcc33', '#dcdcdc'] : null);
+  R._festa = setTimeout(() => f.classList.add('escondido'), elo ? 4800 : 2700);
+  R.confete(elo ? [elo.cor, elo.clara, '#ffffff'] : tipo === 'meta' ? ['#22dd55', '#ffcc33', '#dcdcdc'] : null);
 };
 
 R.confete = (cores) => {

@@ -39,7 +39,7 @@ MOEDAS = ("BRL", "USD", "ROBUX")
 # quanto vale 1 unidade em reais (edite no config_servidor.json). Robux = taxa DevEx (US$ 0,0035) x dolar.
 TAXAS_PADRAO = {"BRL": 1.0, "USD": 5.40, "ROBUX": 0.0189}
 METRICAS = ("foco", "entregas", "faturamento")
-RANKINGS = METRICAS + ("blender",)   # blender = horas de Blender na Steam (total da conta, nao muda por mes)
+RANKINGS = METRICAS + ("blender", "competitivo")   # blender = horas de Blender na Steam (total da conta, nao muda por mes)
 MAX_BODY = 3 * 1024 * 1024
 MAX_FOTO = 1024 * 1024
 MAX_LADO_FOTO = 2048
@@ -116,6 +116,9 @@ CREATE TABLE IF NOT EXISTS codigos(
 CREATE TABLE IF NOT EXISTS capas(
   usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
   dados BLOB NOT NULL, tipo TEXT NOT NULL, ver INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS competitivo(
+  usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
+  rr INTEGER NOT NULL DEFAULT 0, partidas INTEGER NOT NULL DEFAULT 0, em TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS steam(
   usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
   blender_min INTEGER NOT NULL DEFAULT 0, em TEXT NOT NULL);
@@ -263,7 +266,12 @@ class Servico:
         d["email_verificado"] = bool(e and e["verificado"])
         d["dois_fatores"] = bool(e and e["verificado"] and e["dois_fatores"])
         d["blender_steam"] = self.blender_steam(u["id"])
+        d["competitivo"] = self.competitivo_de(u["id"])
         return d
+
+    def competitivo_de(self, uid):
+        r = self._q("SELECT rr, partidas FROM competitivo WHERE usuario_id=? AND partidas>0", (uid,), um=True)
+        return {"rr": r["rr"], "partidas": r["partidas"]} if r else None
 
     def blender_steam(self, uid):
         """Horas de Blender que o app leu da Steam do usuario (o app manda; so aparece no perfil)."""
@@ -666,6 +674,7 @@ class Servico:
                         "DELETE FROM presenca WHERE usuario_id=?", "DELETE FROM capas WHERE usuario_id=?",
                         "DELETE FROM salas WHERE usuario_id=?", "DELETE FROM emails WHERE usuario_id=?",
                         "DELETE FROM codigos WHERE usuario_id=?", "DELETE FROM steam WHERE usuario_id=?",
+                        "DELETE FROM competitivo WHERE usuario_id=?",
                         "DELETE FROM amizades WHERE de_id=? OR para_id=?", "DELETE FROM usuarios WHERE id=?"):
                 self.db.execute(sql, (uid,) * sql.count("?"))
             self.db.commit()
@@ -902,8 +911,21 @@ class Servico:
                 raise ApiErro(400, f"Dia inválido: {k!r} (use AAAA-MM-DD).")
             if (hoje - d).days <= 400 and d <= hoje + dt.timedelta(days=1):
                 dias[d.isoformat()] = seg
+        comp = body.get("competitivo")
+        if comp is not None:
+            if not isinstance(comp, dict):
+                raise ApiErro(400, "competitivo = {\"rr\": ..., \"partidas\": ...}")
+            try:
+                comp = (int(min(1_000_000, max(0, float(comp.get("rr") or 0)))),
+                        int(min(1_000_000, max(0, float(comp.get("partidas") or 0)))))
+            except (TypeError, ValueError):
+                raise ApiErro(400, "RR inválido.")
         antes = self.posicoes(u["id"], mes_atual())
         with self.lock:
+            if comp is not None:
+                self.db.execute("INSERT INTO competitivo(usuario_id, rr, partidas, em) VALUES(?,?,?,?) ON CONFLICT(usuario_id) "
+                                "DO UPDATE SET rr=excluded.rr, partidas=excluded.partidas, em=excluded.em",
+                                (u["id"], *comp, agora()))
             if body.get("substituir"):
                 self.db.execute("DELETE FROM stats WHERE usuario_id=?", (u["id"],))
                 if dias:
@@ -929,8 +951,9 @@ class Servico:
     def _avisar_subida(self, u, subiu):
         if not (u["discord_webhook"] and u["avisar_discord"]):
             return
-        rot = {"foco": "⏱ Tempo de foco", "entregas": "✔ Comissões entregues", "faturamento": "💰 Faturamento"}
-        campos = [{"name": rot[k], "value": f"**#{p}**" + (f"  (era #{a})" if a else ""), "inline": True}
+        rot = {"foco": "⏱ Tempo de foco", "entregas": "✔ Comissões entregues", "faturamento": "💰 Faturamento",
+               "blender": "🧊 Horas de Blender", "competitivo": "🏆 Rank competitivo"}
+        campos = [{"name": rot.get(k, k), "value": f"**#{p}**" + (f"  (era #{a})" if a else ""), "inline": True}
                   for k, (a, p) in subiu.items()]
         self._discord_async(u["discord_webhook"], {
             "username": "RADEON · Ranking",
@@ -989,6 +1012,8 @@ class Servico:
             raise ApiErro(400, "por = foco, entregas, faturamento ou blender")
         if por == "blender":
             return self.ranking_blender(limite, eu)
+        if por == "competitivo":
+            return self.ranking_competitivo(limite, eu)
         moeda = (moeda or "BRL").upper()
         if moeda not in MOEDAS:
             raise ApiErro(400, "moeda = BRL, USD ou ROBUX")
@@ -1020,6 +1045,16 @@ class Servico:
         return {"periodo": periodo, "por": por, "moeda": moeda, "taxas_brl": self.taxas,
                 "participantes": len(itens), "itens": itens[:limite], "eu": meu}
 
+    def ranking_competitivo(self, limite=50, eu=None):
+        """Rank competitivo (RR que o app calcula do historico: foco, entregas, prazos). Nao muda por mes."""
+        rows = self._q(
+            "SELECT u.id, u.usuario, u.nome, u.cor, u.foto IS NOT NULL tem_foto, u.foto_ver, u.roblox_id, "
+            "u.roblox_usuario, c.rr, c.partidas FROM usuarios u JOIN competitivo c ON c.usuario_id=u.id WHERE c.partidas>0")
+        itens = [{"usuario": r["usuario"], "nome": r["nome"] or r["usuario"], "cor": r["cor"], "avatar": self.avatar_url(r),
+                  "roblox": r["roblox_usuario"], "rr": r["rr"], "partidas": r["partidas"], "valor": r["rr"], "_id": r["id"]}
+                 for r in rows]
+        return self._ordenar(itens, "competitivo", limite, eu)
+
     def ranking_blender(self, limite=50, eu=None):
         """Ranking das horas de Blender na Steam (o total da conta; vale para qualquer periodo)."""
         rows = self._q(
@@ -1028,6 +1063,9 @@ class Servico:
         itens = [{"usuario": r["usuario"], "nome": r["nome"] or r["usuario"], "cor": r["cor"], "avatar": self.avatar_url(r),
                   "roblox": r["roblox_usuario"], "blender_min": r["blender_min"], "valor": r["blender_min"], "_id": r["id"]}
                  for r in rows]
+        return self._ordenar(itens, "blender", limite, eu)
+
+    def _ordenar(self, itens, por, limite, eu):
         itens.sort(key=lambda x: (-x["valor"], x["nome"].lower()))
         pos, ult = 0, None
         for i, it in enumerate(itens):
@@ -1042,7 +1080,7 @@ class Servico:
         if meu:
             meu.pop("_id")
         limite = max(1, min(200, int(limite or 50)))
-        return {"periodo": "total", "por": "blender", "moeda": "BRL", "taxas_brl": self.taxas,
+        return {"periodo": "total", "por": por, "moeda": "BRL", "taxas_brl": self.taxas,
                 "participantes": len(itens), "itens": itens[:limite], "eu": meu}
 
     def posicoes(self, uid, periodo):
@@ -1060,6 +1098,7 @@ class Servico:
         d["status"] = self.status_publico(u["id"])
         d["capa"] = self.capa_url(u)
         d["blender_steam"] = self.blender_steam(u["id"])
+        d["competitivo"] = self.competitivo_de(u["id"])
         periodo = periodo or mes_atual()
         d["posicoes"] = {"periodo": periodo, **self.posicoes(u["id"], periodo)}
         tot = self._q("SELECT SUM(foco_seg) foco, SUM(entregas) entregas, SUM(fat_brl) brl, SUM(fat_usd) usd, "

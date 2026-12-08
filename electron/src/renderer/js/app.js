@@ -126,7 +126,7 @@
   window.radeon.on('log', (l) => R.logNovo && R.logNovo(l));
   window.radeon.on('som', (s) => R.som(s));
   window.radeon.on('aviso', (msg) => R.aviso('RADEON', msg));
-  window.radeon.on('festa', (f) => R.festa(f.tipo, f.titulo, f.texto));
+  window.radeon.on('festa', (f) => R.festa(f.tipo, f.titulo, f.texto, f.elo || null));
   window.radeon.on('perguntar', (p) => {
     R.aviso(`Foi a entrega de “${p.label}”?`, p.motivo, '', [['Agora não', null],
       ['✔ Concluir', () => R.acao('concluir', p.cid, p.origem).catch(R.erro), true]], 60);
