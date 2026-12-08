@@ -684,8 +684,10 @@ svg.ic { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke
 .cp-part small { color: var(--mudo); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; }
 .cp-part.ganho { border-left-color: var(--verde); } .cp-part.ganho b { color: var(--verde); }
 .cp-part.perda { border-left-color: #ff3b55; } .cp-part.perda b { color: #ff5a6e; }
-.cp-elos { display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; margin: 6px 0 14px; text-align: center; }
-.cp-elos small { display: block; font: 700 9px var(--f-tit); letter-spacing: 1px; text-transform: uppercase; color: var(--mudo); margin-top: 4px; }
+.cp-elos { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; margin: 6px 0 14px; text-align: center; }
+.cp-elos > div { min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.cp-elos svg { width: 100%; max-width: 58px; height: auto; }
+.cp-elos small { display: block; max-width: 100%; font: 700 8.5px var(--f-tit); letter-spacing: .3px; text-transform: uppercase; color: var(--mudo); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: clip; }
 .cp-regras { margin: 0 0 8px 18px; padding: 0; color: var(--txt); font-size: 13px; line-height: 1.65; }
 .rk-emb { display: inline-flex; margin-right: 4px; }
 .chip-elo { display: inline-flex; align-items: center; gap: 5px; }
