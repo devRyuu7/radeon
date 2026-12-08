@@ -734,3 +734,8 @@ svg.ic { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke
 .setup-caixa .bts { display: flex; gap: 10px; justify-content: center; margin-top: 16px; }
 .setup-vs .seta { border: 0; color: var(--mudo); padding: 3px 0; }
 .setup-prog span.erro { color: var(--acc-claro); }
+
+/* ---------------- pausa */
+#hero.em-pausa #f-relogio { animation: pausaPisca 1.6s ease-in-out infinite; }
+@keyframes pausaPisca { 50% { opacity: .35; } }
+.ao-vivo.pausa { color: var(--laranja); border-color: rgba(255, 159, 26, .45); background: rgba(255, 159, 26, .07); }

@@ -33,6 +33,7 @@ class Motor extends EventEmitter {
     this.logs = [];
     this.snack = null;            // {msg, ate, snap}
     this.pausado = false;         // sem conta: nao conta tempo
+    this.pausa = null;            // pausa que a pessoa pediu: { desde: ms }
     this.projetos = new core.Projetos(path.join(pasta, 'projetos.json'));
     this.blenderStatusPath = fontes.blenderStatus || path.join(path.dirname(core.defaultEventsDir()), 'blender_status.json');
     this.bst = null; this.bstLido = 0;
@@ -76,8 +77,26 @@ class Motor extends EventEmitter {
   cj(c) { return core.comissaoJson(c, this.cfg.taxas_brl); }
 
   // ---------------- timer (1x por segundo)
+  pausar() {
+    if (this.pausa) return;
+    this.pausa = { desde: Date.now() };
+    this.tracker.last = null;
+    this.log('⏸ Pausa: o timer parou de contar.');
+    this.emit('pausa', true); this.emit('mudou');
+  }
+  retomar() {
+    if (!this.pausa) return;
+    const seg = Math.round((Date.now() - this.pausa.desde) / 1000);
+    this.pausa = null;
+    this.tracker.last = null;
+    this.log(`▶ Voltou da pausa (${core.fmtDur(seg)}).`);
+    this.emit('pausa', false); this.emit('mudou');
+  }
+  alternarPausa() { if (this.pausa) this.retomar(); else this.pausar(); return !!this.pausa; }
+
   tick(agora = Date.now() / 1000) {
     if (this.pausado) return;
+    if (this.pausa) { this.tracker.last = null; return; }
     const { titulo, exe } = this.fontes.janela();
     const idle = this.fontes.ocio();
     this.lastIdle = idle;
@@ -175,7 +194,8 @@ class Motor extends EventEmitter {
     if (m.risco) alertas.push(`risco de atraso: precisa ${core.fmtHm(m.necessario)}/dia`);
     const hojeRec = this.store.dia();
     return {
-      estado: this.vigia.distraido ? 'distraido' : t.estado,
+      estado: this.pausa ? 'pausa' : this.vigia.distraido ? 'distraido' : t.estado,
+      pausaSeg: this.pausa ? Math.floor((Date.now() - this.pausa.desde) / 1000) : 0,
       peloArquivo: t.peloArquivo, titulo: t.titulo, app: t.appNome, verbo: t.verbo, fase: t.fase,
       onde: this.vigia.onde, procSeg: this.vigia.seg, ocio: Math.floor(this.lastIdle),
       ocioLimite: Number(this.cfg.ocio_seg || 120),

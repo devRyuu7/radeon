@@ -87,6 +87,7 @@
       distraido: `📵 PROCRASTINANDO · ${e.onde} · ${dur(e.procSeg)}`,
       ativo: `● ${String(e.verbo).toUpperCase()} · ${e.app}${e.peloArquivo ? ' · pelo arquivo' : ''}`,
       ocioso: '⏸ PAUSADO · ócio',
+      pausa: `⏸ EM PAUSA · ${dur(e.pausaSeg || 0)}`,
       sem_comissao: `● ${e.app} aberto · fila vazia`,
     }[e.estado] || '○ FORA DO TRABALHO · pausado';
     st.textContent = txt;
@@ -110,7 +111,7 @@
     $('#prox').textContent = `PRÓXIMO: ${e.proximo ? label(e.proximo, 50) : '—'}`;
     // pilula do canto: bolinha do estado + tempo + placar de foco
     $('#p-bola').className = `ov-bola ${fora ? '' : e.estado}`;
-    $('#p-tempo').textContent = c && (e.estado === 'ativo' || sec) ? ms(sec) : `hoje ${hm(e.hoje)}`;
+    $('#p-tempo').textContent = e.estado === 'pausa' ? `pausa ${dur(e.pausaSeg || 0)}` : c && (e.estado === 'ativo' || sec) ? ms(sec) : `hoje ${hm(e.hoje)}`;
     $('#p-foco').textContent = e.foco == null ? '' : `${e.foco}%`;
     $('#p-foco').className = e.foco == null ? '' : e.foco >= 80 ? 'bom' : e.foco < 50 ? 'ruim' : '';
     pilula.classList.toggle('distraido', e.estado === 'distraido' && !fora);

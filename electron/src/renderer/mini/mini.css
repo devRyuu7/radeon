@@ -110,3 +110,5 @@ html, body { margin: 0; background: transparent; color: var(--txt); font: 13px v
   border: 1px solid color-mix(in srgb, var(--verde) 45%, transparent); animation: ovEntra .4s var(--ease); }
 .ov-foco b { font: 700 20px var(--f-tit); letter-spacing: 1px; color: var(--verde); text-shadow: 0 0 14px color-mix(in srgb, var(--verde) 60%, transparent); }
 .ov-foco span { font: 600 12px var(--f-tit); }
+.ov-st.pausa { color: var(--laranja); }
+.ov-bola.pausa { background: var(--laranja); box-shadow: 0 0 8px var(--laranja); }

@@ -10,6 +10,7 @@
     sem_comissao: (e) => [`${e.app} · fila vazia`, ''],
     distraido: (e) => [`procrastinando · ${e.onde}`, 'acc'],
     fora: () => ['fora do trabalho', ''],
+    pausa: (e) => [`em pausa · ${R.fmtDur(e.pausaSeg || 0)}`, 'laranja'],
   };
 
   pg.innerHTML = `
@@ -37,6 +38,7 @@
             <button class="btn primario grande" id="f-entregar">✔ Entreguei</button>
             <button class="btn" id="f-pular">Próximo ▸</button>
             <button class="btn" id="f-editar">Editar</button>
+            <button class="btn" id="f-pausa" title="Para o timer (Ctrl+Alt+Shift+P)">⏸ Pausar</button>
           </div>
         </div>
         <div>
@@ -106,6 +108,7 @@
   R.$('#f-entregar').onclick = () => R.entregarAtual();
   R.$('#f-pular').onclick = () => { R.som('clique'); R.acao('pular').catch(R.erro); };
   R.$('#f-editar').onclick = () => { const a = R.estado && R.estado.atual; if (a) R.editarComissao(a); };
+  R.$('#f-pausa').onclick = () => { R.som('clique'); R.acao('pausar').catch(R.erro); };
   const inp = R.$('#f-rapido');
   const previa = R.$('#f-previa');
   let tPrevia = null;
@@ -145,6 +148,10 @@
       est.textContent = `● ${txt}`;
       est.className = `chip ${cls}`;
       R.$('#hero').classList.toggle('ao-vivo-on', e.estado === 'ativo');
+      R.$('#hero').classList.toggle('em-pausa', e.estado === 'pausa');
+      const bp = R.$('#f-pausa');
+      bp.textContent = e.estado === 'pausa' ? '▶ Voltar' : '⏸ Pausar';
+      bp.classList.toggle('primario', e.estado === 'pausa');
       const blend = R.$('#f-blend');
       const b = e.blender;
       blend.textContent = b ? `${b.projeto || 'não salvo'}${b.tris != null ? ` · ${b.tris.toLocaleString('pt-BR')} tris` : ''}` : '';

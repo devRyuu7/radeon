@@ -636,12 +636,40 @@ function resumoHistorico(store, taxas) {
     dentro_est: comEst.length ? dentro / comEst.length : null };
 }
 
+/**
+ * Tempo das comissoes entregues que nao foi contado pelo timer (trabalhos antigos que a pessoa cadastrou com as horas):
+ * espalha pra tras a partir do dia da entrega, no maximo 8h por dia (contando o que o timer ja marcou nesses dias).
+ * So entra no mapa de dias; o ranking de foco continua so com o tempo medido.
+ */
+function diasEstimados(store, maxDia = 8 * 3600) {
+  const dias = store.data.dias || {};
+  const medido = {};
+  for (const r of Object.values(dias)) for (const [cid, s] of Object.entries(r.por || {})) medido[cid] = (medido[cid] || 0) + s;
+  const usado = {};
+  for (const [k, r] of Object.entries(dias)) if (r && r.total) usado[k] = r.total;
+  const out = {};
+  const feitas = store.feitas().filter((c) => /^\d{4}-\d{2}-\d{2}/.test(String(c.concluido || '')));
+  for (const c of feitas) {
+    let falta = Math.max(0, Number(c.segundos || 0) - (medido[c.id] || 0));
+    let d = fromIso(String(c.concluido).slice(0, 10));
+    for (let i = 0; falta > 0 && d && i < 120; i++, d = addDays(d, -1)) {
+      const k = isoDate(d);
+      const cabe = Math.max(0, maxDia - (usado[k] || 0));
+      if (!cabe) continue;
+      const pos = Math.min(cabe, falta);
+      usado[k] = (usado[k] || 0) + pos; out[k] = (out[k] || 0) + pos; falta -= pos;
+    }
+  }
+  return out;
+}
+
 function statsDiarios(store, n = 371) {
   const desde = isoDate(addDays(today(), -n));
   const out = {};
   for (const [k, r] of Object.entries(store.data.dias || {})) {
     if (/^\d{4}-\d{2}-\d{2}$/.test(k) && k >= desde && r.total) out[k] = Math.floor(r.total);
   }
+  for (const [k, s] of Object.entries(diasEstimados(store))) if (k >= desde) out[k] = Math.floor((out[k] || 0) + s);
   return out;
 }
 
@@ -801,6 +829,6 @@ module.exports = {
   eventsDir, today, isoDate, fromIso, addDays, diffDays, weekday, dayKey, nowIso, fmtHm, fmtHms, fmtDur, fmtMoney,
   fmtValor, valorC, emReais, fmtDate, parseDate, parseMoney, parseHours, norm, matchCommission, classificar,
   isBlender, Vigia, parseQuick, Store, Tracker, lerBlenderStatus, diasUteis, calcMetas, sequencia, resumoHistorico,
-  statsDiarios, statsMensais, readEvents, FolderWatcher, validWebhook, sendWebhook, validN8n, comissaoJson, sendN8n,
+  statsDiarios, statsMensais, diasEstimados, readEvents, FolderWatcher, validWebhook, sendWebhook, validN8n, comissaoJson, sendN8n,
   labelOf, prazoTxt, chaveProjeto, Projetos,
 };

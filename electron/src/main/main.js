@@ -139,6 +139,7 @@ function menuItens() {
   return [
     { label: 'Abrir painel', click: mostrar },
     { label: `Concluir atual  (${ATALHO.replace(/Control/, 'Ctrl')})`, click: () => motor.concluirAtual('overlay') },
+    { label: motor.pausa ? '▶ Voltar da pausa' : '⏸ Pausar o timer', click: () => motor.alternarPausa() },
     { label: '🏆 Ranking', click: () => { mostrar(); enviar('irPara', 'rank'); } },
     { label: '◉ Conversar com o RADEON', click: abrirConversa },
     { label: 'Instalar add-on no Blender', click: () => instalarAddon().catch((e) => mini.banner(`Erro: ${e.message}`, [], 10)) },
@@ -393,6 +394,11 @@ async function conferirAtualizacao(manual = false) {
     if (r.ok && naTela) {
       motor.log(`Atualizado para ${v.sha.slice(0, 7)}: reabrindo.`);
       setTimeout(() => ACOES.reiniciar(), 2200);
+    } else if (r.ok && !manual) {
+      motor.log(`Atualizado para ${v.sha.slice(0, 7)}: reiniciando em 15 s.`);
+      mini.popup('RADEON atualizado', 'Versão nova instalada. O RADEON reinicia sozinho em 15 segundos (seus dados ficam salvos).', 'info',
+        { seg: 15, tag: 'att', botoes: [['Reiniciar agora', 'reiniciar', [], true]] });
+      setTimeout(() => ACOES.reiniciar(), 15000);
     } else if (r.ok) {
       mini.popup('Atualização do RADEON', 'Saiu uma versão nova e ela já foi baixada. Reinicie para usar: seus dados continuam iguais.', 'info',
         { seg: 0, tag: 'att', botoes: [['Reiniciar agora', 'reiniciar', [], true], ['Depois', null, [], false]] });
@@ -428,7 +434,12 @@ function iniciarLoops() {
     enviar('estado', st);
     mini.enviarEstado(st);
     if (dadosSujos) { dadosSujos = false; enviar('dados', motor.dados()); }
-    if (tray) tray.setToolTip(`RADEON · ${st.estado === 'ativo' ? `${st.verbo} · ` : ''}hoje ${core.fmtHm(st.hoje)}`);
+    if (tray) tray.setToolTip(`RADEON · ${st.estado === 'pausa' ? 'em pausa · ' : st.estado === 'ativo' ? `${st.verbo} · ` : ''}hoje ${core.fmtHm(st.hoje)}`);
+    // pausa longa: lembra a cada 15 min
+    if (st.estado === 'pausa' && st.pausaSeg >= 15 * 60 && st.pausaSeg % (15 * 60) === 0) {
+      mini.popup(`Em pausa há ${core.fmtDur(st.pausaSeg)}`, 'O timer está parado. Bora voltar?', 'aviso',
+        { seg: 30, tag: 'pausa', botoes: [['▶ Voltar', 'pausar', [], true], ['Mais um pouco', null, [], false]] });
+    }
   }, 1000));
   loops.push(setInterval(() => {
     if (fs.existsSync(SINAL_MOSTRAR)) {
@@ -560,6 +571,7 @@ const ACOES = {
   mover: (cid, d) => motor.mover(cid, d),
   trabalharEm: (cid) => motor.trabalharEm(cid),
   pular: () => motor.pular(),
+  pausar: () => motor.alternarPausa(),
   concluir: (cid, origem) => !!motor.concluir(cid, origem || 'manual'),
   concluirAtual: () => !!motor.concluirAtual('manual'),
   desfazer: () => motor.desfazer(),
@@ -618,6 +630,7 @@ app.whenReady().then(() => {
   Object.assign(ACOES, mini.acoes);
   ligarMotor();
   criarBandeja();
+  globalShortcut.register('Control+Alt+Shift+P', () => motor.alternarPausa());
   if (!globalShortcut.register(ATALHO, () => motor.concluirAtual('atalho'))) motor.log(`⚠ o atalho ${ATALHO} já está em uso por outro programa.`);
   iniciarLoops();
   social.iniciar();
@@ -631,7 +644,7 @@ app.whenReady().then(() => {
   // toda vez que abre, ja confere e baixa sozinho; se o servidor estiver acordando (Render), tenta de novo
   const tentarAtt = async (n = 0) => { if ((await conferirAtualizacao(false)) === null && n < 4) setTimeout(() => tentarAtt(n + 1), 20000); };
   setTimeout(() => tentarAtt(), 1500);
-  loops.push(setInterval(() => conferirAtualizacao(false), Math.max(10, Number(ATT.verificar_a_cada_min) || 30) * 60000));
+  loops.push(setInterval(() => conferirAtualizacao(false), Math.max(5, Math.min(10, Number(ATT.verificar_a_cada_min) || 10)) * 60000));
   if (social.conta.logado) {
     social.conta.api().eu().then((p) => comp.definirDono(p)).catch(() => comp.definirDono({}))
       .finally(() => setTimeout(() => comp.boasVindas(), 2500));

@@ -9,6 +9,7 @@
     sem_comissao: (e) => [`${e.app.toUpperCase()} · FILA VAZIA`, ''],
     distraido: (e) => [`PROCRASTINANDO · ${e.onde.toUpperCase().slice(0, 18)}`, 'distraido'],
     fora: () => ['FORA DO TRABALHO', 'fora'],
+    pausa: (e) => [`EM PAUSA · ${R.fmtDur(e.pausaSeg || 0).toUpperCase()}`, 'pausa'],
   };
 
   // ---------------- menu
