@@ -239,35 +239,6 @@ def r_amigo_del(s, h, m, u):
     return s.remover_amigo(u, m.group(1))
 
 
-@rota("POST", "/api/v1/tela/sinal", auth="sessao", muda_conta=False)
-def r_tela_sinal(s, h, m, u):
-    """Sinalizacao da tela ao vivo (WebRTC) entre amigos; fila na memoria. Veja docs/TELA.md."""
-    return 201, s.mandar_sinal(u, h.json(), len(h.corpo))
-
-
-@rota("GET", "/api/v1/tela/sinais", auth="sessao", muda_conta=False)
-def r_tela_sinais(s, h, m, u):
-    q = h.query()
-    try:
-        desde, espera = int(q.get("desde") or 0), float(q.get("espera") or 0)
-    except ValueError:
-        raise ApiErro(400, "desde = número inteiro; espera = segundos (0 a 25).")
-    if espera != espera:      # NaN
-        espera = 0.0
-    return s.buscar_sinais(u, desde, espera)
-
-
-@rota("GET", "/api/v1/tela/ice", auth="sessao", muda_conta=False)
-def r_tela_ice(s, h, m, u):
-    return s.ice_tela()
-
-
-@rota("GET", "/api/v1/tela/ping")
-def r_tela_ping(s, h, m, u):
-    """Publico e leve: o app mede o ping ate o servidor do RADEON."""
-    return {"ok": True}
-
-
 @rota("GET", "/api/v1/ranking", auth="opcional")
 def r_ranking(s, h, m, u):
     q = h.query()

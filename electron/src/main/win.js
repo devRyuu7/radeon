@@ -3,10 +3,8 @@
 'use strict';
 
 let api = null;
-let koffiRef = null;
 try {
   const koffi = require('koffi');
-  koffiRef = koffi;
   const user32 = koffi.load('user32.dll');
   const kernel32 = koffi.load('kernel32.dll');
   api = {
@@ -64,16 +62,7 @@ function janelaEmFoco() {
   return { titulo, exe: pid[0] ? exeDoPid(pid[0]) : '', pid: pid[0] };
 }
 
-/** HWND da janela em foco como texto decimal (o mesmo numero do id "window:HWND:0" do desktopCapturer), ou ''. */
-function hwndEmFoco() {
-  if (!api) return '';
-  try {
-    const h = api.GetForegroundWindow();
-    return h ? String(koffiRef.address(h)) : '';
-  } catch (_) { return ''; }
-}
-
-module.exports = { janelaEmFoco, hwndEmFoco, disponivel: () => !!api };
+module.exports = { janelaEmFoco, disponivel: () => !!api };
 
 // RADEON antigo (Python) aberto? Ele segura o mutex "Local\Comissoes3D_single_instance".
 let _openMutex = null;
