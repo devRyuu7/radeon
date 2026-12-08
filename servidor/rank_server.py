@@ -260,6 +260,7 @@ class Servico:
                 "avatar": self.avatar_url(u),
                 "roblox": ({"id": u["roblox_id"], "usuario": u["roblox_usuario"], "nome": u["roblox_nome"]}
                            if u["roblox_id"] else None),
+                "dono": str(u["usuario"]).strip().lower() == ADMIN_USUARIO,
                 "desde": u["criado"][:10]}
 
     def privado(self, u):
@@ -836,7 +837,8 @@ class Servico:
         for r in rows:
             st = self._status_de(r if r["visto"] is not None else None)
             itens.append({"usuario": r["usuario"], "nome": r["nome"] or r["usuario"], "cor": r["cor"], "avatar": self.avatar_url(r),
-                          "status": st, "rr": r["rr"] if r["partidas"] else None, "desde": str(r["criado"] or "")[:10]})
+                          "status": st, "rr": r["rr"] if r["partidas"] else None, "desde": str(r["criado"] or "")[:10],
+                          "dono": str(r["usuario"]).strip().lower() == ADMIN_USUARIO})
         ordem = {"online": 0, "ocupado": 1, "ausente": 2}
         itens.sort(key=lambda x: (ordem.get(x["status"], 3), -(x["rr"] or -1), x["desde"]))
         limite = max(1, min(200, int(limite or 60)))
@@ -894,7 +896,7 @@ class Servico:
         agora_t = time.time()
         for r in rows:
             base = {"usuario": r["usuario"], "nome": r["nome"] or r["usuario"], "cor": r["cor"],
-                    "avatar": self.avatar_url(r)}
+                    "avatar": self.avatar_url(r), "dono": str(r["usuario"]).strip().lower() == ADMIN_USUARIO}
             if r["estado"] != "aceita":
                 (enviados if r["de_id"] == uid else recebidos).append({**base, "desde": r["criado"][:10]})
                 continue
@@ -1195,6 +1197,21 @@ class Servico:
         r = self._q("SELECT valor FROM admin_cmd WHERE chave='reiniciar_apos'", um=True)
         return {"reiniciar_apos": r["valor"] if r else None}
 
+    def admin_trocar_senha(self, u, ip, body):
+        if not self._eh_admin(u, ip):
+            raise ApiErro(403, "Essa ação é só para o admin.")
+        usuario = str(body.get("usuario") or "").strip()
+        alvo = self._usuario_por_nome(usuario) if usuario else None
+        if not alvo:
+            raise ApiErro(404, "Esse usuário não existe.")
+        nova = str(body.get("senha") or "")
+        if len(nova) < 6 or len(nova) > 200:
+            raise ApiErro(400, "A senha nova precisa ter pelo menos 6 caracteres.")
+        sal = secrets.token_bytes(16)
+        self._q("UPDATE usuarios SET senha_hash=?, sal=? WHERE id=?", (hash_senha(nova, sal), sal, alvo["id"]))
+        self._q("DELETE FROM tokens WHERE usuario_id=? AND tipo='sessao'", (alvo["id"],))
+        return {"ok": True, "usuario": alvo["usuario"]}
+
     def perfil_publico(self, usuario, periodo=None):
         u = self._usuario_por_nome(usuario)
         if not u:
@@ -1351,6 +1368,11 @@ def r_app_comando(s, h, m, u):
 @rota("POST", "/api/v1/admin/reiniciar", auth="conta")
 def r_admin_reiniciar(s, h, m, u):
     return s.forcar_reinicio(u, h.ip())
+
+
+@rota("POST", "/api/v1/admin/trocar_senha", auth="conta")
+def r_admin_trocar_senha(s, h, m, u):
+    return s.admin_trocar_senha(u, h.ip(), h.json())
 
 
 @rota("GET", "/api/v1/app/pacote")

@@ -192,6 +192,11 @@ main { flex: 1; position: relative; overflow: hidden; }
 .chip.verde { color: var(--verde); border-color: rgba(34, 221, 85, .45); background: rgba(34, 221, 85, .06); }
 .chip.laranja { color: var(--laranja); border-color: rgba(255, 159, 26, .45); background: rgba(255, 159, 26, .06); }
 .chip.ouro { color: var(--ouro); border-color: rgba(255, 204, 51, .4); }
+.tag-dono {
+  display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; margin-left: 4px; border-radius: 4px;
+  font: 800 9px var(--f-tit); letter-spacing: 1px; text-transform: uppercase; vertical-align: middle;
+  color: #1a1200; background: linear-gradient(135deg, #ffd76a, #ffb300); box-shadow: 0 0 10px rgba(255, 179, 0, .5);
+}
 
 /* ---------------- campos */
 .campo { display: flex; flex-direction: column; gap: 5px; }

@@ -262,6 +262,7 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
     ranking: (per, por, moeda) => guard(api().ranking(per, por, moeda)),
     enviarAgora: () => enviarStats(),
     forcarReinicioTodos: () => guard(api().req('POST', '/api/v1/admin/reiniciar')),
+    trocarSenhaAdmin: (usuario, senha) => guard(api().req('POST', '/api/v1/admin/trocar_senha', { body: { usuario, senha } })),
     amigos: () => carregarAmigos(false),
     adicionarAmigo: async (u) => { const r = await guard(api().adicionarAmigo(String(u).replace(/^@/, '').trim())); await carregarAmigos(); return r; },
     aceitarAmigo: async (u) => { const r = await guard(api().aceitarAmigo(u)); await carregarAmigos(); return r; },

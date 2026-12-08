@@ -2,7 +2,7 @@
 'use strict';
 
 (() => {
-  const ABAS = ['foco', 'fila', 'hoje', 'hist', 'rank', 'amigos', 'perfil', 'ajustes'];
+  const ABAS = ['foco', 'fila', 'hoje', 'hist', 'rank', 'amigos', 'perfil', 'ajustes', 'admin'];
   const VIVO = {
     ativo: (e) => [`AO VIVO · ${e.verbo.toUpperCase()}`, 'ativo'],
     ocioso: () => ['PAUSADO · ÓCIO', 'ocioso'],
@@ -16,6 +16,7 @@
   const ind = R.$('#menu-ind');
   function irPara(aba) {
     if (!ABAS.includes(aba)) return;
+    if (aba === 'admin' && !(R.conta && R.conta.admin)) return;
     if (aba !== R.aba) R.som('clique');
     R.aba = aba;
     R.$$('.pagina').forEach((p) => p.classList.toggle('ativa', p.id === `pg-${aba}`));
@@ -60,7 +61,7 @@
   document.addEventListener('keydown', (e) => {
     if (!R.$('#gate').classList.contains('escondido')) return;     // tela de entrada aberta
     const digitando = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
-    if (e.ctrlKey && /^[1-8]$/.test(e.key)) { irPara(ABAS[Number(e.key) - 1]); e.preventDefault(); }
+    if (e.ctrlKey && /^[1-9]$/.test(e.key)) { irPara(ABAS[Number(e.key) - 1]); e.preventDefault(); }
     else if (e.ctrlKey && e.key.toLowerCase() === 'n') { irPara('foco'); setTimeout(R.focarRapido, 60); e.preventDefault(); }
     else if (e.ctrlKey && e.key === 'Enter' && !R.$('#modal').innerHTML) { R.entregarAtual(); e.preventDefault(); }
     else if (e.key === 'Escape' && digitando) document.activeElement.blur();

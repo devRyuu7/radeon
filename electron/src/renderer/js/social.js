@@ -199,7 +199,7 @@
         const visto = x.status === 'offline' && x.visto_ha_seg != null ? ` · visto há ${R.fmtDur(x.visto_ha_seg)}` : '';
         return `<div class="am-card cartao ${x.status}" data-u="${R.esc(x.usuario)}" style="--i:${i}">
           <div class="am-topo">${R.avatarDe(x)}${ponto(x.status)}
-            <div class="am-nome"><b>${R.esc(x.nome)}</b><span>@${R.esc(x.usuario)}</span></div>
+            <div class="am-nome"><b>${R.esc(x.nome)}${x.dono ? ' <span class=\"tag-dono\">👑</span>' : ''}</b><span>@${R.esc(x.usuario)}</span></div>
             <button class="btn peq am-x" data-a="remover" title="Desfazer amizade">✕</button></div>
           <div class="am-ativ ${x.atividade && x.atividade.estado === 'trabalhando' ? 'trab' : ''}">${R.esc(x.atividade_txt || st + visto)}</div>
           ${x.tela && x.sala ? `<button class="btn peq primario am-tela" data-a="tela" data-sala="${R.esc(x.sala)}">● Ver tela ao vivo</button>` : ''}</div>`;
@@ -271,7 +271,7 @@
     return `<div class="pf-card cartao hud" style="--cor:${R.esc(p.cor || R.corDe(p.usuario))}"><i class="risco-acc"></i>
       <div class="pf-capa" style="${capa}"></div>
       <div class="pf-topo">${R.avatarDe(p, 'grande')}
-        <div class="pf-nome"><b>${R.esc(p.nome)}</b><span>@${R.esc(p.usuario)}${p.desde ? ` · desde ${R.fmtData(p.desde)}` : ''}</span></div>${extra}</div>
+        <div class="pf-nome"><b>${R.esc(p.nome)}${p.dono ? ' <span class=\"tag-dono\">👑 OWNER</span>' : ''}</b><span>@${R.esc(p.usuario)}${p.desde ? ` · desde ${R.fmtData(p.desde)}` : ''}</span></div>${extra}</div>
       ${p.bio ? `<p class="pf-bio">${R.esc(p.bio)}</p>` : ''}
       <div class="pf-chips">${st}${chipPos('foco', 'foco')}${chipPos('entregas', 'entregas')}${chipPos('faturamento', 'faturamento')}${chipPos('blender', 'blender')}${p.competitivo ? (() => { const e = R.eloDe(p.competitivo.rr); return `<span class="chip chip-elo" style="color:${e.clara};border-color:${e.cor}">${R.emblema(e, 18)} ${R.esc(R.nomeElo(e))} · ${p.competitivo.rr} RR</span>`; })() : ''}${p.roblox ? `<span class="chip">roblox · ${R.esc(p.roblox.usuario || p.roblox.nome || '')}</span>` : ''}${p.blender_steam ? `<span class="chip acc" title="Horas no Blender pela Steam">blender · ${Math.round((p.blender_steam.minutos || 0) / 60).toLocaleString('pt-BR')}h na steam</span>` : ''}</div>
       <div class="grade g3 mt pf-tiles">
@@ -306,6 +306,7 @@
     const antes = R.conta;
     R.conta = { ...antes, ...c };
     pintarEu();
+    R.$('.cat[data-cat="admin"]').classList.toggle('escondido', !R.conta.admin);
     if (c.ultimoEnvio && c.ultimoEnvio !== antes.ultimoEnvio && R.paginas.perfil) R.paginas.perfil.velho = true;
     if (c.posicoes && JSON.stringify(c.posicoes) !== JSON.stringify(antes.posicoes) && R.aba === 'rank') carregarRanking();
   };

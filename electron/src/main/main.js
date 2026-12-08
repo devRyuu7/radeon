@@ -559,6 +559,7 @@ const ACOES = {
   // overlay e atualizacao
   verificarAtualizacao: () => conferirAtualizacao(true),
   forcarReinicioTodos: () => social.forcarReinicioTodos(),
+  trocarSenhaAdmin: (usuario, senha) => social.trocarSenhaAdmin(usuario, senha),
   versaoApp: () => ({ versao: app.getVersion(), sha: atualizador ? atualizador.versaoLocal() : '', empacotado: app.isPackaged }),
   // tela ao vivo
   abrirMinhaSala: () => social.abrirMinhaSala(false),

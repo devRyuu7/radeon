@@ -126,6 +126,11 @@
     .chip.render { color: var(--ouro); border-color: rgba(255, 204, 51, .45); }
     .chip.render::before { content: "◐ "; display: inline-block; animation: gira 1.2s linear infinite; }
     .chip.exp { color: #6cb8ff; border-color: rgba(108, 184, 255, .45); }
+    .tag-dono {
+      display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; margin-left: 4px; border-radius: 4px;
+      font: 800 9px var(--f-tit); letter-spacing: 1px; text-transform: uppercase; vertical-align: middle;
+      color: #1a1200; background: linear-gradient(135deg, #ffd76a, #ffb300); box-shadow: 0 0 10px rgba(255, 179, 0, .5);
+    }
     .barra i { transition: width 1s linear; }
     .rank-flut .rr.pop { animation: rrPop .6s var(--ease); }
     @keyframes rrPop { 0% { transform: scale(1.5); color: #fff; } }
@@ -776,7 +781,7 @@
           const e = p.rr != null ? R.eloDe(p.rr) : null;
           return `<a class="pessoa" href="#" data-u="${R.esc(p.usuario)}" title="Ver o perfil de @${R.esc(p.usuario)}">
             <span class="av" ${avatar(p)}>${inicial(p)}<i class="bola ${p.status === 'offline' ? '' : p.status === 'online' ? 'on' : 'acorda'}"></i></span>
-            <span class="nm"><b>${R.esc(p.nome)}</b><small>@${R.esc(p.usuario)} · ${rot[p.status] || 'offline'}</small></span>
+            <span class="nm"><b>${R.esc(p.nome)}${p.dono ? ' <span class="tag-dono">👑</span>' : ''}</b><small>@${R.esc(p.usuario)} · ${rot[p.status] || 'offline'}</small></span>
             ${e ? `<span title="${R.esc(R.nomeElo(e))}">${R.emblema(e, 34)}</span>` : ''}</a>`;
         }).join('');
       } catch (_) { box.innerHTML = '<div class="vazio">O servidor está acordando. Atualize a página em 1 minuto.</div>'; }
@@ -885,7 +890,7 @@
           cx.innerHTML = `<button class="x" title="Fechar">×</button>
             <div class="pf-capa" style="--c:${R.esc(p.cor || '#ff1f3d')};${capa}"></div>
             <div class="pf-topo"><span class="av" ${avatar(p)}>${inicial(p)}</span>
-              <div class="nm"><b>${R.esc(p.nome)}</b><small>@${R.esc(p.usuario)} · ${st === 'offline' ? 'offline' : st === 'online' ? '<span style="color:var(--verde)">● online</span>' : R.esc(st)} · desde ${R.esc((p.desde || '').split('-').reverse().join('/'))}</small></div></div>
+              <div class="nm"><b>${R.esc(p.nome)}${p.dono ? ' <span class="tag-dono">👑 OWNER</span>' : ''}</b><small>@${R.esc(p.usuario)} · ${st === 'offline' ? 'offline' : st === 'online' ? '<span style="color:var(--verde)">● online</span>' : R.esc(st)} · desde ${R.esc((p.desde || '').split('-').reverse().join('/'))}</small></div></div>
             <div class="pf-corpo">
               ${p.bio ? `<p class="pf-bio">${R.esc(p.bio)}</p>` : ''}
               <div class="pf-elo">${e ? R.emblema(e, 56) : R.emblema(0, 56, 0)}<div><b>${e ? R.esc(R.nomeElo(e)) : 'Sem elo ainda'}</b>

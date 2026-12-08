@@ -68,11 +68,6 @@
         <div class="aj-status" id="aj-addon-st"></div>
         <div class="kick mt">Atualização</div>
         <div class="aj-status" id="aj-att-st"></div>
-        <div id="aj-admin" class="escondido" style="margin-top:14px">
-          <div class="kick mt">Admin</div>
-          <div class="aj-bts"><button class="btn peq" id="aj-forcar-reinicio">🔁 Forçar reinício de todo mundo</button></div>
-          <div class="aj-status">Reinicia o RADEON de todo mundo que estiver aberto (em até 1 min). Útil logo depois de uma atualização.</div>
-        </div>
       </div>
       <div class="cartao entra"><div class="kick">Aparência</div>
         ${linha('Cor de destaque', 'muda o laranja do app inteiro', `<div class="cores" id="aj-cores">${CORES.map((c) => `<button style="--c:${c}" data-c="${c}"></button>`).join('')}</div>`)}
@@ -107,11 +102,6 @@
   R.$('#aj-t-som').onclick = () => R.som('entregue');
   R.$('#aj-t-pop').onclick = () => R.acao('testarPopup');
   R.$('#aj-recentrar').onclick = () => R.acao('recentralizarOverlay');
-  R.$('#aj-forcar-reinicio').onclick = async () => {
-    if (!(await R.confirmar('Forçar reinício', 'Todo mundo que estiver com o RADEON aberto vai reiniciar em até 1 minuto. Continuar?', 'Reiniciar todos'))) return;
-    try { await R.acao('forcarReinicioTodos'); R.aviso('Admin', 'Pedido enviado. Todo mundo reinicia em instantes.', 'ok'); }
-    catch (e) { R.erro(e); }
-  };
   // aparencia
   R.$('#aj-fundo').onclick = async () => { if (await R.acao('escolherImagem')) R.aplicarFundo(); };
   R.$('#aj-fundo-rm').onclick = () => set('fundo_imagem', '').then(() => R.aplicarFundo());
@@ -167,7 +157,6 @@
 
   function pintar(d) {
     const cfg = d.cfg;
-    R.$('#aj-admin').classList.toggle('escondido', !(R.conta && R.conta.admin));
     R.$$('[data-tog]', pg).forEach((t) => t.classList.toggle('on', !!cfg[t.dataset.tog]));
     R.$$('[data-num]', pg).forEach((i) => { if (document.activeElement !== i) i.value = cfg[i.dataset.num] ?? ''; });
     R.$$('[data-txt]', pg).forEach((i) => { if (document.activeElement !== i) i.value = cfg[i.dataset.txt] || ''; });
