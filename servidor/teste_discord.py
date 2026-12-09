@@ -35,11 +35,15 @@ class RestFalso:
     def __init__(self):
         self.pedidos = []
         self.erro_patch = None
+        self.erro_get = None
         self.n = 0
 
     def pedir(self, metodo, caminho, payload=None, arquivos=None, com_token=True):
         self.pedidos.append({"metodo": metodo, "caminho": caminho, "payload": payload, "arquivos": arquivos,
                              "com_token": com_token})
+        if metodo == "GET" and self.erro_get:
+            e, self.erro_get = self.erro_get, None
+            raise e
         if metodo == "PATCH" and self.erro_patch:
             e, self.erro_patch = self.erro_patch, None
             raise e
@@ -332,8 +336,9 @@ class Interacoes(unittest.TestCase):
         self.assertTrue(posts[0]["arquivos"])
         msg = self.bot._ler("painel")["msg"]
         self.rest.pedidos.clear()
-        self.bot.ciclo()                                                  # nada mudou: nao edita nem anuncia
-        self.assertEqual(self.rest.pedidos, [])
+        self.bot.ciclo()                                                  # nada mudou: so confere se existe
+        self.assertEqual([p["metodo"] for p in self.rest.pedidos], ["GET"])
+        self.rest.pedidos.clear()
         # caio passa todo mundo no foco e no competitivo (a mensagem fixa mostra o competitivo)
         self.serv.salvar_stats(self.usuarios["caio_d"], {"meses": {MES: {"foco_seg": 99999, "entregas": 2}},
                                                          "competitivo": {"rr": 5000, "partidas": 9}})
@@ -353,6 +358,21 @@ class Interacoes(unittest.TestCase):
         self.assertTrue(self.bot.atualizar_painel(forcar=True))
         self.assertEqual([p["metodo"] for p in self.rest.pedidos], ["PATCH", "POST"])
         self.assertNotEqual(self.bot._ler("painel")["msg"], msg)
+        # apagaram de novo e nada mudou no ranking: o ciclo percebe pelo GET e posta outra
+        msg2 = self.bot._ler("painel")["msg"]
+        self.rest.pedidos.clear()
+        self.rest.erro_get = ErroDiscord(404, "Unknown Message")
+        self.assertTrue(self.bot.atualizar_painel())
+        self.assertEqual([p["metodo"] for p in self.rest.pedidos], ["GET", "POST"])
+        self.assertNotEqual(self.bot._ler("painel")["msg"], msg2)
+        # sem permissao para editar (403): NAO posta outra mensagem (era o que enchia o canal)
+        msg3 = self.bot._ler("painel")["msg"]
+        self.rest.pedidos.clear()
+        self.rest.erro_patch = ErroDiscord(403, "Missing Access")
+        with self.assertRaises(ErroDiscord):
+            self.bot.atualizar_painel(forcar=True)
+        self.assertEqual([p["metodo"] for p in self.rest.pedidos], ["PATCH"])
+        self.assertEqual(self.bot._ler("painel")["msg"], msg3)
 
 
 @unittest.skipUnless(TEM_PIL, "precisa do Pillow")

@@ -413,14 +413,23 @@ class BotDiscord:
         payload, arquivos = self.mensagem(aba, per)
         _, assin = self.imagem(aba, per)
         velho = self.relogio() - float(estado.get("em") or 0) > 3 * 3600
-        if estado.get("msg") and estado.get("hash") == assin and not forcar and not velho:
-            return False                                # nada mudou
         canal = self.cfg.canal
+        if estado.get("msg") and estado.get("hash") == assin and not forcar and not velho:
+            try:                                        # nada mudou: so confere se a mensagem ainda existe
+                self.rest.pedir("GET", f"/channels/{canal}/messages/{estado['msg']}")
+                return False
+            except ErroDiscord as e:
+                if e.status != 404:
+                    raise
+                estado.pop("msg", None)                 # apagaram a mensagem: posta outra
         if estado.get("msg"):
             try:
                 self.rest.pedir("PATCH", f"/channels/{canal}/messages/{estado['msg']}", payload, arquivos)
             except ErroDiscord as e:
-                if e.status not in (404, 403):
+                if e.status == 403:                     # sem permissao para editar: NAO posta outra (viraria spam)
+                    raise ErroDiscord(403, "sem permissão para editar a mensagem do ranking; dê ao bot "
+                                           "'Ver canal' e 'Ler histórico de mensagens' nesse canal")
+                if e.status != 404:
                     raise
                 estado.pop("msg", None)                 # apagaram a mensagem: posta outra
         if not estado.get("msg"):
