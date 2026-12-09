@@ -93,8 +93,8 @@
   const COR_ESTADO = { ativo: 'var(--verde)', ocioso: 'var(--laranja)', distraido: 'var(--acc)', pausa: 'var(--laranja)' };
   function pintarEuPe() {
     const c = R.conta || {};
-    const nome = c.nome || c.usuario || 'Sem conta';
-    R.$('#eu-av').innerHTML = R.avatarDe ? R.avatarDe({ usuario: c.usuario, nome, avatar: c.avatar, cor: c.cor }, 'mini') : R.avatar(nome, 'mini');
+    const nome = c.logado ? (c.nome || c.usuario) : 'Sem conta';
+    R.$('#eu-av').innerHTML = R.avatarDe && c.logado ? R.avatarDe({ usuario: c.usuario, nome, avatar: c.avatar, cor: c.cor }, 'mini') : R.avatar(nome, 'mini');
     R.$('#eu-nome').textContent = nome;
     R.$('#eu-user').textContent = c.logado ? `@${c.usuario}` : 'clique para entrar';
     R.$('#eu-quem').title = c.logado ? `@${c.usuario} · meu perfil` : 'Entrar na conta';
@@ -185,7 +185,8 @@
   window.radeon.on('dados', (d) => {
     R.dados = d;
     R.aplicarTema(d.cfg.tema_cor);
-    if (!R.$('.mare')) R.aplicarModo(d.cfg);
+    // nao repinta no meio da troca dia/noite nem enquanto escolhe a cor do fundo
+    if (!R.trocandoModo && document.activeElement !== R.$('#aj-fundos input')) R.aplicarModo(d.cfg);
     R.$('#n-fila').textContent = d.fila.length || '';
     for (const [aba, p] of Object.entries(R.paginas)) if (p.dados && (aba === R.aba || aba === 'foco' || aba === 'fila')) p.dados(d);
   });

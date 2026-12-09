@@ -269,26 +269,31 @@
   R.aplicarModo = (cfg) => {
     const modo = modoDe(cfg), base = fundoDe(cfg, modo), r = document.documentElement;
     const m = (c, p) => `color-mix(in srgb, ${base}, ${c} ${p}%)`;
-    r.dataset.tema = modo;
     const v = modo === 'dia'
       ? { '--bg': base, '--sup': m('#fff', 55), '--card': m('#fff', 78), '--card2': m('#000', 5), '--borda': m('#000', 12), '--linha': m('#000', 20),
-        '--menu-bg': m('#000', 3), '--txt': '#1a1a1f', '--mudo': '#5d5d68', '--apagado': '#8b8b96', '--cruz': '#9a9aa4', '--forte': '#000', '--mira-c': '#16161a' }
+        '--menu-bg': m('#000', 3), '--txt': '#1a1a1f', '--mudo': '#5d5d68', '--apagado': '#8b8b96', '--cruz': '#9a9aa4', '--forte': '#000', '--mira-c': '#16161a',
+        '--verde': '#13a03f', '--laranja': '#c96d00', '--ouro': '#a87900' }
       : { '--bg': base, '--sup': m('#fff', 3), '--card': m('#fff', 6), '--card2': m('#fff', 9.5), '--borda': m('#fff', 13), '--linha': m('#fff', 18),
-        '--menu-bg': m('#fff', 1.2), '--txt': '#dcdcdc', '--mudo': '#8c8c92', '--apagado': '#5a5a62', '--cruz': '#6e6e75', '--forte': '#fff', '--mira-c': '#fff' };
+        '--menu-bg': m('#fff', 1.2), '--txt': '#dcdcdc', '--mudo': '#8c8c92', '--apagado': '#5a5a62', '--cruz': '#6e6e75', '--forte': '#fff', '--mira-c': '#fff',
+        '--verde': '#22dd55', '--laranja': '#ff9f1a', '--ouro': '#ffcc33' };
+    const mudouModo = r.dataset.tema !== modo;
     for (const [k, val] of Object.entries(v)) r.style.setProperty(k, val);
+    r.dataset.tema = modo;
+    if (mudouModo && R.dados) R.aplicarTema(R.dados.cfg.tema_cor);          // o tom claro do destaque depende do tema
     const bt = R.$('#tema-bt');
     if (bt) { bt.classList.toggle('dia', modo === 'dia'); bt.title = modo === 'dia' ? 'Mudar para o tema escuro (noite)' : 'Mudar para o tema claro (dia)'; }
     pintarFundos(cfg);
   };
 
   /** Troca noite <-> dia com a "mare": agua com ondinhas sobe na cor do tema novo, troca por baixo e some. */
-  let trocando = false;
+  R.trocandoModo = false;
   R.trocarModo = async (para) => {
-    const cfg = R.dados ? R.dados.cfg : {};
+    if (!R.dados || R.trocandoModo) return;
+    const cfg = R.dados.cfg;
     const de = modoDe(cfg);
     para = para || (de === 'dia' ? 'noite' : 'dia');
-    if (para === de || trocando) return;
-    trocando = true;
+    if (para === de) return;
+    R.trocandoModo = true;
     const novo = { ...cfg, tema_modo: para };
     const cor = fundoDe(novo, para);
     const onda = (y, a) => `M0 ${y} C 100 ${y - a}, 200 ${y - a}, 300 ${y} S 500 ${y + a}, 600 ${y} S 800 ${y - a}, 900 ${y} S 1100 ${y + a}, 1200 ${y}`;
@@ -300,14 +305,17 @@
         <svg class="mare-onda o1" viewBox="0 0 1200 60" preserveAspectRatio="none"><path d="${onda(34, 14)} V60 H0Z"/><path class="crista" d="${onda(34, 14)}"/></svg>
       </div>`;
     document.body.appendChild(mare);
-    if (R.som) R.som('clique');
     const reduzido = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    await new Promise((ok) => setTimeout(ok, reduzido ? 0 : 620));            // agua cobriu a tela
-    R.dados.cfg = novo;
-    R.aplicarModo(novo);
-    R.acao('setCfg', 'tema_modo', para).then((c) => { R.dados.cfg = c; }).catch(R.erro);
-    mare.classList.add('sai');
-    setTimeout(() => { mare.parentNode && mare.parentNode.removeChild(mare); trocando = false; }, reduzido ? 0 : 520);
+    try {
+      if (R.som) R.som('clique');
+      const salvo = R.acao('setCfg', 'tema_modo', para);
+      await new Promise((ok) => setTimeout(ok, reduzido ? 0 : 620));          // agua cobriu a tela
+      R.aplicarModo(novo);
+      try { R.dados.cfg = await salvo; } catch (e) { R.aplicarModo(cfg); R.erro(e); }   // nao salvou: volta
+    } finally {
+      mare.classList.add('sai');
+      setTimeout(() => { if (mare.parentNode) mare.parentNode.removeChild(mare); R.trocandoModo = false; }, reduzido ? 0 : 520);
+    }
   };
 
   // cor de destaque no app inteiro
@@ -315,7 +323,8 @@
     cor = /^#[0-9a-f]{6}$/i.test(cor || '') ? cor : '#ff1f3d';
     const r = document.documentElement.style;
     const [x, y, z] = [1, 3, 5].map((i) => parseInt(cor.slice(i, i + 2), 16));
-    const claro = '#' + [x, y, z].map((v) => Math.round(v + (255 - v) * 0.25).toString(16).padStart(2, '0')).join('');
+    const dia = document.documentElement.dataset.tema === 'dia';      // no claro o "tom claro" escurece (senao some no branco)
+    const claro = '#' + [x, y, z].map((v) => Math.round(dia ? v * 0.82 : v + (255 - v) * 0.25).toString(16).padStart(2, '0')).join('');
     r.setProperty('--acc', cor);
     r.setProperty('--acc-claro', claro);
     r.setProperty('--acc-fundo', `rgba(${x}, ${y}, ${z}, .12)`);

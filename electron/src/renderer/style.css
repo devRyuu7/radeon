@@ -57,7 +57,7 @@ b { font-weight: 700; }
   -webkit-app-region: drag; position: relative; z-index: 5;
 }
 /* o topo do menu e o menu sao um bloco so (sem a linha entre eles); a linha de baixo do topo so passa no conteudo */
-.titulo::before { content: ""; position: absolute; left: 0; top: 0; bottom: -1px; width: var(--menu-l); z-index: -1;
+.titulo::before { content: ""; box-sizing: border-box; position: absolute; left: 0; top: 0; bottom: -1px; width: var(--menu-l); z-index: -1;
   background: var(--menu-bg); border-right: 1px solid var(--borda); transition: width .3s var(--ease); }
 .titulo::after { content: ""; position: absolute; left: var(--menu-l); right: 0; bottom: 0; height: 1px; background: var(--borda);
   transition: left .3s var(--ease); }
@@ -119,7 +119,7 @@ b { font-weight: 700; }
 /* botao de ocultar/mostrar o menu */
 .menu-recolhe { flex: none; width: 24px; height: 24px; display: grid; place-items: center; background: none; cursor: pointer;
   border: 1px solid var(--borda); color: var(--mudo); transition: color .2s, border-color .2s, background .2s; }
-.menu-recolhe:hover { color: #fff; border-color: var(--mudo); background: rgba(255, 255, 255, .04); }
+.menu-recolhe:hover { color: var(--forte, #fff); border-color: var(--mudo); background: rgba(255, 255, 255, .04); }
 .menu-recolhe i { width: 7px; height: 7px; border: solid currentColor; border-width: 0 0 1.5px 1.5px; transform: translateX(1.5px) rotate(45deg);
   transition: transform .3s var(--ease); }
 .cat { padding: 10px 0 6px; }
@@ -919,10 +919,10 @@ textarea.fl-colar { width: 100%; box-sizing: border-box; resize: vertical; font:
 [data-tema="dia"] .chip-bt.on, [data-tema="dia"] .segm button.on { color: var(--acc); }
 [data-tema="dia"] .btn:hover, [data-tema="dia"] .menu a:hover, [data-tema="dia"] .eu-quem:hover { background: rgba(0, 0, 0, .04); }
 [data-tema="dia"] ::-webkit-scrollbar-thumb { background: var(--linha); }
-html, body, .menu, .cartao, .btn, .status { transition: background-color .3s, border-color .3s, color .3s; }
+html, body, .cartao, .status { transition: background-color .3s, border-color .3s, color .3s; }
 
 /* ---------------- menu: animacoes de ocultar/mostrar */
-.menu a span, .eu-txt, .cat-nome, .menu-marca .risco, .titulo .logo, .titulo .sub { animation: menu-txt .35s var(--ease) both; }
+.menu a span, .eu-txt, .cat-nome, .menu-marca .risco, .titulo .sub { animation: menu-txt .35s var(--ease) both; }
 .menu-fechado .menu a svg.ic, .menu-fechado .cat-nome em { animation: menu-ic .35s var(--ease) both; }
 @keyframes menu-txt { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
 @keyframes menu-ic { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
