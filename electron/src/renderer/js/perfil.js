@@ -129,11 +129,8 @@
     if (!f) return;
     if (f.size > 40 * 1024 * 1024) { R.aviso('Imagem grande demais', 'Use uma imagem de até 40 MB.', 'mau'); return; }
     try {
-      // GIF animado passa direto (o editor congelaria a animacao); o resto abre o editor: enquadrar, zoom e girar
-      const gif = /gif/i.test(f.type) || /\.gif$/i.test(f.name || '');
-      const pronto = gif ? await R.prepararImagem(f, alvo === 'foto' ? { lado: 512, bytes: 1024 * 1024, ladoMax: 2048 }
-        : { lado: 1920, bytes: 2 * 1024 * 1024, ladoMax: 4096 })
-        : await R.editarImagem(f, alvo === 'foto' ? { forma: 'circulo', titulo: 'Editar foto' } : { forma: 'faixa', titulo: 'Editar capa' });
+      // tudo passa pelo editor (enquadrar, zoom, girar); GIF animado continua animado (o editor recorta cada quadro)
+      const pronto = await R.editarImagem(f, alvo === 'foto' ? { forma: 'circulo', titulo: 'Editar foto' } : { forma: 'faixa', titulo: 'Editar capa' });
       if (!pronto) return;                                  // cancelou
       const { dados, tipo } = pronto;
       await R.acao(alvo === 'foto' ? 'enviarFoto' : 'enviarCapa', dados, tipo);
