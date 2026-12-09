@@ -957,3 +957,29 @@ html, body, .cartao, .status { transition: background-color .3s, border-color .3
 .previa-pilula:hover { background: var(--acc-fundo); }
 @keyframes pv-pisca { 50% { opacity: .3; } }
 @keyframes pv-entra { from { opacity: 0; transform: translateY(8px); } }
+
+/* ---------- editor de imagem do perfil (foto em circulo, capa em faixa) */
+.ed-fundo { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; background: rgba(0, 0, 0, .62);
+  animation: ed-entra .16s ease-out; }
+.ed-fundo.saindo { animation: ed-sai .16s ease-in forwards; }
+.ed-caixa { position: relative; width: 488px; max-width: calc(100vw - 32px); padding: 18px 24px 20px; background: var(--card);
+  border: 1px solid var(--borda); box-shadow: 0 24px 60px rgba(0, 0, 0, .5); animation: ed-sobe .2s var(--ease); }
+.ed-topo { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.ed-topo h3 { margin: 0; font-family: var(--f-tit); font-size: 17px; letter-spacing: .02em; }
+.ed-x, .ed-girar { background: transparent; border: 0; color: var(--mudo); cursor: pointer; padding: 4px; display: grid; place-items: center; }
+.ed-x:hover, .ed-girar:hover { color: var(--txt); }
+.ed-palco { display: grid; place-items: center; background: var(--sup); border: 1px solid var(--borda); }
+.ed-palco canvas { display: block; cursor: grab; touch-action: none; }
+.ed-palco canvas.arrastando { cursor: grabbing; }
+.ed-ctrl { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 16px; position: relative; }
+.ed-ctrl input[type=range] { width: 150px; accent-color: var(--acc); }
+.ed-ic { width: 20px; height: 20px; fill: none; stroke: var(--mudo); stroke-width: 1.8; stroke-linejoin: round; }
+.ed-ic.peq { width: 14px; height: 14px; }
+.ed-girar { position: absolute; right: 0; }
+.ed-pe { display: flex; align-items: center; gap: 10px; margin-top: 22px; }
+.ed-pe span { flex: 1; }
+.ed-redefinir { background: transparent; border: 0; padding: 0; color: var(--acc-claro); cursor: pointer; font: inherit; font-size: 13px; }
+.ed-redefinir:hover { text-decoration: underline; }
+@keyframes ed-entra { from { opacity: 0; } }
+@keyframes ed-sai { to { opacity: 0; } }
+@keyframes ed-sobe { from { opacity: 0; transform: translateY(10px) scale(.98); } }
