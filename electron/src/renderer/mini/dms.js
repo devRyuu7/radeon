@@ -16,7 +16,7 @@
 
   // cor do avatar pelo nome (sempre a mesma pra mesma pessoa)
   const matiz = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.codePointAt(0)) % 360; return h; };
-  const inicial = (s) => (Array.from(String(s).trim())[0] || '?').toUpperCase();
+  const inicial = (s) => (Array.from(String(s).replace(/^@/, '').trim())[0] || '?').toUpperCase();
 
   function el(tag, cls, txt) {
     const e = document.createElement(tag);
@@ -39,7 +39,22 @@
     av.style.setProperty('--h', matiz(d.nome));
     const radeon = d.origem === 'radeon';             // de onde veio: Discord (DM) ou RADEON (chat da tela ao vivo)
     if (radeon) card.classList.add('origem-radeon');
+    if (/^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(String(d.foto || ''))) {   // foto da pessoa
+      const img = el('img', 'dm-foto');
+      img.alt = '';
+      img.src = d.foto;
+      img.onerror = () => img.remove();
+      av.appendChild(img);
+    }
     av.appendChild(el('i', radeon ? 'dm-dc dm-rd' : 'dm-dc'));
+    if (radeon && d.usuario) {
+      // mensagem do RADEON: o cartao recebe clique (abre o perfil de quem mandou); o resto da janela deixa o mouse passar
+      card.classList.add('clicavel');
+      card.title = `Abrir o perfil de @${d.usuario}`;
+      card.addEventListener('mouseenter', () => acao('dmMouse', true));
+      card.addEventListener('mouseleave', () => acao('dmMouse', false));
+      card.addEventListener('click', () => { acao('dmMouse', false); acao('dmAbrir', d.id); fechar(card); });
+    }
     const cx = el('div', 'dm-cx');
     const topo = el('div', 'dm-topo');
     const rot = radeon ? `RADEON · ${d.rotulo || 'CHAT AO VIVO'}` : (p.teste ? 'TESTE · DISCORD · DM' : 'DISCORD · DM');

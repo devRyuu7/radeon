@@ -233,6 +233,7 @@
     if (c.logado) R.carregarConta(); else R.mostrarLogin('entrar');
   });
   window.radeon.on('irPara', (aba) => irPara(aba));
+  window.radeon.on('abrirPerfil', (u) => { if (u && R.abrirPerfil && R.conta && R.conta.logado) R.abrirPerfil(String(u)); });
   R.acao('dados').then((d) => {
     R.dados = d;
     R.aplicarTema(d.cfg.tema_cor);

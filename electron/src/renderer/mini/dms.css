@@ -37,3 +37,10 @@
 .anim-pular.sai { animation: dmPulaSai .3s ease-in forwards; }
 @keyframes dmPula { 0% { opacity: 0; transform: scale(.6); } 60% { opacity: 1; } }
 @keyframes dmPulaSai { to { opacity: 0; transform: scale(.85); } }
+
+/* foto da pessoa por cima da letra; cartao do RADEON clicavel (abre o perfil) */
+.dm-av { overflow: visible; }
+.dm-foto { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.dm-av .dm-dc { z-index: 1; }
+.dm-card.clicavel { cursor: pointer; transition: transform .2s, filter .2s; }
+.dm-card.clicavel:hover { transform: translateX(-2px); filter: brightness(1.12); }

@@ -114,6 +114,37 @@ function mostrar() {
   janela.focus();
 }
 
+/** Abre o painel no perfil de alguem (clique no cartao do chat ao vivo). */
+function abrirPerfilDe(usuario) {
+  mostrar();
+  enviar('abrirPerfil', String(usuario || '').replace(/^@/, '').slice(0, 40));
+}
+
+/** Foto de um amigo como data: URL (para os cartoes, que nao carregam nada de fora). Cache de 10 min; '' se nao tiver. */
+const fotos = new Map();         // usuario -> {em, url}
+async function fotoDe(usuario) {
+  usuario = String(usuario || '').replace(/^@/, '');
+  const c = fotos.get(usuario);
+  if (c && Date.now() - c.em < 10 * 60 * 1000) return c.url;
+  let url = '';
+  try {
+    const amigos = social ? await social.listaAmigos() : [];
+    const a = amigos.find((x) => x.usuario === usuario);
+    const s = social ? social.info().servidor : '';
+    const caminho = a && a.avatar ? String(a.avatar) : '';
+    const abs = /^https?:\/\//i.test(caminho) ? caminho : caminho && s ? s + caminho : '';
+    if (abs) {
+      const r = await fetch(abs, { signal: AbortSignal.timeout(2500), headers: { 'User-Agent': 'RADEON-App/2.0' } });
+      const tipo = String(r.headers.get('content-type') || '').split(';')[0].trim();
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (r.ok && /^image\/(png|jpeg|webp|gif)$/.test(tipo) && buf.length < 400 * 1024) url = `data:${tipo};base64,${buf.toString('base64')}`;
+    }
+  } catch (_) { /* sem foto: fica a letra */ }
+  fotos.set(usuario, { em: Date.now(), url });
+  if (fotos.size > 100) fotos.delete(fotos.keys().next().value);
+  return url;
+}
+
 /** Cor do fundo do tema (noite/dia) -> barra dos botoes do Windows (minimizar/maximizar/fechar) na mesma cor. */
 function corDoFundo() {
   const dia = motor.cfg.tema_modo === 'dia';
@@ -580,10 +611,12 @@ app.whenReady().then(() => {
     eu: () => social.info().usuario,
     // chat da tela ao vivo: cada mensagem vira notificacao (clique abre o chat / a janela da live)
     // no cartao lateral das DMs, com a etiqueta RADEON (sem ele, cai na notificacao normal)
-    avisarChat: (titulo, texto, abrir, nome) => {
+    // com a foto de quem mandou; clicar no cartao abre o perfil dessa pessoa
+    avisarChat: async (titulo, texto, abrir, nome, usuario) => {
       if (segPlano && segPlano.dormindo) return;
-      if (dms) { try { dms.avisarRadeon(nome || titulo, texto); return; } catch (_) { /* cai na notificacao */ } }
-      notificar(titulo, texto, 'info', { seg: 10, tag: 'tela-chat', sempre: true, aoClicar: abrir });
+      const foto = usuario ? await fotoDe(usuario) : '';
+      if (dms) { try { dms.avisarRadeon(nome || titulo, texto, 'CHAT AO VIVO', { usuario, foto }); return; } catch (_) { /* cai na notificacao */ } }
+      notificar(titulo, texto, 'info', { seg: 10, tag: 'tela-chat', sempre: true, aoClicar: usuario ? () => abrirPerfilDe(usuario) : abrir });
     },
     amigos: () => social.listaAmigos(), cfg: () => motor.cfg, setCfg: (k, v) => motor.setCfg(k, v),
     log: (...m) => motor.log(...m), icone: ICONE,
@@ -632,7 +665,7 @@ app.whenReady().then(() => {
   const dizerBase = comp.dizer.bind(comp);
   comp.dizer = (...a) => (segPlano.dormindo ? undefined : dizerBase(...a));
   Object.assign(ACOES, mini.acoes);
-  dms = criarDms({ motor, janelinha, mudarBounds, overlay: () => mini.overlay, log: (m) => motor.log(m) });
+  dms = criarDms({ motor, janelinha, mudarBounds, overlay: () => mini.overlay, log: (m) => motor.log(m), abrirPerfil: abrirPerfilDe });
   Object.assign(ACOES, dms.acoes);
   ligarMotor();
   criarBandeja();

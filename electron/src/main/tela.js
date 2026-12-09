@@ -458,7 +458,7 @@ function criarTela(d) {
     else if (nome === 'chatAviso' && dados && d.avisarChat) {
       // quem transmite falou no chat e a janela de assistir esta sem foco: notificacao (clique traz a janela)
       const texto = L.limparChat(dados.texto).slice(0, 200);
-      if (texto && !w.isFocused()) d.avisarChat(`💬 ${q.e.nome} (ao vivo)`, texto, () => { if (vivo(w)) { w.show(); w.focus(); } }, q.e.nome);
+      if (texto && !w.isFocused()) d.avisarChat(`💬 ${q.e.nome} (ao vivo)`, texto, () => { if (vivo(w)) { w.show(); w.focus(); } }, q.e.nome, q.e.para);
     }          // Preencher (sem borda) x Ajustar
     else if (nome === 'proporcao' && dados) {
       // chegou o video (ou trocou o zoom/monitores): a janela fica na proporcao dele, sem sobrar preto
@@ -496,7 +496,7 @@ function criarTela(d) {
     if (vivo(chat.janela)) chat.janela.webContents.send('tela:chat', { acao: 'msg', msg });
     // mensagem de quem esta vendo: notificacao (clique abre o chat para responder)
     if (!msg.dono && d.avisarChat && !(vivo(chat.janela) && chat.janela.isFocused())) {
-      d.avisarChat(`💬 @${msg.de} na sua tela ao vivo`, msg.texto.slice(0, 200), () => abrirChat(), `@${msg.de}`);
+      d.avisarChat(`💬 @${msg.de} na sua tela ao vivo`, msg.texto.slice(0, 200), () => abrirChat(), `@${msg.de}`, msg.de);
     }
   }
   /** Janelinha de chat de quem transmite (responder quem esta vendo). */

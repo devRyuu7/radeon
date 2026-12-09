@@ -26,7 +26,7 @@ function criarDms(ctx) {
   function janela() {
     if (w && !w.isDestroyed()) return w;
     w = ctx.janelinha('dms.html', { width: LARG, height: 10, x: 0, y: 0, title: 'RADEON - DMs' });
-    w.setIgnoreMouseEvents(true);          // so leitura: o clique passa direto pro Blender
+    w.setIgnoreMouseEvents(true, { forward: true });   // o clique passa direto pro Blender (so o cartao do RADEON recebe)
     w.on('closed', () => { w = null; alt = 0; });
     return w;
   }
@@ -61,7 +61,8 @@ function criarDms(ctx) {
     const a = L.ajustesDm(motor.cfg);
     const p = lugar(alt || 96);
     if (teste) console.log('[dms] mostrou:', dms.map((d) => d.nome).join(' | '));
-    enviar('dm', { itens: dms.map((d) => ({ id: d.id, nome: d.nome, texto: d.texto, origem: d.origem || 'discord', rotulo: d.rotulo || '' })), lado: p.lado, vert: p.vert,
+    enviar('dm', { itens: dms.map((d) => ({ id: d.id, nome: d.nome, texto: d.texto, origem: d.origem || 'discord', rotulo: d.rotulo || '',
+      foto: d.foto || '', usuario: d.usuario || '' })), lado: p.lado, vert: p.vert,
       anim: a.animacao, seg: a.duracao, teste: ehTeste });
   }
   const limpar = () => { if (w && !w.isDestroyed()) w.webContents.send('dmLimpar', null); };
@@ -127,9 +128,26 @@ function criarDms(ctx) {
 
   /** Mensagem do RADEON (chat da tela ao vivo) no mesmo cartao das DMs, com a etiqueta RADEON. Vale mesmo com as DMs desligadas. */
   let idRadeon = 0;
-  function avisarRadeon(nome, texto, rotulo = 'CHAT AO VIVO') {
+  const cliqueRadeon = new Map();          // id do cartao -> usuario (clique abre o perfil)
+  function avisarRadeon(nome, texto, rotulo = 'CHAT AO VIVO', { usuario = '', foto = '' } = {}) {
     janela();
-    mostrar([{ id: `rd${++idRadeon}`, nome: String(nome || '?').slice(0, 40), texto: String(texto || '').slice(0, 300), origem: 'radeon', rotulo }]);
+    const id = `rd${++idRadeon}`;
+    if (usuario) {
+      cliqueRadeon.set(id, String(usuario));
+      if (cliqueRadeon.size > 30) cliqueRadeon.delete(cliqueRadeon.keys().next().value);
+    }
+    mostrar([{ id, nome: String(nome || '?').slice(0, 40), texto: String(texto || '').slice(0, 300), origem: 'radeon', rotulo,
+      usuario: String(usuario || '').slice(0, 40), foto: String(foto || '') }]);
+    return true;
+  }
+  /** Mouse em cima de um cartao do RADEON: a janela passa a receber o clique (fora dele, o clique atravessa). */
+  function mouse(dentro) {
+    if (w && !w.isDestroyed()) w.setIgnoreMouseEvents(!dentro, { forward: true });
+    return true;
+  }
+  function abrir(id) {
+    const u = cliqueRadeon.get(String(id));
+    if (u && ctx.abrirPerfil) ctx.abrirPerfil(u);
     return true;
   }
 
@@ -138,7 +156,8 @@ function criarDms(ctx) {
   return {
     tick, testar, info, fechar, avisarRadeon,
     acoes: { dmTamanho: tamanho, dmTestar: testar, dmInfo: info,
-      dmTestarRadeon: () => avisarRadeon('@ryu', 'que modelo é esse? ficou muito bom o quimono 🔥') },
+      dmTestarRadeon: (u, foto) => avisarRadeon(u ? `@${u}` : '@ryu', 'que modelo é esse? ficou muito bom o quimono 🔥', 'CHAT AO VIVO',
+        { usuario: u || '', foto: foto || '' }), dmMouse: mouse, dmAbrir: abrir },
     get janela() { return w; },
   };
 }
