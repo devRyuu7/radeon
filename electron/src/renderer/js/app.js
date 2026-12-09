@@ -14,6 +14,18 @@
 
   // ---------------- menu
   const ind = R.$('#menu-ind');
+  const mira = R.$('#menu-mira');
+  /** Barrinha vermelha + cantinhos em L no item do menu da aba aberta (o admin nao tem item: fica sem). */
+  function marcarMenu(trava) {
+    const a = R.$(`.menu a[data-aba="${R.aba}"]`);
+    if (!a) { ind.style.height = '0px'; mira.classList.remove('on'); return; }
+    ind.style.top = `${a.offsetTop}px`;
+    ind.style.height = `${a.offsetHeight}px`;
+    mira.style.top = `${a.offsetTop}px`;
+    mira.style.height = `${a.offsetHeight}px`;
+    mira.classList.add('on');
+    if (trava) { mira.classList.remove('trava'); void mira.offsetWidth; mira.classList.add('trava'); }
+  }
   function irPara(aba) {
     if (!ABAS.includes(aba)) return;
     if (aba === 'admin' && !(R.conta && R.conta.admin)) return;
@@ -22,9 +34,9 @@
     R.$$('.pagina').forEach((p) => p.classList.toggle('ativa', p.id === `pg-${aba}`));
     R.$$('.menu a').forEach((a) => a.classList.toggle('ativa', a.dataset.aba === aba));
     R.$$('.cat').forEach((c) => c.classList.toggle('ativa', !!c.querySelector(`[data-aba="${aba}"]`)));
-    const a = R.$(`.menu a[data-aba="${aba}"]`);
-    ind.style.top = `${a.offsetTop}px`;
-    ind.style.height = `${a.offsetHeight}px`;
+    marcarMenu(true);
+    R.$('#eu-admin').classList.toggle('on', aba === 'admin');
+    R.$('#eu-ajustes').classList.toggle('on', aba === 'ajustes');
     // replay das animacoes de entrada
     R.$$(`#pg-${aba} .entra`).forEach((el) => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
     if (R.dados && R.paginas[aba] && R.paginas[aba].dados) R.paginas[aba].dados(R.dados);
@@ -36,7 +48,7 @@
   // rodinha do mouse em cima do menu = troca de pagina (pra baixo: proxima; pra cima: anterior)
   let rodaAcum = 0, rodaPausa = 0;
   R.$('#menu').addEventListener('wheel', (e) => {
-    if (e.target.closest('.menu-pe')) return;              // a parte de baixo (meta/entreguei) fica quieta
+    if (e.target.closest('.menu-pe')) return;              // a parte de baixo (perfil) fica quieta
     e.preventDefault();
     if (Date.now() < rodaPausa) return;
     rodaAcum += e.deltaY;
@@ -44,7 +56,7 @@
     const i = ABAS.indexOf(R.aba), j = Math.max(0, Math.min(ABAS.length - 1, i + (rodaAcum > 0 ? 1 : -1)));
     rodaAcum = 0;
     rodaPausa = Date.now() + 220;
-    if (j !== i) irPara(ABAS[j]);
+    if (j !== i && !(ABAS[j] === 'admin' && !(R.conta && R.conta.admin))) irPara(ABAS[j]);
   }, { passive: false });
   R.$$('.menu a').forEach((a) => { a.onclick = () => irPara(a.dataset.aba); });
 
@@ -55,7 +67,72 @@
   R.entregarAtual = async () => {
     try { if (!(await R.acao('concluirAtual'))) R.aviso('Fila vazia', 'Nada para entregar.'); } catch (e) { R.erro(e); }
   };
-  R.$('#btn-entregar-menu').onclick = R.entregarAtual;
+
+  // ---------------- menu recolhido (so os icones) / aberto: Ctrl+B ou o botao no topo do menu
+  const MENU_K = 'radeon.menuRecolhido';
+  function recolher(sim, salvar = true) {
+    document.body.classList.toggle('menu-fechado', sim);
+    const bt = R.$('#menu-recolhe');
+    bt.title = sim ? 'Mostrar o menu (Ctrl+B)' : 'Ocultar o menu (Ctrl+B)';
+    R.$$('.menu a[data-aba]').forEach((a) => { a.title = sim ? a.querySelector('span').textContent : ''; });
+    if (salvar) try { localStorage.setItem(MENU_K, sim ? '1' : '0'); } catch (_) { /* sem localStorage */ }
+    setTimeout(() => marcarMenu(false), 320);           // depois da animacao da largura
+  }
+  R.$('#tema-bt').onclick = () => R.trocarModo();
+  R.$('#menu-recolhe').onclick = () => recolher(!document.body.classList.contains('menu-fechado'));
+  try { if (localStorage.getItem(MENU_K) === '1') recolher(true, false); } catch (_) { /* sem localStorage */ }
+
+  // ---------------- perfil no pe do menu: foto, nome, admin e ajustes
+  R.$('#eu-ajustes').innerHTML = R.ic('ajustes');
+  R.$('#eu-admin').innerHTML = R.ic('escudo');
+  R.$('#eu-sair').innerHTML = R.ic('sair');
+  R.$('#eu-sair').onclick = () => R.sairConta && R.sairConta();
+  R.$('#eu-quem').onclick = () => (R.conta && R.conta.logado ? irPara('perfil') : R.mostrarLogin('entrar'));
+  R.$('#eu-ajustes').onclick = () => irPara('ajustes');
+  R.$('#eu-admin').onclick = () => irPara('admin');
+  const COR_ESTADO = { ativo: 'var(--verde)', ocioso: 'var(--laranja)', distraido: 'var(--acc)', pausa: 'var(--laranja)' };
+  function pintarEuPe() {
+    const c = R.conta || {};
+    const nome = c.nome || c.usuario || 'Sem conta';
+    R.$('#eu-av').innerHTML = R.avatarDe ? R.avatarDe({ usuario: c.usuario, nome, avatar: c.avatar, cor: c.cor }, 'mini') : R.avatar(nome, 'mini');
+    R.$('#eu-nome').textContent = nome;
+    R.$('#eu-user').textContent = c.logado ? `@${c.usuario}` : 'clique para entrar';
+    R.$('#eu-quem').title = c.logado ? `@${c.usuario} · meu perfil` : 'Entrar na conta';
+    R.$('#eu-admin').classList.toggle('escondido', !c.admin);
+    R.$('#eu-sair').classList.toggle('escondido', !c.logado);
+    if (!c.admin && R.aba === 'admin') irPara('foco');
+  }
+  R.pintarEuPe = pintarEuPe;
+
+  // ---------------- ping ate o servidor (rodape), a cada 15 s com a janela visivel
+  async function medirPing() {
+    if (document.hidden) return;
+    let ms = null;
+    try { ms = await R.acao('ping'); } catch (_) { /* sem resposta */ }
+    const el = R.$('#sb-ping');
+    el.lastChild.textContent = ms == null ? 'PING —' : `PING ${ms} MS`;
+    el.className = `sb-ping ${ms == null ? 'acc' : ms < 120 ? 'verde' : ms < 300 ? 'laranja' : 'acc'}`;
+    el.title = ms == null ? 'O servidor do RADEON não respondeu' : `Tempo de resposta até o servidor do RADEON: ${ms} ms`;
+  }
+  setTimeout(medirPing, 1500);
+  setInterval(medirPing, 15000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) medirPing(); });
+
+  // ---------------- efeito de selecao: cantinhos em L que fecham em volta do que foi clicado
+  const CLICAVEL = 'button, a, .chip-bt, .tg, [role="button"], [data-aba], select, label.op, .seg > *';
+  document.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    const el = e.target.closest(CLICAVEL);
+    if (!el || el.disabled || el.closest('.menu a[data-aba]') || el.closest('.sem-mira')) return;
+    const r = el.getBoundingClientRect();
+    if (r.width < 8 || r.height < 8 || r.width > 520 || r.height > 160) return;
+    const fx = document.createElement('div');
+    fx.className = 'mira mira-fx';
+    fx.innerHTML = '<i></i><i></i><i></i><i></i>';
+    Object.assign(fx.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    document.body.appendChild(fx);
+    setTimeout(() => fx.remove(), 700);
+  }, true);
 
   // ---------------- atalhos
   document.addEventListener('keydown', (e) => {
@@ -64,6 +141,7 @@
     if (e.ctrlKey && /^[1-9]$/.test(e.key)) { irPara(ABAS[Number(e.key) - 1]); e.preventDefault(); }
     else if (e.ctrlKey && e.key.toLowerCase() === 'n') { irPara('foco'); setTimeout(R.focarRapido, 60); e.preventDefault(); }
     else if (e.ctrlKey && e.key === 'Enter' && !R.$('#modal').innerHTML) { R.entregarAtual(); e.preventDefault(); }
+    else if (e.ctrlKey && e.key.toLowerCase() === 'b' && !digitando) { recolher(!document.body.classList.contains('menu-fechado')); e.preventDefault(); }
     else if (e.key === 'Escape' && digitando) document.activeElement.blur();
   });
 
@@ -84,7 +162,6 @@
   }
 
   // ---------------- estado ao vivo (1x por segundo)
-  const ESTADO_SB = { ativo: 'verde', ocioso: 'laranja', distraido: 'acc' };
   window.radeon.on('estado', (e) => {
     R.estado = e;
     R.pintarTelaTopo(e.tela);
@@ -92,25 +169,9 @@
     const v = R.$('#ao-vivo');
     v.className = `ao-vivo ${cls}`;
     v.lastElementChild.textContent = txt;
-    // mini meta do menu
-    R.$('#mm-hoje').textContent = R.fmtHm(e.hoje);
-    R.$('#mm-meta').textContent = e.folga ? 'folga' : e.meta ? R.fmtHm(e.meta) : '—';
-    const k = e.meta ? Math.min(1, e.hoje / e.meta) : 0;
-    R.$('#mm-barra').style.width = `${k * 100}%`;
-    R.$('#mm-barra').parentElement.classList.toggle('batida', e.meta > 0 && e.hoje >= e.meta);
-    R.$('#mm-seq').textContent = e.streak ? `🔥 ${e.streak} dia${e.streak > 1 ? 's' : ''} seguido${e.streak > 1 ? 's' : ''}` : '';
-    R.$('#btn-entregar-menu').disabled = !e.atual;
-    // barra de status
-    const foco = ['ativo', 'ocioso', 'sem_comissao'].includes(e.estado);
-    const sbApp = R.$('#sb-app');
-    sbApp.textContent = foco ? `● ${e.app} em foco` : e.estado === 'distraido' ? `📵 ${e.onde}` : '○ fora do trabalho';
-    sbApp.className = ESTADO_SB[e.estado] || '';
-    const m = foco ? /([^\\/[\]*]+\.blend)/i.exec(e.titulo || '') : null;
-    const arq = m ? m[1].trim() : foco ? 'não salvo' : '—';
-    R.$('#sb-arq').textContent = `ARQUIVO ${arq.length > 26 ? arq.slice(0, 25) + '…' : arq}${foco && e.atual ? ` → ${(e.atual.cliente || R.label(e.atual)).slice(0, 16)}` : ''}`;
-    const ocio = R.$('#sb-ocio');
-    ocio.textContent = `ÓCIO ${Math.min(e.ocio, 9999)}s/${e.ocioLimite}s`;
-    ocio.className = e.ocio >= e.ocioLimite * 0.6 ? 'laranja' : '';
+    // bolinha da foto no pe do menu: verde trabalhando, laranja parado, vermelho distraido
+    R.$('#eu-pe').style.setProperty('--estado', COR_ESTADO[e.estado] || 'var(--apagado)');
+    R.$('#eu-pe').title = txt;
     R.$('#sb-blender').textContent = e.blender ? `BLENDER ${e.blender.blender || ''} · ${e.blender.objetos} OBJ` : 'ADD-ON —';
     const p = R.paginas[R.aba];
     if (p && p.estado) p.estado(e);
@@ -124,6 +185,7 @@
   window.radeon.on('dados', (d) => {
     R.dados = d;
     R.aplicarTema(d.cfg.tema_cor);
+    if (!R.$('.mare')) R.aplicarModo(d.cfg);
     R.$('#n-fila').textContent = d.fila.length || '';
     for (const [aba, p] of Object.entries(R.paginas)) if (p.dados && (aba === R.aba || aba === 'foco' || aba === 'fila')) p.dados(d);
   });
@@ -140,6 +202,7 @@
     const entrou = c.logado && !R.conta.logado;
     R.contaMudou(c);
     contaNaBarra(c);
+    pintarEuPe();
     if (entrou) R.carregarConta();
   });
   window.radeon.on('log', (l) => R.logNovo && R.logNovo(l));
@@ -158,18 +221,17 @@
   R.acao('conta').then((c) => {
     R.contaMudou(c);
     contaNaBarra(c);
+    pintarEuPe();
     if (c.logado) R.carregarConta(); else R.mostrarLogin('entrar');
   });
   window.radeon.on('irPara', (aba) => irPara(aba));
   R.acao('dados').then((d) => {
     R.dados = d;
     R.aplicarTema(d.cfg.tema_cor);
+    R.aplicarModo(d.cfg);
     R.aplicarFundo();
     irPara('foco');
     for (const p of Object.values(R.paginas)) if (p.dados) p.dados(d);
   });
-  window.addEventListener('resize', () => {
-    const a = R.$(`.menu a[data-aba="${R.aba}"]`);
-    if (a) { ind.style.top = `${a.offsetTop}px`; ind.style.height = `${a.offsetHeight}px`; }
-  });
+  window.addEventListener('resize', () => marcarMenu(false));
 })();

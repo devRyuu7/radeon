@@ -358,7 +358,7 @@
     const antes = R.conta;
     R.conta = { ...antes, ...c };
     pintarEu();
-    R.$('.cat[data-cat="admin"]').classList.toggle('escondido', !R.conta.admin);
+    if (R.pintarEuPe) R.pintarEuPe();                    // foto/nome/admin no pe do menu
     if (c.ultimoEnvio && c.ultimoEnvio !== antes.ultimoEnvio && R.paginas.perfil) R.paginas.perfil.velho = true;
     if (c.posicoes && JSON.stringify(c.posicoes) !== JSON.stringify(antes.posicoes) && R.aba === 'rank') carregarRanking();
   };

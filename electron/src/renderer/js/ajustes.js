@@ -88,6 +88,8 @@
       </div>
       <div class="cartao entra"><div class="kick">Aparência</div>
         ${linha('Cor de destaque', 'muda o laranja do app inteiro', `<div class="cores" id="aj-cores">${CORES.map((c) => `<button style="--c:${c}" data-c="${c}"></button>`).join('')}<label class="cor-livre" id="aj-cor-livre" title="Qualquer cor"><input type="color"></label></div>`)}
+        ${linha('Tema', 'noite (escuro) ou dia (claro) · também no botão do topo', `<div class="segm" id="aj-modo"><button data-m="noite">☾ Noite</button><button data-m="dia">☀ Dia</button></div>`)}
+        ${linha('Cor do fundo', 'o cinza do app inteiro · cada tema guarda a sua', `<div class="cores" id="aj-fundos"></div>`)}
         ${linha('Imagem no topo', 'PNG/JPG · aparece atrás do cabeçalho', '<div class="aj-bts" style="margin:0"><button class="btn peq" id="aj-fundo">Escolher…</button><button class="btn peq" id="aj-fundo-rm">Remover</button></div>')}
         ${linha('Força da imagem', 'quanto a imagem aparece', '<input type="range" min="10" max="100" id="aj-inten">')}
         ${linha('Opacidade da janela', 'menos = janela translúcida', '<input type="range" min="60" max="100" id="aj-opac">')}
@@ -114,6 +116,7 @@
   const livre = R.$('#aj-cor-livre input');
   livre.oninput = () => R.aplicarTema(livre.value);
   livre.onchange = () => set('tema_cor', livre.value.toLowerCase());
+  R.$$('#aj-modo button').forEach((b) => { b.onclick = () => R.trocarModo(b.dataset.m); });
   R.$('#aj-pasta-bt').onclick = async () => { const p = await R.acao('escolherPasta'); if (p) set('pasta_entregas', p); };
   R.$('#aj-wh-bt').onclick = async () => { R.$('#aj-wh').textContent = 'enviando…'; R.$('#aj-wh').textContent = await R.acao('testarWebhook'); };
   const st = (id, txt, cor = '') => { const e = R.$(id); e.textContent = txt; e.className = `aj-status ${cor}`; };
@@ -205,6 +208,7 @@
     R.$('#aj-inten').value = cfg.fundo_intensidade || 35;
     R.$('#aj-opac').value = cfg.janela_opacidade || 100;
     R.aplicarTema(cfg.tema_cor);
+    pintarFundos(cfg);
     R.$('#aj-log').innerHTML = d.logs.slice().reverse().map((l) => `<div><time>${l.hora}</time>${R.esc(l.msg)}</div>`).join('');
   }
   R.paginas.ajustes = { dados: pintar, abrir: abrirAjustes };
@@ -224,6 +228,86 @@
       fundo.style.backgroundImage = url ? `url("${url}")` : '';
     }
     fundo.style.opacity = (Number(cfg.fundo_intensidade) || 35) / 100;
+  };
+
+  // ---------------- tema noite/dia + cor do fundo (cada tema guarda a sua)
+  const FUNDOS = {
+    noite: [['', '#0c0c0e', 'Carvão'], ['#141416', '#141416', 'Grafite'], ['#0b1018', '#0b1018', 'Azul-noite'], ['#110c18', '#110c18', 'Roxo'],
+      ['#0a1310', '#0a1310', 'Verde-escuro'], ['#16100c', '#16100c', 'Café'], ['#000000', '#000000', 'Preto']],
+    dia: [['', '#eceef1', 'Névoa'], ['#ffffff', '#ffffff', 'Branco'], ['#f3efe6', '#f3efe6', 'Areia'], ['#e9f0f7', '#e9f0f7', 'Gelo'],
+      ['#efe9f5', '#efe9f5', 'Lilás'], ['#e8f2ea', '#e8f2ea', 'Menta'], ['#dfe1e5', '#dfe1e5', 'Cimento']],
+  };
+  const modoDe = (cfg) => (cfg && cfg.tema_modo === 'dia' ? 'dia' : 'noite');
+  const ehHex = (c) => /^#[0-9a-f]{6}$/i.test(c || '');
+  function fundoDe(cfg, modo = modoDe(cfg)) {
+    const c = cfg ? cfg[`fundo_${modo}`] : '';
+    return ehHex(c) ? c : FUNDOS[modo][0][1];
+  }
+  function pintarFundos(cfg) {
+    const box = R.$('#aj-fundos');
+    if (!box || !cfg) return;
+    const modo = modoDe(cfg), atual = (cfg[`fundo_${modo}`] || '').toLowerCase();
+    R.$$('#aj-modo button').forEach((b) => b.classList.toggle('on', b.dataset.m === modo));
+    if (box.dataset.modo !== modo) {
+      box.dataset.modo = modo;
+      box.innerHTML = FUNDOS[modo].map(([v, c, n]) => `<button style="--c:${c}" data-f="${v}" title="${n}"></button>`).join('')
+        + '<label class="cor-livre" title="Qualquer cor"><input type="color"></label>';
+      R.$$('button', box).forEach((b) => { b.onclick = () => set(`fundo_${modoDe(R.dados.cfg)}`, b.dataset.f).then(() => R.aplicarModo(R.dados.cfg)); });
+      const livre = R.$('input', box);
+      livre.oninput = () => R.aplicarModo({ ...R.dados.cfg, [`fundo_${modoDe(R.dados.cfg)}`]: livre.value });
+      livre.onchange = () => set(`fundo_${modoDe(R.dados.cfg)}`, livre.value.toLowerCase()).then(() => R.aplicarModo(R.dados.cfg));
+    }
+    const pronta = FUNDOS[modo].some(([v]) => v === atual);
+    R.$$('button', box).forEach((b) => b.classList.toggle('on', b.dataset.f === atual));
+    const lv = R.$('.cor-livre', box);
+    lv.classList.toggle('on', !pronta);
+    lv.style.setProperty('--c', pronta ? 'transparent' : atual);
+    if (document.activeElement !== R.$('input', box)) R.$('input', box).value = fundoDe(cfg);
+  }
+
+  /** Pinta as variaveis de cor do app a partir do tema (noite/dia) e da cor do fundo. */
+  R.aplicarModo = (cfg) => {
+    const modo = modoDe(cfg), base = fundoDe(cfg, modo), r = document.documentElement;
+    const m = (c, p) => `color-mix(in srgb, ${base}, ${c} ${p}%)`;
+    r.dataset.tema = modo;
+    const v = modo === 'dia'
+      ? { '--bg': base, '--sup': m('#fff', 55), '--card': m('#fff', 78), '--card2': m('#000', 5), '--borda': m('#000', 12), '--linha': m('#000', 20),
+        '--menu-bg': m('#000', 3), '--txt': '#1a1a1f', '--mudo': '#5d5d68', '--apagado': '#8b8b96', '--cruz': '#9a9aa4', '--forte': '#000', '--mira-c': '#16161a' }
+      : { '--bg': base, '--sup': m('#fff', 3), '--card': m('#fff', 6), '--card2': m('#fff', 9.5), '--borda': m('#fff', 13), '--linha': m('#fff', 18),
+        '--menu-bg': m('#fff', 1.2), '--txt': '#dcdcdc', '--mudo': '#8c8c92', '--apagado': '#5a5a62', '--cruz': '#6e6e75', '--forte': '#fff', '--mira-c': '#fff' };
+    for (const [k, val] of Object.entries(v)) r.style.setProperty(k, val);
+    const bt = R.$('#tema-bt');
+    if (bt) { bt.classList.toggle('dia', modo === 'dia'); bt.title = modo === 'dia' ? 'Mudar para o tema escuro (noite)' : 'Mudar para o tema claro (dia)'; }
+    pintarFundos(cfg);
+  };
+
+  /** Troca noite <-> dia com a "mare": agua com ondinhas sobe na cor do tema novo, troca por baixo e some. */
+  let trocando = false;
+  R.trocarModo = async (para) => {
+    const cfg = R.dados ? R.dados.cfg : {};
+    const de = modoDe(cfg);
+    para = para || (de === 'dia' ? 'noite' : 'dia');
+    if (para === de || trocando) return;
+    trocando = true;
+    const novo = { ...cfg, tema_modo: para };
+    const cor = fundoDe(novo, para);
+    const onda = (y, a) => `M0 ${y} C 100 ${y - a}, 200 ${y - a}, 300 ${y} S 500 ${y + a}, 600 ${y} S 800 ${y - a}, 900 ${y} S 1100 ${y + a}, 1200 ${y}`;
+    const mare = document.createElement('div');
+    mare.className = `mare para-${para}`;
+    mare.style.setProperty('--mare', cor);
+    mare.innerHTML = `<div class="mare-agua">
+        <svg class="mare-onda o2" viewBox="0 0 1200 60" preserveAspectRatio="none"><path d="${onda(30, 18)} V60 H0Z"/></svg>
+        <svg class="mare-onda o1" viewBox="0 0 1200 60" preserveAspectRatio="none"><path d="${onda(34, 14)} V60 H0Z"/><path class="crista" d="${onda(34, 14)}"/></svg>
+      </div>`;
+    document.body.appendChild(mare);
+    if (R.som) R.som('clique');
+    const reduzido = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    await new Promise((ok) => setTimeout(ok, reduzido ? 0 : 620));            // agua cobriu a tela
+    R.dados.cfg = novo;
+    R.aplicarModo(novo);
+    R.acao('setCfg', 'tema_modo', para).then((c) => { R.dados.cfg = c; }).catch(R.erro);
+    mare.classList.add('sai');
+    setTimeout(() => { mare.parentNode && mare.parentNode.removeChild(mare); trocando = false; }, reduzido ? 0 : 520);
   };
 
   // cor de destaque no app inteiro

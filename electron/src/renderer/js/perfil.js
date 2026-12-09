@@ -28,7 +28,7 @@
           <div class="campo"><label>Senha nova (mín. 6)</label><input type="password" id="pf-nova"></div></div>
         <div class="acoes mt"><button class="btn" id="pf-trocar">Trocar senha</button></div>
         <div class="kick mt">Sessão</div>
-        <div class="acoes mt"><button class="btn" id="pf-sair">Sair da conta</button><button class="btn perigo" id="pf-excluir">Excluir conta</button></div>
+        <div class="acoes mt"><button class="btn perigo" id="pf-excluir">Excluir conta</button></div>
         <p class="mudo peq-txt">Servidor: <span id="pf-serv"></span></p></div>
     </div>
     <div class="cartao hud mt entra"><i class="risco-acc"></i><span class="kick">Blender na Steam</span>
@@ -150,7 +150,8 @@
       R.aviso('Senha trocada', '', 'ok');
     } catch (e) { R.erro(e); }
   };
-  R.$('#pf-sair').onclick = async () => {
+  // sair da conta: botao no pe do menu (perfil la embaixo)
+  R.sairConta = async () => {
     if (!(await R.confirmar('Sair da conta', 'O tempo para de contar até você entrar de novo.', 'Sair'))) return;
     try { await R.acao('sairConta'); eu = null; R.mostrarLogin('entrar'); } catch (e) { R.erro(e); }
   };

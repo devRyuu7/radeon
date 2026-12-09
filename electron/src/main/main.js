@@ -114,18 +114,32 @@ function mostrar() {
   janela.focus();
 }
 
+/** Cor do fundo do tema (noite/dia) -> barra dos botoes do Windows (minimizar/maximizar/fechar) na mesma cor. */
+function corDoFundo() {
+  const dia = motor.cfg.tema_modo === 'dia';
+  const c = dia ? motor.cfg.fundo_dia : motor.cfg.fundo_noite;
+  return { dia, fundo: /^#[0-9a-f]{6}$/i.test(c || '') ? c : dia ? '#eceef1' : '#0c0c0e' };
+}
+function pintarTopoJanela() {
+  if (!janela || janela.isDestroyed()) return;
+  const { dia, fundo } = corDoFundo();
+  try { janela.setTitleBarOverlay({ color: fundo, symbolColor: dia ? '#3a3a42' : '#8c8c92', height: 38 }); } catch (_) { /* sem overlay */ }
+  janela.setBackgroundColor(fundo);
+}
+
 function criarJanela() {
   const pos = motor.cfg.janela_pos;
   janela = new BrowserWindow({
     width: 1120, height: 820, minWidth: 940, minHeight: 700,
     x: pos ? pos[0] : undefined, y: pos ? pos[1] : undefined,
     backgroundColor: '#0c0c0e', show: false, icon: ICONE, title: 'RADEON',
-    titleBarStyle: 'hidden',
+    titleBarStyle: 'hidden', roundedCorners: false,       // cantos retos (Windows 11 arredonda por padrao)
     titleBarOverlay: { color: '#0c0c0e', symbolColor: '#8c8c92', height: 38 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false,
       sandbox: true, backgroundThrottling: false },
   });
   janela.removeMenu();
+  pintarTopoJanela();
   janela.loadFile(path.join(RAIZ, 'src', 'renderer', 'index.html'));
   janela.once('ready-to-show', () => { if (!(segPlano && segPlano.dormindo)) janela.show(); });
   janela.on('close', (e) => {
@@ -578,6 +592,17 @@ app.whenReady().then(() => {
   Object.assign(ACOES, tela.acoes);
   ACOES.alternarTela = () => alternarTela();
   ACOES.abrirChatTela = () => tela.abrirChat();
+  // ping ate o servidor do RADEON (rodape): 1 amostra, ms ou null se nao respondeu
+  ACOES.ping = async () => {
+    const s = social && social.info().servidor;
+    if (!/^https?:\/\//i.test(String(s || ''))) return null;
+    const t0 = performance.now();
+    try {
+      const r = await fetch(`${s}/api/v1/tela/ping`, { cache: 'no-store', signal: AbortSignal.timeout(4000), headers: { 'User-Agent': 'RADEON-App/2.0' } });
+      await r.arrayBuffer();
+      return r.ok ? Math.round(performance.now() - t0) : null;
+    } catch (_) { return null; }
+  };
   ACOES.telaResponder = (id, sim) => { const f = pedidosTela.get(id); if (f) f(sim === true); return true; };       // botao do topo (true/false; outra coisa = inverte)
   // abre com o Windows escondido e so acorda (mostra a janela e fala) quando abrir Blender, ZBrush ou Substance Painter
   segPlano = criarSegundoPlano({ app, ligado: () => motor.cfg.iniciar_com_windows !== false,
@@ -596,6 +621,7 @@ app.whenReady().then(() => {
     const r = setCfgBase(k, v);
     if (k === 'iniciar_com_windows') segPlano.aplicarLogin();
     if (k === 'tema_cor') temaJanelas.atualizar();
+    if (['tema_modo', 'fundo_noite', 'fundo_dia'].includes(k)) pintarTopoJanela();
     return r;
   };
   criarJanela();

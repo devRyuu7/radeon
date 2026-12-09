@@ -23,6 +23,10 @@
       <i class="risco"></i><span class="cruz">✛</span>
     </div>
     <div class="titulo-dir">
+      <button id="tema-bt" class="tema-bt" type="button" title="Mudar para o tema claro (dia)">
+        <svg class="sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="lua" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+      </button>
       <button id="tela-topo" class="tela-topo off escondido" type="button" title="Transmitir minha tela para os amigos"><i></i><span>TRANSMITIR TELA</span></button>
       <div id="ao-vivo" class="ao-vivo fora"><i></i><span>FORA DO TRABALHO</span></div>
     </div>
@@ -31,7 +35,8 @@
   <div class="corpo">
     <!-- menu por categorias -->
     <nav class="menu" id="menu">
-      <div class="menu-marca"><span class="cruz">✛</span><i class="risco"></i></div>
+      <div class="menu-marca"><span class="cruz">✛</span><i class="risco"></i>
+        <button class="menu-recolhe" id="menu-recolhe" type="button" title="Ocultar o menu (Ctrl+B)"><i></i></button></div>
       <div class="cat" data-cat="trabalho">
         <div class="cat-nome"><em>01</em>TRABALHO</div>
         <a data-aba="foco"><span>Foco</span><kbd>1</kbd></a>
@@ -49,19 +54,22 @@
         <a data-aba="perfil"><span>Meu perfil</span><kbd>7</kbd></a>
         <a data-aba="ajustes"><span>Ajustes</span><kbd>8</kbd></a>
       </div>
-      <div class="cat escondido" data-cat="admin">
-        <div class="cat-nome"><em>04</em>ADMIN</div>
-        <a data-aba="admin"><span>Painel</span><kbd>9</kbd></a>
-      </div>
       <i class="menu-ind" id="menu-ind"></i>
+      <!-- cantinhos em L que "travam" no item selecionado -->
+      <div class="mira menu-mira" id="menu-mira"><i></i><i></i><i></i><i></i></div>
+      <!-- quem esta usando: foto, nome, admin e ajustes -->
       <div class="menu-pe">
-        <div class="mini-meta">
-          <div class="mm-tit">HOJE</div>
-          <div class="mm-num"><b id="mm-hoje">0h00</b> / <span id="mm-meta">—</span></div>
-          <div class="mm-barra"><i id="mm-barra"></i></div>
-          <div class="mm-seq" id="mm-seq"></div>
+        <div class="eu-pe" id="eu-pe">
+          <button class="eu-quem" id="eu-quem" type="button" title="Meu perfil">
+            <span class="eu-av" id="eu-av"></span>
+            <span class="eu-txt"><b id="eu-nome">—</b><small id="eu-user">sem conta</small></span>
+          </button>
+          <div class="eu-bts">
+            <button class="eu-bt admin escondido" id="eu-admin" type="button" title="Painel de admin"></button>
+            <button class="eu-bt" id="eu-ajustes" type="button" title="Ajustes"></button>
+            <button class="eu-bt sair escondido" id="eu-sair" type="button" title="Sair da conta"></button>
+          </div>
         </div>
-        <button class="btn primario largo" id="btn-entregar-menu" title="Ctrl+Alt+Shift+C">✔ ENTREGUEI</button>
       </div>
     </nav>
 
@@ -79,9 +87,7 @@
   </div>
 
   <footer class="status" id="status">
-    <span id="sb-app">○ fora do trabalho</span><i>│</i>
-    <span id="sb-arq">ARQUIVO —</span><i>│</i>
-    <span id="sb-ocio">ÓCIO 0s</span><i>│</i>
+    <span id="sb-ping" class="sb-ping" title="Tempo de resposta até o servidor do RADEON"><i></i>PING —</span><i>│</i>
     <span id="sb-blender">ADD-ON —</span><i>│</i>
     <span id="sb-rank">RANK —</span>
     <span class="dir">CTRL+N NOVA · CTRL+ENTER ENTREGAR · CTRL+1…9 ABAS</span>

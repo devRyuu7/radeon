@@ -19,7 +19,7 @@ const DEFAULT_CFG = {
   x_minimiza: false, avisar_amigo_online: true, iniciar_com_windows: true,
   discord_presence: true, discord_procrastinacao: true, discord_mostrar_projeto: true, discord_app_id: '',
   presenca_modo: 'auto', mostrar_atividade: true, compartilhar_tela: false, tela_pedidos: 'perguntar', tela_qualidade: '720p60', tela_rota: 'auto',
-  tema_cor: '', fundo_imagem: '', fundo_modo: 'banner', fundo_intensidade: 35, janela_opacidade: 100,
+  tema_cor: '', tema_modo: 'noite', fundo_noite: '', fundo_dia: '', fundo_imagem: '', fundo_modo: 'banner', fundo_intensidade: 35, janela_opacidade: 100,
   // DMs do Discord enquanto trabalha (le os toasts do Discord no Windows; desligado por padrao)
   dm_ativo: false, dm_posicao: 'auto', dm_animacao: 'deslizar', dm_duracao_s: 6,
 };
