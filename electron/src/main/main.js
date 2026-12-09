@@ -192,7 +192,7 @@ function criarJanela() {
 function estadoTela() {
   const logado = !!(social && social.conta.logado);
   return { logado, ligado: true, modo: motor.cfg.tela_pedidos || 'perguntar', disponivel: !!(social && social.podeTransmitir()),
-    espectadores: tela ? tela.espectadoresAgora() : [] };
+    espectadores: tela ? tela.espectadoresAgora() : [], previa: tela ? tela.telasSaindo() : [] };
 }
 /** Para na hora quem estiver vendo a tela (botao AO VIVO do topo e bandeja). */
 async function alternarTela() {

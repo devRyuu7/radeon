@@ -172,6 +172,7 @@
   window.radeon.on('estado', (e) => {
     R.estado = e;
     R.pintarTelaTopo(e.tela);
+    if (R.pintarPrevia) R.pintarPrevia(e.tela);
     const [txt, cls] = e.antigoAberto ? ['RADEON ANTIGO ABERTO · PAUSADO', 'antigo'] : (VIVO[e.estado] || VIVO.fora)(e);
     const v = R.$('#ao-vivo');
     v.className = `ao-vivo ${cls}`;

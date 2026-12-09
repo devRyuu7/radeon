@@ -571,6 +571,13 @@ function criarTela(d) {
     acoes, assistir, parar, pararTransmissao, tick, iceInfo, abrirChat,
     /** Quem esta me assistindo agora (para o botao do topo e a bandeja). */
     espectadoresAgora: () => [...transmitindo.values()],
+    /** Telas que estao saindo agora (as escolhidas por quem assiste; "todas" = todos os monitores), para a previa. */
+    telasSaindo: () => {
+      const ms = tx.monitores || [];
+      if (!transmitindo.size || !ms.length) return [];
+      const ks = new Set([...transmitindo.keys()].map((s) => telaDe.get(s) || 'todas'));
+      return ms.map((m, i) => ({ id: m.id, nome: m.nome || `Tela ${i + 1}` })).filter((m) => ks.has('todas') || ks.has(m.id));
+    },
     get espectadores() { return espectadores; },
     get transmissor() { return tx; },
     get transmitindo() { return transmitindo; },
