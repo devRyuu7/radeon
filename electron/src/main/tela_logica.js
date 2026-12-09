@@ -371,7 +371,26 @@ function resumirStats(report, anterior = null) {
   return out;
 }
 
+// ---------------------------------------------------------------- chat da tela ao vivo
+const CHAT_MAX = 500;            // caracteres por mensagem
+const CHAT_HIST = 50;            // quem entra depois ve as ultimas 50
+const CHAT_RAJADA = 5;           // no maximo 5 mensagens a cada 5 s por pessoa
+/** Texto de chat limpo (sem controles, sem espacos sobrando, ate 500 caracteres) ou '' se nao servir. */
+function limparChat(t) {
+  if (typeof t !== 'string') return '';
+  return t.replace(/[\u0000-\u0008\u000b-\u001f\u007f​-‏‪-‮⁦-⁩]/g, '')
+    .replace(/\n{3,}/g, '\n\n').trim().slice(0, CHAT_MAX);
+}
+/** Deixa passar a mensagem? (rajada: lista dos horarios das ultimas, em ms; devolve a lista nova ou null = bloqueia) */
+function chatPode(horarios, agora, max = CHAT_RAJADA, janelaMs = 5000) {
+  const v = (horarios || []).filter((t) => agora - t < janelaMs);
+  if (v.length >= max) return null;
+  v.push(agora);
+  return v;
+}
+
 return {
+  CHAT_MAX, CHAT_HIST, limparChat, chatPode,
   QUALIDADES, QUALIDADE_PADRAO, MAX_ESPECTADORES, TIPOS, SESSAO_RE, MOTIVOS, DE_ESPECTADOR, DE_TRANSMISSOR,
   qualidade, nomeQualidade, restricoesCaptura, restricoesAplicar, qualidadeCaptura, parametrosEnvio, aplicarParametros,
   ordenarCodecs, sdpTaxaInicial, mediana, escolherRota, montarIce, validarSinal, rotearSinal, decidirPedido, hwndDaFonte, acharFonte,

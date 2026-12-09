@@ -6,7 +6,7 @@
 //   RADEON_TELA_QUALIDADE=720p60|1080p60|1080p30
 'use strict';
 
-const { app, desktopCapturer, screen } = require('electron');
+const { app, BrowserWindow, desktopCapturer, screen } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const L = require('./tela_logica');
@@ -56,7 +56,9 @@ async function rodar(pasta, icone) {
       + ` -> quadro ${resultado.layout.largura}x${resultado.layout.altura}`);
 
     const cfg = { tela_qualidade: process.env.RADEON_TELA_QUALIDADE || '720p60', tela_rota: 'auto' };
+    const avisosChat = [];
     const base = { monitores: async () => monitores, logado: () => true, cfg: () => cfg, setCfg: (k, v) => { cfg[k] = v; }, icone,
+      eu: () => 'quem_assiste', avisarChat: (titulo, texto) => avisosChat.push({ titulo, texto }),
       compor: process.env.RADEON_TELA_COMPOR === '1' };
     let tela, telaVer, quemVer;
     const servidor = process.env.RADEON_TELA_SERVIDOR;
@@ -131,6 +133,33 @@ async function rodar(pasta, icone) {
         resultado.viewBoxMonitor2 = await esp.janela.webContents.executeJavaScript("document.getElementById('video').style.objectViewBox");
         fs.writeFileSync(path.join(saida, 'tela_teste_monitor2.png'), (await esp.janela.webContents.capturePage()).toPNG());
       }
+    }
+    // chat: quem assiste escreve -> notificacao para quem transmite -> ele responde pela janelinha -> aparece na lateral
+    if (process.env.RADEON_TELA_CHAT !== '0' && esp.janela && !esp.janela.isDestroyed()) {
+      const wv = esp.janela.webContents;
+      for (let i = 0; i < 20 && !(await wv.executeJavaScript("!document.getElementById('chat-txt').disabled")); i++) await espera(250);
+      resultado.chatPronto = await wv.executeJavaScript("!document.getElementById('chat-txt').disabled");
+      await wv.executeJavaScript(`(() => { const t = document.getElementById('chat-txt'); t.value = 'oi! que modelo é esse? <b>negrito?</b>';
+        document.getElementById('chat-form').requestSubmit(); })()`);
+      await espera(1000);
+      resultado.chatAvisos = avisosChat.slice();
+      tela.abrirChat();
+      let wc = null;
+      for (let i = 0; i < 20 && !wc; i++) { await espera(250); wc = BrowserWindow.getAllWindows().find((w) => w.getTitle().startsWith('Chat ao vivo')); }
+      if (wc) {
+        await espera(1200);
+        resultado.chatDonoViu = await wc.webContents.executeJavaScript("[...document.querySelectorAll('.chat-msg .t')].map((x) => x.textContent)");
+        resultado.chatDonoQuem = await wc.webContents.executeJavaScript("document.getElementById('chat-quem').textContent");
+        await wc.webContents.executeJavaScript(`(() => { const t = document.getElementById('chat-txt'); t.value = 'é um quimono pro cliente 😄';
+          document.getElementById('chat-form').requestSubmit(); })()`);
+        await espera(1000);
+        fs.writeFileSync(path.join(saida, 'tela_chat_dono.png'), (await wc.webContents.capturePage()).toPNG());
+      }
+      resultado.chatAssistirViu = await wv.executeJavaScript(
+        "[...document.querySelectorAll('.chat-msg')].map((x) => x.querySelector('.q').firstChild.textContent + ': ' + x.querySelector('.t').textContent)");
+      resultado.janelaComChat = esp.janela.getContentBounds();
+      fs.writeFileSync(path.join(saida, 'tela_chat_assistir.png'), (await wv.capturePage()).toPNG());
+      resultado.chatOk = !!(resultado.chatPronto && resultado.chatAvisos.length && (resultado.chatAssistirViu || []).length === 2);
     }
     await tela.parar();
     if (telaVer !== tela) await telaVer.parar();

@@ -18,4 +18,5 @@ contextBridge.exposeInMainWorld('radeonTela', {
   onSinal: (fn) => ouvir('tela:sinal', fn),
   onTeto: (fn) => ouvir('tela:teto', fn),
   onMonitores: (fn) => ouvir('tela:monitores', fn),        // so a janela que transmite recebe (monitor entrou/saiu)
+  onChat: (fn) => ouvir('tela:chat', fn),                  // chat da tela ao vivo (quem transmite e a janela de chat dele)
 });

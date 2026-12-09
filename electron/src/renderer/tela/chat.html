@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self' data:; font-src 'self'">
+  <title>Chat ao vivo — RADEON</title>
+  <link rel="stylesheet" href="assistir.css">
+  <link rel="stylesheet" href="chat.css">
+</head>
+<body class="chat-aberto so-chat">
+  <aside id="chat" class="chat">
+    <div class="chat-cab">
+      <b>CHAT AO VIVO</b>
+      <small id="chat-quem">ninguém vendo sua tela agora</small>
+    </div>
+    <div class="chat-lista" id="chat-lista"><p class="chat-vazio" id="chat-vazio">As mensagens de quem está vendo sua tela aparecem aqui (e na notificação).</p></div>
+    <form class="chat-form" id="chat-form">
+      <textarea id="chat-txt" rows="1" maxlength="500" placeholder="Responder… (Enter envia)"></textarea>
+      <button class="btn primario" id="chat-env" type="submit">Enviar</button>
+    </form>
+    <button class="btn parar" id="parar" type="button">■ Parar de transmitir</button>
+  </aside>
+  <script src="../../main/tela_logica.js"></script>
+  <script src="chat.js"></script>
+</body>
+</html>

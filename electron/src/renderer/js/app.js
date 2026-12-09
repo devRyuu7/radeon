@@ -75,18 +75,12 @@
     if (!quem.length) { telaBt.className = 'tela-topo off escondido'; return; }
     telaBt.className = 'tela-topo vivo';
     telaBt.lastElementChild.textContent = `AO VIVO · ${quem.length}`;
-    telaBt.title = `${quem.map((u) => '@' + u).join(', ')} ${quem.length > 1 ? 'estão' : 'está'} vendo sua tela inteira agora. Clique para parar.`;
+    telaBt.title = `${quem.map((u) => '@' + u).join(', ')} ${quem.length > 1 ? 'estão' : 'está'} vendo sua tela inteira agora. Clique para abrir o chat (e parar, se quiser).`;
   }
   R.pintarTelaTopo = pintarTelaTopo;
   if (telaBt) {
-    telaBt.onclick = async () => {
-      telaBt.disabled = true;
-      try {
-        const r = await R.acao('alternarTela');
-        if (r) pintarTelaTopo(r.tela);
-        R.aviso('Transmissão parada', 'Ninguém mais está vendo sua tela.', 'ok');
-      } catch (e) { R.erro(e); } finally { telaBt.disabled = false; }
-    };
+    // abre o chat da live (la tem o botao de parar de transmitir)
+    telaBt.onclick = async () => { try { await R.acao('abrirChatTela'); } catch (e) { R.erro(e); } };
   }
 
   // ---------------- estado ao vivo (1x por segundo)

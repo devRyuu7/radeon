@@ -1,0 +1,7 @@
+/* Janelinha de chat de quem transmite (usa o visual do chat da janela de assistir). */
+body.so-chat { background: var(--bg); }
+body.so-chat .chat { left: 0; width: auto; border-left: 0; }
+.chat-cab small.vivo { color: var(--acc-claro); }
+.parar { margin: 0 10px 10px; padding: 8px; }
+.parar:hover { color: var(--acc-claro); border-color: var(--acc); }
+.parar[hidden] { display: none; }

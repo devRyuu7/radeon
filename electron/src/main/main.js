@@ -563,12 +563,21 @@ app.whenReady().then(() => {
     api: () => social.conta.api(), logado: () => social.conta.logado, servidor: () => social.conta.servidor,
     podeTransmitir: () => social.podeTransmitir(),
     modoPedidos: () => motor.cfg.tela_pedidos || 'perguntar', perguntar: (de) => perguntarTela(de),
+    eu: () => social.info().usuario,
+    // chat da tela ao vivo: cada mensagem vira notificacao (clique abre o chat / a janela da live)
+    // no cartao lateral das DMs, com a etiqueta RADEON (sem ele, cai na notificacao normal)
+    avisarChat: (titulo, texto, abrir, nome) => {
+      if (segPlano && segPlano.dormindo) return;
+      if (dms) { try { dms.avisarRadeon(nome || titulo, texto); return; } catch (_) { /* cai na notificacao */ } }
+      notificar(titulo, texto, 'info', { seg: 10, tag: 'tela-chat', sempre: true, aoClicar: abrir });
+    },
     amigos: () => social.listaAmigos(), cfg: () => motor.cfg, setCfg: (k, v) => motor.setCfg(k, v),
     log: (...m) => motor.log(...m), icone: ICONE,
     avisar: (titulo, texto) => notificar(titulo, texto, 'info', { seg: 8, tag: 'tela', sempre: true }),
   });
   Object.assign(ACOES, tela.acoes);
   ACOES.alternarTela = () => alternarTela();
+  ACOES.abrirChatTela = () => tela.abrirChat();
   ACOES.telaResponder = (id, sim) => { const f = pedidosTela.get(id); if (f) f(sim === true); return true; };       // botao do topo (true/false; outra coisa = inverte)
   // abre com o Windows escondido e so acorda (mostra a janela e fala) quando abrir Blender, ZBrush ou Substance Painter
   segPlano = criarSegundoPlano({ app, ligado: () => motor.cfg.iniciar_com_windows !== false,

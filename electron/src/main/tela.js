@@ -75,10 +75,12 @@ function criarTela(d) {
   const assistindo = new Map();     // sessao -> usuario que eu assisto
   const transmitindo = new Map();   // sessao -> usuario que me assiste
   const tx = { janela: null, pronto: false, fila: [], monitores: null, stats: null, fechar: null, reenum: null };
+  const chat = { janela: null, hist: [] };   // chat da live: a janelinha de quem transmite + as ultimas mensagens
   const bomba = { rodando: false, desde: 0, vistos: new Set(), ordem: [], abort: null, erros: 0 };
   let iceCache = null, iceProm = null, parado = false;
 
   const ehTx = (wc) => !!(wc && vivo(tx.janela) && wc.id === tx.janela.webContents.id);
+  const ehChat = (wc) => !!(wc && vivo(chat.janela) && wc.id === chat.janela.webContents.id);
 
   function janelaTela(arq, opts) {
     const w = new BrowserWindow({
@@ -234,7 +236,7 @@ function criarTela(d) {
     log(`tela: @${s.de} começou a assistir (${qualidade}, ${monitores.length} monitor${monitores.length > 1 ? 'es' : ''}).`);
     if (d.avisar) {
       d.avisar(`@${s.de} está vendo sua tela`, `A tela inteira aparece${monitores.length > 1 ? ` (os ${monitores.length} monitores)` : ''}. `
-        + 'Para parar, clique em ● AO VIVO no topo do RADEON.');
+        + 'Clique em ● AO VIVO no topo do RADEON para abrir o chat ou parar.');
     }
     paraTx({ sessao: s.sessao, de: s.de, tipo: 'pedido', dados: { qualidade } });
   }
@@ -246,6 +248,8 @@ function criarTela(d) {
     tx.janela = janelaTela('transmissor.html', { show: false, width: 360, height: 220, title: 'RADEON - transmissão', skipTaskbar: true });
     tx.janela.on('closed', () => {
       tx.janela = null; tx.pronto = false; tx.fila = [];
+      chat.hist = [];
+      if (vivo(chat.janela)) chat.janela.webContents.send('tela:chat', { acao: 'fim' });
       // a janela morreu com gente assistindo: avisa todo mundo
       for (const [sessao, u] of [...transmitindo]) { transmitindo.delete(sessao); enviarSinal('transmissor', u, sessao, 'fim', { motivo: 'parou' }); }
     });
@@ -316,6 +320,7 @@ function criarTela(d) {
     const wc = ev.sender;
     const url = ev.senderFrame ? ev.senderFrame.url : '';
     if (ehTx(wc) && url === urlDaPagina('transmissor.html')) return { papel: 'transmissor' };
+    if (ehChat(wc) && url === urlDaPagina('chat.html')) return { papel: 'chat' };
     const e = espectadores.get(wc.id);
     if (e && url === urlDaPagina('assistir.html')) return { papel: 'espectador', e };
     return null;
@@ -325,17 +330,25 @@ function criarTela(d) {
   async function ipcInfo(q) {
     let ice = { iceServers: [] };
     try { ice = await iceInfo(); } catch (err) { log('tela: sem lista de servidores ICE:', err.message); ice = { iceServers: L.montarIce({ ice_servers: [{ urls: ['stun:stun.l.google.com:19302'] }] }) }; }
+    if (q.papel === 'chat') return { papel: 'chat', hist: chat.hist, espectadores: [...new Set(transmitindo.values())], aoVivo: vivo(tx.janela) };
     if (q.papel === 'transmissor') {
       return { papel: 'transmissor', iceServers: ice.iceServers, monitores: tx.monitores || [], compor: !!d.compor,
         teto: L.nomeQualidade(d.cfg().tela_qualidade) };
     }
     const r = ice.escolhida;
     return { papel: 'espectador', para: q.e.para, nome: q.e.nome, qualidade: q.e.qualidade, iceServers: ice.iceServers,
+      eu: d.eu ? String(d.eu() || '') : '', chatAberto: d.cfg().tela_chat !== false,
       preencher: d.cfg().tela_preencher !== false,
       qualidades: Object.keys(L.QUALIDADES), rotaNome: r ? (r.nome || r.id) : '' };
   }
 
   async function ipcEnviar(q, a, b, c) {
+    if (q.papel === 'chat') {                     // a janelinha de chat de quem transmite manda a mensagem para a live
+      const texto = L.limparChat(a);
+      if (!texto || !vivo(tx.janela) || !tx.pronto) return false;
+      tx.janela.webContents.send('tela:chat', { acao: 'enviar', texto });
+      return true;
+    }
     if (q.papel === 'transmissor') {
       const [sessao, tipo, dados] = [String(a || ''), b, c];
       const u = transmitindo.get(sessao);
@@ -354,6 +367,10 @@ function criarTela(d) {
   }
 
   async function ipcEvento(q, nome, dados) {
+    if (q.papel === 'chat') {
+      if (nome === 'parar') pararTransmissao('parou');
+      return true;
+    }
     if (q.papel === 'transmissor') {
       if (nome === 'pronto') {
         tx.pronto = true;
@@ -371,27 +388,62 @@ function criarTela(d) {
         enviarSinal('transmissor', u, sessao, 'fim', { motivo: 'conexao' });
         talvezFecharTx();
       } else if (nome === 'stats') tx.stats = dados;
+      else if (nome === 'chat' && dados) aoChat(dados);
       return true;
     }
     const w = q.e.janela;
     if (nome === 'telaCheia') w.setFullScreen(!w.isFullScreen());
     else if (nome === 'sairTelaCheia') w.setFullScreen(false);
     else if (nome === 'stats') q.e.stats = dados;
-    else if (nome === 'preencher') d.setCfg('tela_preencher', !!(dados && dados.on));          // Preencher (sem borda) x Ajustar
+    else if (nome === 'preencher') d.setCfg('tela_preencher', !!(dados && dados.on));
+    else if (nome === 'chatAberto') d.setCfg('tela_chat', !!(dados && dados.on));
+    else if (nome === 'chatAviso' && dados && d.avisarChat) {
+      // quem transmite falou no chat e a janela de assistir esta sem foco: notificacao (clique traz a janela)
+      const texto = L.limparChat(dados.texto).slice(0, 200);
+      if (texto && !w.isFocused()) d.avisarChat(`💬 ${q.e.nome} (ao vivo)`, texto, () => { if (vivo(w)) { w.show(); w.focus(); } }, q.e.nome);
+    }          // Preencher (sem borda) x Ajustar
     else if (nome === 'proporcao' && dados) {
       // chegou o video (ou trocou o zoom/monitores): a janela fica na proporcao dele, sem sobrar preto
       const r = L.proporcaoVisivel(dados.largura, dados.altura, dados.monitor && L.validarLayout([dados.monitor])[0]);
-      if (!r || r === q.e.proporcao) return true;
-      q.e.proporcao = r;
+      const extra = Math.max(0, Math.min(600, Math.round(Number(dados.extra) || 0)));   // lateral do chat (fora do video)
+      if (!r || (r === q.e.proporcao && extra === q.e.extra)) return true;
+      q.e.proporcao = r; q.e.extra = extra;
       const atual = w.getContentBounds();                           // antes do setAspectRatio (ele ja mexe no tamanho)
-      w.setAspectRatio(r);                                            // redimensionar na mao continua na proporcao
+      w.setAspectRatio(r, { width: extra, height: 0 });               // redimensionar na mao continua na proporcao
       if (!w.isFullScreen() && !w.isMaximized()) {
-        // a proporcao vale para a area do video (sem a barra do Windows)
-        w.setContentBounds(L.tamanhoJanela(r, atual, screen.getDisplayMatching(w.getBounds()).workArea));
+        // a proporcao vale para a area do video (sem a barra do Windows e sem a lateral do chat)
+        const area = screen.getDisplayMatching(w.getBounds()).workArea;
+        const b = L.tamanhoJanela(r, { ...atual, width: atual.width - (q.e.extraAntes || 0) },
+          { ...area, width: area.width - extra });
+        w.setContentBounds({ ...b, width: b.width + extra });
       }
+      q.e.extraAntes = extra;
     }
     return true;
   }
+  // ---------------------------------------------------------------- chat da live (lado de quem transmite)
+  function aoChat(m) {
+    const msg = { de: String(m.de || '').slice(0, 40), dono: !!m.dono, texto: L.limparChat(m.texto), em: Number(m.em) || Date.now() };
+    if (!msg.texto) return;
+    chat.hist.push(msg);
+    if (chat.hist.length > L.CHAT_HIST) chat.hist.shift();
+    if (vivo(chat.janela)) chat.janela.webContents.send('tela:chat', { acao: 'msg', msg });
+    // mensagem de quem esta vendo: notificacao (clique abre o chat para responder)
+    if (!msg.dono && d.avisarChat && !(vivo(chat.janela) && chat.janela.isFocused())) {
+      d.avisarChat(`💬 @${msg.de} na sua tela ao vivo`, msg.texto.slice(0, 200), () => abrirChat(), `@${msg.de}`);
+    }
+  }
+  /** Janelinha de chat de quem transmite (responder quem esta vendo). */
+  function abrirChat() {
+    if (vivo(chat.janela)) { chat.janela.show(); chat.janela.focus(); return true; }
+    const area = screen.getPrimaryDisplay().workArea;
+    chat.janela = janelaTela('chat.html', { width: 340, height: 520, minWidth: 280, minHeight: 320, show: false,
+      x: area.x + area.width - 360, y: area.y + area.height - 540, alwaysOnTop: true, title: 'Chat ao vivo — RADEON' });
+    chat.janela.once('ready-to-show', () => { if (vivo(chat.janela)) chat.janela.show(); });
+    chat.janela.on('closed', () => { chat.janela = null; });
+    return true;
+  }
+
   const inst = { ehTx, quem, ipcInfo, ipcEnviar, ipcEvento };
   instancias.add(inst);
   registrar();
@@ -449,7 +501,7 @@ function criarTela(d) {
   };
 
   return {
-    acoes, assistir, parar, pararTransmissao, tick, iceInfo,
+    acoes, assistir, parar, pararTransmissao, tick, iceInfo, abrirChat,
     /** Quem esta me assistindo agora (para o botao do topo e a bandeja). */
     espectadoresAgora: () => [...transmitindo.values()],
     get espectadores() { return espectadores; },

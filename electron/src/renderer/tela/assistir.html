@@ -30,9 +30,18 @@
       <div class="segm" id="mons" hidden title="Ver um monitor só"></div>
       <div class="segm" id="qual"></div>
       <button class="btn" id="preencher" title="Preencher / Ajustar (tecla F)">Preencher</button>
+      <button class="btn on" id="bt-chat" title="Mostrar/esconder o chat (tecla C)">💬 Chat</button>
       <button class="btn" id="cheia" title="Tela cheia (F11 ou duplo clique)">⛶</button>
     </div>
   </header>
+  <aside id="chat" class="chat">
+    <div class="chat-cab"><b>CHAT AO VIVO</b><small id="chat-quem">só quem está vendo a tela</small></div>
+    <div class="chat-lista" id="chat-lista"><p class="chat-vazio" id="chat-vazio">Ninguém falou nada ainda. Diga oi! 👋</p></div>
+    <form class="chat-form" id="chat-form">
+      <textarea id="chat-txt" rows="1" maxlength="500" placeholder="Conectando o chat…" disabled></textarea>
+      <button class="btn primario" id="chat-env" type="submit" disabled>Enviar</button>
+    </form>
+  </aside>
   <script src="../../main/tela_logica.js"></script>
   <script src="assistir.js"></script>
 </body>

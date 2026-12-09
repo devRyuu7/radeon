@@ -37,10 +37,13 @@
     card.dataset.anim = p.anim;
     const av = el('div', 'dm-av', inicial(d.nome));
     av.style.setProperty('--h', matiz(d.nome));
-    av.appendChild(el('i', 'dm-dc'));
+    const radeon = d.origem === 'radeon';             // de onde veio: Discord (DM) ou RADEON (chat da tela ao vivo)
+    if (radeon) card.classList.add('origem-radeon');
+    av.appendChild(el('i', radeon ? 'dm-dc dm-rd' : 'dm-dc'));
     const cx = el('div', 'dm-cx');
     const topo = el('div', 'dm-topo');
-    topo.append(el('span', 'dm-rot', p.teste ? 'TESTE · DM DO DISCORD' : 'DM · DISCORD'), el('span', 'dm-agora', 'agora'));
+    const rot = radeon ? `RADEON · ${d.rotulo || 'CHAT AO VIVO'}` : (p.teste ? 'TESTE · DISCORD · DM' : 'DISCORD · DM');
+    topo.append(el('span', 'dm-rot', rot), el('span', 'dm-agora', 'agora'));
     cx.append(topo, el('div', 'dm-nome', d.nome), el('div', 'dm-txt', d.texto));
     const tempo = el('i', 'dm-tempo');
     tempo.style.animationDuration = `${p.seg}s`;

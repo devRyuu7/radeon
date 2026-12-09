@@ -301,3 +301,14 @@ test('janela de assistir na proporcao do video, dentro da area util', () => {
   const fora = L.tamanhoJanela(5.34, { x: 1500, y: 900, width: 1280, height: 780 }, area);             // volta para dentro
   assert.ok(fora.x + fora.width <= 1920 && fora.y + fora.height <= 1040);
 });
+
+test('chat da live: texto limpo e limite de rajada', () => {
+  assert.strictEqual(L.limparChat('  oi\u0000 tudo‮ bem?\n\n\n\nok  '), 'oi tudo bem?\n\nok');
+  assert.strictEqual(L.limparChat(123), '');
+  assert.strictEqual(L.limparChat('   '), '');
+  assert.strictEqual(L.limparChat('x'.repeat(900)).length, L.CHAT_MAX);
+  let h = [];
+  for (let i = 0; i < 5; i++) { h = L.chatPode(h, 1000 + i); assert.ok(h); }
+  assert.strictEqual(L.chatPode(h, 1010), null);                 // 6a em 5 s: bloqueia
+  assert.ok(L.chatPode(h, 7000));                                 // passou a janela: libera
+});

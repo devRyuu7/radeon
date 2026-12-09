@@ -44,3 +44,30 @@ body.vivo .aovivo { background: var(--acc); box-shadow: 0 0 10px var(--acc); ani
 .giro { width: 34px; height: 34px; border: 3px solid var(--linha); border-top-color: var(--acc); border-radius: 50%; animation: gira .8s linear infinite; margin-bottom: 6px; }
 .giro[hidden] { display: none; }
 @keyframes gira { to { transform: rotate(360deg); } }
+
+/* ---------------- chat na lateral */
+:root { --chat-l: 300px; }
+body.chat-aberto #palco, body.chat-aberto .barra { right: var(--chat-l); }
+.chat { position: absolute; top: 0; right: 0; bottom: 0; width: var(--chat-l); display: none; flex-direction: column;
+  background: var(--bg); border-left: 1px solid var(--linha); user-select: text; }
+body.chat-aberto .chat { display: flex; }
+.chat-cab { padding: 12px 14px 10px; border-bottom: 1px solid var(--linha); display: flex; flex-direction: column; gap: 2px; }
+.chat-cab b { font: 700 11px var(--f-tit); letter-spacing: 2px; color: var(--acc-claro); }
+.chat-cab small { color: var(--apagado); font-size: 11px; }
+.chat-lista { flex: 1; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.chat-lista::-webkit-scrollbar { width: 6px; } .chat-lista::-webkit-scrollbar-thumb { background: var(--linha); }
+.chat-vazio { color: var(--apagado); text-align: center; margin: auto 0; font-size: 12px; }
+.chat-msg { display: flex; flex-direction: column; gap: 1px; padding: 6px 9px; background: var(--card); border-left: 2px solid var(--linha); }
+.chat-msg.dono { border-left-color: var(--acc); background: var(--acc-fundo); }
+.chat-msg.eu { border-left-color: var(--verde); }
+.chat-msg .q { font: 700 11px var(--f-tit); letter-spacing: .5px; color: var(--mudo); display: flex; gap: 6px; align-items: baseline; }
+.chat-msg.dono .q { color: var(--acc-claro); }
+.chat-msg .q i { font-style: normal; color: var(--apagado); font-weight: 400; font-size: 10px; margin-left: auto; }
+.chat-msg .t { white-space: pre-wrap; word-break: break-word; line-height: 1.35; }
+.chat-form { display: flex; gap: 6px; padding: 10px; border-top: 1px solid var(--linha); align-items: flex-end; }
+.chat-form textarea { flex: 1; resize: none; max-height: 96px; background: var(--card); color: var(--txt); border: 1px solid var(--linha);
+  padding: 8px 9px; font: 13px var(--f-txt); outline: none; }
+.chat-form textarea:focus { border-color: var(--acc); }
+.chat-form .btn { padding: 9px 12px; }
+.chat-form .btn:disabled, .chat-form textarea:disabled { opacity: .5; cursor: default; }
+.chat-form textarea::-webkit-scrollbar { display: none; }

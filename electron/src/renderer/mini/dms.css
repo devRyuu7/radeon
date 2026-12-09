@@ -11,7 +11,9 @@
   border: 2px solid #141416; }
 .dm-cx { flex: 1; min-width: 0; }
 .dm-topo { display: flex; align-items: baseline; gap: 8px; }
-.dm-rot { flex: 1; font: 700 9px var(--f-tit); letter-spacing: 1.5px; color: var(--acc); }
+.dm-rot { flex: 1; font: 700 9px var(--f-tit); letter-spacing: 1.5px; color: #8b93ff; }   /* Discord: azul */
+.origem-radeon .dm-rot { color: var(--acc); }                                           /* RADEON: vermelho */
+.dm-dc.dm-rd { background: var(--acc); }
 .dm-agora { font: 600 10px var(--f-tit); color: var(--mudo); letter-spacing: .5px; }
 .dm-nome { font: 700 14px var(--f-tit); letter-spacing: .3px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dm-txt { color: #c8c8cc; font-size: 12.5px; line-height: 1.38; margin-top: 2px; overflow-wrap: anywhere;

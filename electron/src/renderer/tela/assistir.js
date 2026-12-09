@@ -9,6 +9,7 @@
   let info = null, pc = null, iceFila = [], qualidade = '720p60', timerResp = null, ant = null, acabou = false, teto = '';
   let monitores = [], monitorVer = -1;        // retangulos de cada monitor no quadro (fracoes); -1 = todos
   let preencher = true;                        // Preencher (cover: sem borda, corta as pontas) x Ajustar (contain)
+  let dc = null, chatAberto = true, eu = '';   // chat (canal de dados que quem transmite abre na conexao)
 
   function estado(tit, txt = '', { giro = false, botao = false } = {}) {
     const el = $('#estado');
@@ -22,6 +23,8 @@
   }
 
   function fecharPc() {
+    chatPronto(false);
+    dc = null;
     if (pc) { try { pc.close(); } catch (_) { /* ok */ } }
     pc = null; iceFila = []; ant = null;
     $('#video').srcObject = null;
@@ -52,6 +55,7 @@
       $('#video').srcObject = ev.streams && ev.streams[0] ? ev.streams[0] : new MediaStream([ev.track]);
     };
     pc.onicecandidate = (ev) => { if (ev.candidate) T.enviar('ice', { candidate: ev.candidate.toJSON() }); };
+    pc.ondatachannel = (ev) => { if (pc === este && ev.channel.label === 'chat') ligarChat(ev.channel); };
     pc.onconnectionstatechange = () => {
       if (pc !== este) return;
       const st = pc.connectionState;
@@ -83,6 +87,66 @@
       estado('A transmissão acabou', m2, { botao: true });
     }
   }
+
+  // ---------------- chat na lateral
+  const hora = (ms) => new Date(ms || Date.now()).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  function chatPronto(on) {
+    $('#chat-txt').disabled = !on; $('#chat-env').disabled = !on;
+    $('#chat-txt').placeholder = on ? `Mensagem para ${info ? info.nome : 'a live'}…` : 'Conectando o chat…';
+  }
+  function chatMostrar(m) {
+    const lista = $('#chat-lista');
+    $('#chat-vazio').hidden = true;
+    const perto = lista.scrollHeight - lista.scrollTop - lista.clientHeight < 60;
+    const el = document.createElement('div');
+    const meu = !m.dono && eu && m.de === eu;
+    el.className = `chat-msg${m.dono ? ' dono' : ''}${meu ? ' eu' : ''}`;
+    const q = document.createElement('div'); q.className = 'q';
+    q.textContent = m.dono ? `${info.nome} · AO VIVO` : meu ? 'Você' : `@${String(m.de || '?').slice(0, 30)}`;
+    const h = document.createElement('i'); h.textContent = hora(m.em); q.appendChild(h);
+    const t = document.createElement('div'); t.className = 't'; t.textContent = L.limparChat(m.texto);  // textContent: nada de HTML
+    el.append(q, t);
+    lista.appendChild(el);
+    while (lista.children.length > 201) lista.children[1].remove();
+    if (perto || meu) lista.scrollTop = lista.scrollHeight;
+  }
+  function ligarChat(canal) {
+    dc = canal;
+    canal.onopen = () => chatPronto(true);
+    canal.onclose = () => { if (dc === canal) chatPronto(false); };
+    canal.onmessage = (ev) => {
+      let m;
+      try { m = JSON.parse(String(ev.data).slice(0, 64000)); } catch (_) { return; }
+      if (m && m.t === 'hist' && Array.isArray(m.msgs)) {
+        $('#chat-lista').querySelectorAll('.chat-msg').forEach((x) => x.remove());
+        $('#chat-vazio').hidden = m.msgs.length > 0;
+        m.msgs.slice(-50).forEach(chatMostrar);
+      } else if (m && m.t === 'msg') {
+        chatMostrar(m);
+        // mensagem de quem transmite com a janela sem foco (ou o chat fechado): vira notificacao
+        if (m.dono && (!document.hasFocus() || !chatAberto)) T.evento('chatAviso', { texto: L.limparChat(m.texto).slice(0, 200) });
+      }
+    };
+    if (canal.readyState === 'open') chatPronto(true);
+  }
+  function enviarChat() {
+    const el = $('#chat-txt');
+    const texto = L.limparChat(el.value);
+    if (!texto || !dc || dc.readyState !== 'open') return;
+    try { dc.send(JSON.stringify({ t: 'msg', texto })); el.value = ''; el.style.height = ''; } catch (_) { /* ok */ }
+  }
+  $('#chat-form').addEventListener('submit', (e) => { e.preventDefault(); enviarChat(); });
+  $('#chat-txt').addEventListener('keydown', (e) => {
+    e.stopPropagation();                                           // F, C, 0-9 aqui sao texto, nao atalho
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviarChat(); }
+  });
+  $('#chat-txt').addEventListener('input', (e) => { const el = e.target; el.style.height = ''; el.style.height = `${Math.min(96, el.scrollHeight)}px`; });
+  function pintarChat() {
+    document.body.classList.toggle('chat-aberto', chatAberto);
+    $('#bt-chat').classList.toggle('on', chatAberto);
+    avisarProporcao();
+  }
+  $('#bt-chat').onclick = () => { chatAberto = !chatAberto; pintarChat(); T.evento('chatAberto', { on: chatAberto }); };
 
   // ---------------- HUD (1x por segundo)
   const cls = (el, v, bom, medio) => { el.className = v == null ? '' : v <= bom ? 'bom' : v <= medio ? 'medio' : 'ruim'; };
@@ -146,7 +210,8 @@
   function avisarProporcao() {
     const v = $('#video');
     if (!v.videoWidth || !v.videoHeight) return;
-    T.evento('proporcao', { largura: v.videoWidth, altura: v.videoHeight, monitor: monitorVer >= 0 ? monitores[monitorVer] : null });
+    T.evento('proporcao', { largura: v.videoWidth, altura: v.videoHeight, monitor: monitorVer >= 0 ? monitores[monitorVer] : null,
+      extra: chatAberto ? 300 : 0 });          // a lateral do chat fica fora da proporcao do video
   }
   $('#video').addEventListener('loadedmetadata', avisarProporcao);
   $('#video').addEventListener('resize', avisarProporcao);         // a resolucao mudou (internet apertou, outro layout)
@@ -173,6 +238,7 @@
     if (e.key === 'F11') { e.preventDefault(); T.evento('telaCheia'); }
     if (/^[0-9]$/.test(e.key) && monitores.length > 1) verMonitor(Number(e.key) - 1);
     if (e.key === 'f' || e.key === 'F') trocarPreencher();
+    if (e.key === 'c' || e.key === 'C') $('#bt-chat').click();
   });
   let ocioso = null;
   document.addEventListener('mousemove', () => {
@@ -185,6 +251,9 @@
     info = await T.info();
     qualidade = L.nomeQualidade(info.qualidade);
     preencher = info.preencher !== false;
+    eu = String(info.eu || '');
+    chatAberto = info.chatAberto !== false;
+    pintarChat();
     pintarPreencher();
     $('#quem').textContent = `Tela de ${info.nome}`;
     document.title = `Tela de ${info.nome} — RADEON`;

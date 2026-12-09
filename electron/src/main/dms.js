@@ -61,7 +61,7 @@ function criarDms(ctx) {
     const a = L.ajustesDm(motor.cfg);
     const p = lugar(alt || 96);
     if (teste) console.log('[dms] mostrou:', dms.map((d) => d.nome).join(' | '));
-    enviar('dm', { itens: dms.map((d) => ({ id: d.id, nome: d.nome, texto: d.texto })), lado: p.lado, vert: p.vert,
+    enviar('dm', { itens: dms.map((d) => ({ id: d.id, nome: d.nome, texto: d.texto, origem: d.origem || 'discord', rotulo: d.rotulo || '' })), lado: p.lado, vert: p.vert,
       anim: a.animacao, seg: a.duracao, teste: ehTeste });
   }
   const limpar = () => { if (w && !w.isDestroyed()) w.webContents.send('dmLimpar', null); };
@@ -125,11 +125,20 @@ function criarDms(ctx) {
     return { txt: `Não consegui ler as notificações do Windows: ${s.erro}`, cor: 'acc' };
   }
 
+  /** Mensagem do RADEON (chat da tela ao vivo) no mesmo cartao das DMs, com a etiqueta RADEON. Vale mesmo com as DMs desligadas. */
+  let idRadeon = 0;
+  function avisarRadeon(nome, texto, rotulo = 'CHAT AO VIVO') {
+    janela();
+    mostrar([{ id: `rd${++idRadeon}`, nome: String(nome || '?').slice(0, 40), texto: String(texto || '').slice(0, 300), origem: 'radeon', rotulo }]);
+    return true;
+  }
+
   function fechar() { if (w && !w.isDestroyed()) w.destroy(); }
 
   return {
-    tick, testar, info, fechar,
-    acoes: { dmTamanho: tamanho, dmTestar: testar, dmInfo: info },
+    tick, testar, info, fechar, avisarRadeon,
+    acoes: { dmTamanho: tamanho, dmTestar: testar, dmInfo: info,
+      dmTestarRadeon: () => avisarRadeon('@ryu', 'que modelo é esse? ficou muito bom o quimono 🔥') },
     get janela() { return w; },
   };
 }

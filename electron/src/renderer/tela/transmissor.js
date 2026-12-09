@@ -190,6 +190,24 @@
     if (avisar) T.evento('peerFechou', { sessao });
   }
 
+  // ---------------- chat: quem transmite e o centro (repassa para todo mundo que assiste e para a janela de chat dele)
+  const chatHist = [];
+  function chatParaTodos(msg) {
+    const m = { ...msg, em: Date.now() };
+    chatHist.push(m);
+    if (chatHist.length > L.CHAT_HIST) chatHist.shift();
+    const txt = JSON.stringify({ t: 'msg', ...m });
+    for (const x of peers.values()) {
+      if (x.dc && x.dc.readyState === 'open') { try { x.dc.send(txt); } catch (_) { /* ok */ } }
+    }
+    T.evento('chat', m);
+  }
+  T.onChat((m) => {
+    if (!m || m.acao !== 'enviar') return;
+    const texto = L.limparChat(m.texto);
+    if (texto) chatParaTodos({ de: '', dono: true, texto });
+  });
+
   async function aoPedido(sessao, de, dados) {
     if (peers.has(sessao)) fecharPeer(sessao, false);
     const p = { pc: null, sender: null, qualidade: L.nomeQualidade(dados && dados.qualidade), de, ice: [], timer: null };
@@ -212,6 +230,20 @@
       const caps = RTCRtpSender.getCapabilities('video');
       if (caps && tr.setCodecPreferences) tr.setCodecPreferences(L.ordenarCodecs(caps.codecs));
     } catch (e) { console.warn('setCodecPreferences', e); }
+    // chat: canal de dados na mesma conexao (direto entre os PCs, nao passa pelo servidor)
+    const dc = pc.createDataChannel('chat', { ordered: true });
+    p.dc = dc; p.chatT = [];
+    dc.onopen = () => { try { dc.send(JSON.stringify({ t: 'hist', msgs: chatHist })); } catch (_) { /* ok */ } };
+    dc.onmessage = (ev) => {
+      let m;
+      try { m = JSON.parse(String(ev.data).slice(0, 4000)); } catch (_) { return; }
+      if (!m || m.t !== 'msg') return;
+      const texto = L.limparChat(m.texto);
+      const pode = texto && L.chatPode(p.chatT, Date.now());
+      if (!pode) return;
+      p.chatT = pode;
+      chatParaTodos({ de: p.de, dono: false, texto });
+    };
     pc.onicecandidate = (ev) => { if (ev.candidate) T.enviar(sessao, 'ice', { candidate: ev.candidate.toJSON() }); };
     pc.onconnectionstatechange = () => {
       const st = pc.connectionState;
