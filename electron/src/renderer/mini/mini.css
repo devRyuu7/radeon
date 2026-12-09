@@ -43,11 +43,11 @@ html, body { margin: 0; background: transparent; color: var(--txt); font: 13px v
 .ov-hoje b { font: 700 12px var(--f-tit); }
 .ov-seq { margin-left: auto; color: var(--ouro); font: 700 11px var(--f-tit); }
 .ov-prox { color: var(--mudo); font-size: 11px; }
-.ov-alerta { margin-top: 6px; background: rgba(255, 31, 61, .18); border-left: 3px solid var(--acc); padding: 4px 8px; font: 700 11px var(--f-tit); }
+.ov-alerta { margin-top: 6px; background: color-mix(in srgb, var(--acc) 18%, transparent); border-left: 3px solid var(--acc); padding: 4px 8px; font: 700 11px var(--f-tit); }
 .ov-banner { margin-top: 8px; background: var(--card2); border-left: 3px solid var(--acc); padding: 8px 10px; font: 600 12px var(--f-tit);
   white-space: pre-line; animation: ovEntra .35s var(--ease); cursor: default; }
-.ov-caixa.distraido { border-color: rgba(255, 31, 61, .6); animation: alarme 1.2s infinite; }
-@keyframes alarme { 50% { box-shadow: 0 0 0 1px var(--acc), 0 0 22px rgba(255, 31, 61, .45); } }
+.ov-caixa.distraido { border-color: color-mix(in srgb, var(--acc) 60%, transparent); animation: alarme 1.2s infinite; }
+@keyframes alarme { 50% { box-shadow: 0 0 0 1px var(--acc), 0 0 22px color-mix(in srgb, var(--acc) 45%, transparent); } }
 
 /* ---------------- pop-ups */
 .pp { display: flex; align-items: flex-end; height: 100vh; }
@@ -97,7 +97,7 @@ html, body { margin: 0; background: transparent; color: var(--txt); font: 13px v
 .ov-pilula span { font: 700 11px var(--f-tit); color: var(--mudo); padding: 1px 7px; border-radius: 999px; background: var(--card2); }
 .ov-pilula span:empty { display: none; }
 .ov-pilula span.bom { color: var(--verde); } .ov-pilula span.ruim { color: var(--acc-claro); }
-.ov-pilula.distraido { border-color: rgba(255, 31, 61, .6); animation: alarme 1.2s infinite; }
+.ov-pilula.distraido { border-color: color-mix(in srgb, var(--acc) 60%, transparent); animation: alarme 1.2s infinite; }
 .ov-bola { width: 9px; height: 9px; border-radius: 50%; background: var(--apagado); flex: none; }
 .ov-bola.ativo { background: var(--verde); box-shadow: 0 0 8px var(--verde); animation: pisca 1.4s infinite; }
 .ov-bola.ocioso { background: var(--laranja); } .ov-bola.distraido { background: var(--acc); box-shadow: 0 0 8px var(--acc); }

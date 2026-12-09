@@ -15,7 +15,7 @@ function varsDaCor(cor) {
 
 function criarTemaJanelas(corAtual) {
   const chaves = new Map();          // webContents.id -> chave do CSS inserido
-  const ehMini = (wc) => /[\\/]renderer[\\/](mini)[\\/]/.test(decodeURIComponent(wc.getURL() || ''));
+  const ehMini = (wc) => /[\\/]renderer[\\/](mini|tela)[\\/]/.test(decodeURIComponent(wc.getURL() || ''));
 
   async function pintar(wc) {
     if (!wc || wc.isDestroyed() || !ehMini(wc)) return;
