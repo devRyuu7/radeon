@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const core = require('./core');
+const P = require('./personalidades');
 
 const MODELO_IA = 'claude-opus-5-5';
 // Vercel AI Gateway: chaves "vck_..." falam a mesma API de mensagens, so muda o endereco e o nome do modelo
@@ -138,6 +139,13 @@ class Companheiro {
     return n.length && /\p{L}/u.test(n[0]) ? cap(n[0].toLowerCase()) : '';
   }
   get virg() { return this.nome ? `, ${this.nome}` : ''; }
+  /** Personalidade escolhida (gentil | agil | resenha); sem escolha ainda = gentil. */
+  get pers() { return P.valida(this.voz.cfg.personalidade); }
+  /** Fala pronta da personalidade, com nome/genero ja preenchidos. */
+  f(chave, vars = {}) {
+    return P.fala(this.pers, chave, { virg: this.virg, mano: this.g('mano', 'mana'), bem: this.g('Bem-vindo', 'Bem-vinda'),
+      orgulho: this.g('orgulhoso', 'orgulhosa'), ...vars });
+  }
   pode(chave, intervalo) { return agoraS() - (this.mem.d.ultima[chave] || 0) >= intervalo; }
   marcou(chave) { this.mem.d.ultima[chave] = agoraS(); }
   intervalo() { return INTERVALO[this.voz.cfg.frequencia] || INTERVALO.normal; }
@@ -186,21 +194,20 @@ class Companheiro {
     const ult = this.mem.d.ultima.abriu;
     const partes = [];
     if (!this.mem.d.contagem.aberturas) {
-      partes.push(`E aí${this.virg}! Eu sou o RADEON. Vou ficar de olho no seu foco, nas suas comissões e no ranking com você. ${this.g('Bem-vindo', 'Bem-vinda')}!`);
+      partes.push(this.f('bemvindo_novo'));
     } else {
       const dias = ult ? (agoraS() - ult) / 86400 : 0;
-      partes.push(dias >= 3 ? `${cumpr}${this.virg}! Quanto tempo, hein? Que bom te ver de volta.`
-        : `${cumpr}${this.virg}! ${this.g('Bem-vindo', 'Bem-vinda')} de volta.`);
+      partes.push(this.f(dias >= 3 ? 'ola_sumiu' : 'ola', { cumpr }));
       const streak = this.motor.streak || 0;
-      if (streak >= 2) partes.push(`Você tá numa sequência de ${streak} dias batendo a meta. Bora manter!`);
+      if (streak >= 2 && this.pers !== 'agil') partes.push(this.f('sequencia', { n: streak }));
       const pz = this.prazoMaisPerto();
       const atual = this.motor.store.atual();
-      if (pz && pz[1] < 0) partes.push(`Atenção: ${oque(pz[0])} tá atrasada. Que tal começar por ela?`);
-      else if (pz && pz[1] <= 1) partes.push(`${cap(oque(pz[0]))} vence ${pz[1] === 0 ? 'hoje' : 'amanhã'}.`);
-      else if (atual) partes.push(`Hoje o foco é ${oque(atual)}.`);
-      else partes.push('A fila tá vazia. Hora de caçar cliente novo, ou de estudar alguma coisa nova.');
+      if (pz && pz[1] < 0) partes.push(this.f('atrasada', { o: oque(pz[0]), O: cap(oque(pz[0])) }));
+      else if (pz && pz[1] <= 1) partes.push(this.f('vence', { O: cap(oque(pz[0])), quando: pz[1] === 0 ? 'hoje' : 'amanhã' }));
+      else if (atual) partes.push(this.f('foco_hoje', { o: oque(atual) }));
+      else partes.push(this.f('fila_vazia'));
       const mel = this.mem.d.respostas.melhorar;
-      if (mel && Math.random() < 0.35) partes.push(`E lembra: você queria melhorar ${mel.replace(/\.+$/, '').toLowerCase()}.`);
+      if (mel && this.pers !== 'agil' && Math.random() < 0.35) partes.push(`E lembra: você queria melhorar ${mel.replace(/\.+$/, '').toLowerCase()}.`);
     }
     this.mem.d.contagem.aberturas = (this.mem.d.contagem.aberturas || 0) + 1;
     this.marcou('abriu');
@@ -209,8 +216,8 @@ class Companheiro {
 
   aoEntregar(c, nxt) {
     const seg = Number(c.segundos || 0);
-    let t = escolha([`Boa${this.virg}! ${cap(oque(c))} entregue.`, `Mandou bem! ${cap(oque(c))} tá entregue.`,
-      `Entregue! Mais uma pra conta${this.virg}.`]);
+    let t = this.f('entregue', { O: cap(oque(c)) });
+    if (this.pers === 'agil') { this.dizer(t + (nxt ? ` Próxima: ${oque(nxt)}.` : ''), { popup: false }); return; }
     if (seg > 600) t += ` Foram ${hm(seg)} de trabalho.`;
     const est = Number(c.horas_est || 0) * 3600;
     if (est && seg && seg <= est) t += ' E dentro da estimativa, hein. Organizado demais.';
@@ -219,31 +226,24 @@ class Companheiro {
     this.dizer(t, { popup: false });
   }
   aoMeta() {
-    this.dizer(escolha([`Meta do dia batida${this.virg}! O que vier agora é lucro.`,
-      `É isso! Meta de hoje concluída. ${this.g('Orgulhoso', 'Orgulhosa')} de você? Eu tô.`,
-      'Meta batida! Se quiser parar por hoje, tá mais que merecido.']));
+    this.dizer(this.f('meta'));
   }
   aoSubir(subiu) {
     const partes = Object.entries(subiu || {}).map(([k, v]) => `${v.agora}º em ${k}`);
-    if (partes.length) this.dizer(`Você subiu no ranking! Agora tá ${partes.join(', ')}. Continua assim.`, { popup: false });
+    if (partes.length) this.dizer(this.f('subiu', { pos: partes.join(', ') }), { popup: false });
   }
 
   async aoProcrastinar(onde, seg, vez) {
     const nome = this.nome;
     const c = this.motor.store.atual();
-    const o = c ? oque(c) : 'a comissão';
+    const o = c && !oque(c).startsWith('a comissão') ? oque(c) : 'trabalho';     // "pro {o}" / "o {o}" fica natural
     const mins = Math.max(1, Math.floor(seg / 60));
-    const frases = [
-      [`Ei${this.virg}, ${mins} minutos no ${onde}? Bora voltar pro ${o}.`, `Opa, ${onde} de novo? O ${o} não vai se modelar sozinho.`],
-      [`Já são ${mins} minutos no ${onde}. Você tá procrastinando, ${this.g('mano', 'moça')}. Volta pro trabalho!`, `${onde} não paga boleto. O ${o} paga. Volta lá!`],
-      [`Sério, ${mins} minutos no ${onde}. Fecha isso agora e volta pro ${o}, depois você descansa de verdade.`, 'Última chamada: fecha a distração e volta. Eu tô contando, hein.'],
-    ][Math.min(vez, 3) - 1] || [];
-    let texto = escolha(frases);
+    let texto = this.f(`procrastinar${Math.max(1, Math.min(vez, 3))}`, { mins, onde, o });
     const chave = String(this.voz.cfg.ia_key || '').trim();
     if (this.voz.cfg.ia_ligada && chave && !this.iaOcupada) {
       this.iaOcupada = true;
       const sistema = 'Você é o RADEON, parceiro de trabalho de um artista 3D. Fale português do Brasil, informal, em no máximo 2 frases curtas faladas em voz alta, sem emojis. A pessoa saiu do trabalho para procrastinar: dê uma bronca bem-humorada e firme para ela voltar. Concorde com o gênero '
-        + (this.genero === 'F' ? 'feminino' : 'masculino') + '.';
+        + (this.genero === 'F' ? 'feminino' : 'masculino') + '. ' + P.PERSONALIDADES[this.pers].estilo;
       const msg = [{ role: 'user', content: `Nome: ${nome || 'sem nome'}. Está há ${mins} min em: ${onde}. Devia estar fazendo: ${o}. Esta é a bronca número ${vez}.` }];
       try { const r = await this.perguntarIa(chave, sistema, msg); if (r) texto = r.trim(); } catch (_) { /* usa a frase pronta */ }
       this.iaOcupada = false;
@@ -259,7 +259,7 @@ class Companheiro {
   }
   aoVoltar(onde, seg, appNome) {
     this.app.ui.fecharPopup('procrastinacao');
-    this.dizer(escolha([`Boa, voltou pro ${appNome}! Foco total agora.`, 'Isso aí, de volta ao trabalho.', 'Valeu por voltar. Bora terminar isso!']), { popup: false });
+    this.dizer(this.f('voltou', { app: appNome }), { popup: false });
   }
   aoMudarFase(classe, c) {
     const fase = classe.fase || '';
@@ -286,10 +286,10 @@ class Companheiro {
     const acima = itens.filter((i) => i.pos < eu.pos);
     if (eu.pos === 1 && itens.length > 1) {
       const seg = itens[1];
-      this.dizer(`Você tá em primeiro no foco esse mês! O ${seg.nome} tá ${hm(eu.foco_seg - seg.foco_seg)} atrás. Não dá mole, hein.`);
+      this.dizer(this.f('primeiro', { nome: seg.nome, tempo: hm(eu.foco_seg - seg.foco_seg) }));
     } else if (acima.length) {
       const alvo = acima[acima.length - 1];
-      this.dizer(`Olha só: ${alvo.nome} tá em ${alvo.pos}º no foco, só ${hm(alvo.foco_seg - eu.foco_seg)} na sua frente esse mês. Dá pra passar.`);
+      this.dizer(this.f('perto', { nome: alvo.nome, pos: `${alvo.pos}º`, tempo: hm(alvo.foco_seg - eu.foco_seg) }));
     }
   }
 
@@ -325,13 +325,12 @@ class Companheiro {
     const hoje = isoHoje();
     if (meta && feito >= meta * 0.5 && feito < meta && this.metadeDia !== hoje && this.mem.d.ultima.metade !== hoje) {
       this.metadeDia = hoje; this.mem.d.ultima.metade = hoje;
-      this.dizer(`Metade da meta de hoje já foi. Faltam ${hm(meta - feito)}.`);
+      this.dizer(this.f('metade', { falta: hm(meta - feito) }));
       return;
     }
     if (this.sessaoAtiva > 100 * 60 && this.pode('pausa', 90 * 60)) {
       this.marcou('pausa');
-      this.dizer(escolha([`Você tá há ${hm(this.sessaoAtiva)} direto no Blender. Levanta, bebe uma água e volta.`,
-        'Pausa rápida? Olhar pra longe da tela um pouco ajuda até a ver os erros do modelo.']));
+      this.dizer(this.f('pausa', { tempo: hm(this.sessaoAtiva) }));
       return;
     }
     if (!this.pode('fala', intervalo)) return;
@@ -341,8 +340,7 @@ class Companheiro {
     if (est === 'ativo' && c && this.sessaoAtiva > 15 * 60 && sorte < 0.45) {
       const seg = Number(c.segundos || 0) + t.pendingFor(c.id);
       const o = oque(c);
-      this.dizer(escolha([`Tá ficando daora ${(o.startsWith('a comissão') ? '' : 'esse ') + o}, hein.`, `Curti o ritmo! Já são ${hm(seg)} em ${o}.`,
-        `Esse ${o} tá saindo. Continua nessa pegada.`, `Bora${this.virg}! Foco total em ${o}.`, escolha(DICAS)]));
+      this.dizer(Math.random() < 0.2 && this.pers !== 'agil' ? escolha(DICAS) : this.f('ritmo', { o, tempo: hm(seg) }));
     } else if (est === 'ativo' && sorte < 0.65 && this.pode('pergunta', intervalo * 4)) this.perguntar();
     else if (sorte < 0.8) this.comentarRanking();
   }
@@ -398,7 +396,7 @@ class Companheiro {
     const nome = this.nome;
     const respondeu = this.mem.d._acabou_de_responder;
     delete this.mem.d._acabou_de_responder;
-    if (respondeu === 'fato') return escolha(['Guardei isso aqui. Vou lembrar!', `Anotado${this.virg}. Quanto mais você me conta, melhor eu te acompanho.`, 'Boa, agora eu te conheço um pouco mais.']);
+    if (respondeu === 'fato') return this.f('anotado') || escolha(['Guardei isso aqui. Vou lembrar!', `Anotado${this.virg}. Quanto mais você me conta, melhor eu te acompanho.`, 'Boa, agora eu te conheço um pouco mais.']);
     if (respondeu) {
       const r = this.mem.d.respostas[respondeu] || '';
       return {
@@ -456,20 +454,18 @@ class Companheiro {
       return 'Ainda não tenho sua posição. Assim que o app mandar seus números eu te falo.';
     }
     if (/\b(cansad\w*|exaust\w*|sono|estress\w*|desanim\w*|triste)\b/.test(p)) {
-      return escolha([`Respeita o corpo${this.virg}. Uma pausa de 10 minutos agora vale mais que uma hora arrastada depois.`,
-        'Faz assim: termina só a próxima parte pequena e depois descansa. O ranking espera.']);
+      return this.f('cansado');
     }
     if (/\b(dica|melhorar|ajuda|conselho|como faco)\b/.test(p)) {
       const mel = this.mem.d.respostas.melhorar || this.mem.d.respostas.dificuldade;
       return escolha(DICAS) + (mel ? ` E sobre ${mel.toLowerCase()}: um pouquinho por dia já faz diferença.` : '');
     }
-    if (/\b(obrigad\w*|valeu|vlw|tmj)\b/.test(p)) return escolha(['Tamo junto!', 'Precisando, é só chamar.', 'Sempre!']);
+    if (/\b(obrigad\w*|valeu|vlw|tmj)\b/.test(p)) return this.f('obrigado');
     if (/\b(quem (e|é) voce|o que voce faz|seu nome)\b/.test(p)) {
       return 'Eu sou o RADEON. Acompanho seu foco no Blender, suas comissões, prazos e o ranking, e vou aprendendo com você. Com uma chave de IA em Ajustes eu converso sobre qualquer assunto.';
     }
     if (/\b(pergunta|me pergunta|conversa)\b/.test(p) && this.perguntar()) return '';
-    return escolha(['Anotado. Posso te falar do seu progresso, da fila, dos prazos, do faturamento ou do ranking.',
-      'Hmm, isso eu ainda não sei responder sem a IA ligada. Mas pergunta do seu dia, da fila ou do ranking!']);
+    return this.f('nao_sei');
   }
 
   contextoIa() {
@@ -491,7 +487,8 @@ class Companheiro {
       + 'Suas respostas são FALADAS em voz alta: responda em no máximo 3 frases curtas, sem listas, sem markdown, sem emojis. '
       + 'Concorde com o gênero do dono ao se dirigir a ele/ela. Use os dados abaixo para falar de progresso, prazos, faturamento e ranking; não invente números. '
       + "Se o dono contar algo pessoal útil pra lembrar depois (gostos, objetivos, dificuldades), termine com uma linha separada no formato 'LEMBRAR: <fato curto>'.\n\nDADOS:\n"
-      + JSON.stringify(dados);
+      + JSON.stringify(dados) + '\n\nPERSONALIDADE ESCOLHIDA PELO DONO (siga sempre, ela manda no tom mais que o resto): '
+      + P.PERSONALIDADES[this.pers].estilo;
     const msgs = [];
     for (const x of this.mem.d.conversa.slice(-16)) {
       const papel = x.q === 'dono' ? 'user' : 'assistant';

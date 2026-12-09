@@ -212,7 +212,7 @@
     R.contaMudou(c);
     contaNaBarra(c);
     pintarEuPe();
-    if (entrou) R.carregarConta();
+    if (entrou) { R.carregarConta(); setTimeout(() => R.escolherPersonalidade && R.escolherPersonalidade(), 600); }
   });
   window.radeon.on('log', (l) => R.logNovo && R.logNovo(l));
   window.radeon.on('som', (s) => R.som(s));
@@ -231,7 +231,8 @@
     R.contaMudou(c);
     contaNaBarra(c);
     pintarEuPe();
-    if (c.logado) R.carregarConta(); else R.mostrarLogin('entrar');
+    if (c.logado) { R.carregarConta(); setTimeout(() => R.escolherPersonalidade && R.escolherPersonalidade(), 600); }
+    else R.mostrarLogin('entrar');
   });
   window.radeon.on('irPara', (aba) => irPara(aba));
   window.radeon.on('abrirPerfil', (u) => { if (u && R.abrirPerfil && R.conta && R.conta.logado) R.abrirPerfil(String(u)); });

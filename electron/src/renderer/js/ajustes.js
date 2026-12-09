@@ -71,6 +71,7 @@
       <div class="cartao entra"><div class="kick">Voz do RADEON</div>
         ${linha('Falar comigo', 'boas-vindas, entregas, elogios, perguntas…', '<div class="toggle" id="aj-voz-on"></div>')}
         ${linha('Voz', 'automática = pelo nome da sua conta', '<select id="aj-voz-id" style="width:200px"></select>')}
+        ${linha('Personalidade', 'o jeito que o RADEON fala com você', '<div class="segm" id="aj-pers"><button data-v="gentil">🌸 Gentil</button><button data-v="agil">⚡ Ágil</button><button data-v="resenha">🔥 Resenha</button></div>')}
         ${linha('Quanto ela fala', 'falas espontâneas', '<div class="segm" id="aj-voz-freq"><button data-v="pouco">Pouco</button><button data-v="normal">Normal</button><button data-v="bastante">Bastante</button></div>')}
         <p class="mudo peq-txt">Voz realista (Fish Audio) já vem no RADEON: funciona com a sua conta, sem chave. Sem internet ela usa a voz do Windows.</p>
         ${linha('Usar IA na conversa', 'sem IA ele responde com os seus dados (grátis)', '<div class="toggle" id="aj-ia-on"></div>')}
@@ -153,6 +154,7 @@
     }
     sel.value = v.cfg.voz_id || '';
     R.$$('#aj-voz-freq button').forEach((b) => b.classList.toggle('on', (v.cfg.frequencia || 'normal') === b.dataset.v));
+    R.$$('#aj-pers button').forEach((b) => b.classList.toggle('on', (v.cfg.personalidade || 'gentil') === b.dataset.v));
     st('#aj-voz-st', `${v.realista ? 'voz realista (Fish)' : 'voz do Windows (entre na conta para a realista)'} · ${v.cfg.ia_ligada && v.temIa ? 'IA ligada' : 'conversa offline'}${v.ultimoErro ? ` · último erro: ${v.ultimoErro}` : ''}`,
       v.ultimoErro ? 'laranja' : '');
   }
@@ -161,6 +163,8 @@
   R.$('#aj-ia-on').onclick = () => setVoz('ia_ligada', !R.$('#aj-ia-on').classList.contains('on'));
   R.$('#aj-voz-id').onchange = (e) => setVoz('voz_id', e.target.value);
   R.$$('#aj-voz-freq button').forEach((b) => { b.onclick = () => setVoz('frequencia', b.dataset.v); });
+  R.$$('#aj-pers button').forEach((b) => { b.onclick = () => setVoz('personalidade', b.dataset.v).then(() => R.acao('testarVoz')); });
+  R.pintarPersonalidade = () => pintarVoz();
   R.$('#aj-voz-busca').onclick = () => procurarVoz(pintarVoz);
   R.$('#aj-voz-teste').onclick = () => R.acao('testarVoz').then(() => setTimeout(() => pintarVoz(), 4000));
   R.$('#aj-conversar').onclick = () => R.abrirConversa();

@@ -985,3 +985,24 @@ html, body, .cartao, .status { transition: background-color .3s, border-color .3
 @keyframes ed-sobe { from { opacity: 0; transform: translateY(10px) scale(.98); } }
 .ed-palco { position: relative; }
 .ed-gif { position: absolute; left: 8px; bottom: 6px; font-size: 10.5px; letter-spacing: .04em; color: #fff; background: rgba(0, 0, 0, .55); padding: 2px 6px; }
+
+/* ---------------- personalidade do RADEON (primeira vez: escolha com fundo fosco) */
+.pers-fundo { position: fixed; inset: 0; z-index: 1100; display: grid; place-items: center; background: rgba(5, 5, 6, .55);
+  backdrop-filter: blur(10px) saturate(.9); animation: fundo .25s; }
+.pers-fundo.saindo { animation: gateSai .22s var(--ease) forwards; }
+.pers-caixa { width: 640px; max-width: calc(100% - 40px); padding: 26px 28px 24px; text-align: center; animation: caixa .4s var(--ease); }
+.pers-caixa h3 { margin: 0 0 6px; font: 700 20px var(--f-tit); letter-spacing: 1px; text-transform: uppercase; }
+.pers-caixa > p { margin: 0 0 18px; font-size: 13px; }
+.pers-ops { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.pers-op { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 12px 16px; cursor: pointer;
+  background: var(--card2); color: var(--txt); border: 1px solid var(--borda); border-radius: 14px; font: inherit;
+  transition: transform .15s var(--ease), border-color .15s, box-shadow .15s; }
+.pers-op:hover, .pers-op:focus-visible { transform: translateY(-3px); border-color: var(--acc); outline: none;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--acc) 25%, transparent); }
+.pers-op.on { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 14%, var(--card2)); }
+.pers-op:disabled { cursor: default; }
+.pers-ic { font-size: 30px; line-height: 1; }
+.pers-op b { font: 700 15px var(--f-tit); letter-spacing: .5px; text-transform: uppercase; }
+.pers-desc { font-size: 12px; color: var(--mudo); line-height: 1.4; }
+.pers-ex { font-size: 12px; font-style: italic; color: var(--txt); opacity: .85; line-height: 1.4; margin-top: 2px; }
+@media (max-width: 620px) { .pers-ops { grid-template-columns: 1fr; } }

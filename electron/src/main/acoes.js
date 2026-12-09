@@ -119,7 +119,8 @@ function criarAcoes(ctx) {
     buscarVozes: (busca, idioma, pagina) => require('./voz').buscarVozesFish(busca, idioma, pagina),
     usarVoz: (v) => { ctx.voz.usarVoz(v); ctx.voz.calar(); return ctx.voz.info(); },
     setVoz: (k, v) => {
-      if (!['ligada', 'genero_voz', 'voz_id', 'frequencia', 'ia_ligada', 'fish_modelo'].includes(k)) throw new Error('ajuste desconhecido');
+      if (!['ligada', 'genero_voz', 'voz_id', 'frequencia', 'ia_ligada', 'fish_modelo', 'personalidade'].includes(k)) throw new Error('ajuste desconhecido');
+      if (k === 'personalidade') v = require('./personalidades').valida(v);
       ctx.voz.cfg[k] = v; ctx.voz.salvar();
       if (k === 'ligada' && !v) ctx.voz.calar();
       return ctx.voz.info();
@@ -130,7 +131,8 @@ function criarAcoes(ctx) {
       ctx.voz.cfg.ia_key = k; ctx.voz.cfg.ia_ligada = !!k; ctx.voz.salvar();
       return ctx.voz.info();
     },
-    testarVoz: () => { ctx.voz.calar(); const n = ctx.comp.nome; ctx.voz.falar(`Oi${n ? `, ${n}` : ''}! Essa é a minha voz. Bora trabalhar?`, true); return true; },
+    testarVoz: () => { ctx.voz.calar(); ctx.voz.falar(ctx.comp.f('teste_voz'), true); return true; },
+    personalidades: () => ({ escolhida: ctx.voz.cfg.personalidade || null, lista: require('./personalidades').lista() }),
     calar: () => { ctx.voz.calar(); return true; },
     vozAcabou: (gen) => { const fn = ctx.tocando.get(gen); if (fn) fn(); return true; },
     conversaAberta: (v) => { ctx.setConversaAberta(!!v); return true; },
