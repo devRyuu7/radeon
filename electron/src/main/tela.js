@@ -23,8 +23,27 @@ const novaSessao = () => crypto.randomBytes(12).toString('base64url');
 const vivo = (w) => w && !w.isDestroyed();
 const urlDaPagina = (arq) => require('url').pathToFileURL(path.join(PASTA_TELA, arq)).href;
 
-/** Ping HTTP ate uma URL: 3 amostras, mediana (ms) ou null. */
+/** Tempo de abrir uma conexao TCP (ms) ou null: ping do TURN proprio (coturn nao tem HTTP). */
+function pingTcp(host, porta, timeoutMs) {
+  return new Promise((ok) => {
+    const t0 = performance.now();
+    const sock = require('net').connect({ host, port: porta });
+    const fim = (v) => { clearTimeout(t); sock.destroy(); ok(v); };
+    const t = setTimeout(() => fim(null), timeoutMs);
+    sock.once('connect', () => fim(performance.now() - t0));
+    sock.once('error', () => fim(null));
+  });
+}
+
+/** Ping ate uma URL (http(s):// = pedido HTTP, tcp://host:porta = abrir conexao): 3 amostras, mediana (ms) ou null. */
 async function medirPing(url, amostras = 3, timeoutMs = 2500) {
+  const tcp = /^tcp:\/\/([A-Za-z0-9.-]{1,253}):(\d{1,5})$/.exec(String(url || ''));
+  if (tcp) {
+    const ts = [];
+    for (let i = 0; i < amostras; i++) { const v = await pingTcp(tcp[1], Number(tcp[2]), timeoutMs); if (v !== null) ts.push(v); }
+    const m = L.mediana(ts);
+    return m === null ? null : Math.round(m);
+  }
   if (!/^https?:\/\//i.test(String(url || ''))) return null;
   const ts = [];
   for (let i = 0; i < amostras; i++) {

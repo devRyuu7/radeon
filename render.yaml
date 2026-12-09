@@ -40,3 +40,7 @@ services:
         sync: false
       - key: CF_TURN_API_TOKEN       # API token dessa chave TURN - so aqui, nunca no app nem no GitHub
         sync: false
+      - key: TURN_PROPRIO_HOST       # coturn proprio (docs/TURN_ORACLE.md) - IP publico ou dominio
+        sync: false
+      - key: TURN_PROPRIO_SECRET     # static-auth-secret do coturn - so aqui, nunca no app nem no GitHub
+        sync: false

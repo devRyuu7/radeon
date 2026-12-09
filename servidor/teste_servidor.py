@@ -434,6 +434,27 @@ class Servidor(unittest.TestCase):
         self.req("PUT", "/api/v1/eu/presenca", {"status": "online", "atividade": {"tela": True, "tela_v": "2"}}, token=b)
         self.assertEqual(self.req("GET", "/api/v1/eu/amigos", token=a)[1]["amigos"][0]["tela_v"], 0)
 
+    def test_15c_tela_turn_proprio(self):
+        import base64, hmac
+        os.environ.pop("TURN_PROPRIO_HOST", None); os.environ.pop("TURN_PROPRIO_SECRET", None)
+        self.assertIsNone(self.serv._turn_proprio())
+        os.environ["TURN_PROPRIO_HOST"] = "turn.exemplo.com.br"
+        os.environ["TURN_PROPRIO_SECRET"] = "segredo-de-teste"
+        try:
+            r = self.serv._turn_proprio(agora=1000)
+            self.assertEqual(r["id"], "proprio")
+            self.assertEqual(r["ping_url"], "tcp://turn.exemplo.com.br:3478")
+            s = r["ice_servers"][0]
+            self.assertEqual(s["username"], "%d:radeon" % (1000 + self.serv.turn_proprio_ttl))
+            esperado = base64.b64encode(hmac.new(b"segredo-de-teste", s["username"].encode(), "sha1").digest()).decode()
+            self.assertEqual(s["credential"], esperado)
+            self.assertIn("turn:turn.exemplo.com.br:3478?transport=udp", s["urls"])
+            self.assertTrue(any(x["id"] == "proprio" for x in self.serv.ice_tela()["rotas"]))
+            os.environ["TURN_PROPRIO_HOST"] = "evil;rm -rf"
+            self.assertIsNone(self.serv._turn_proprio())
+        finally:
+            os.environ.pop("TURN_PROPRIO_HOST", None); os.environ.pop("TURN_PROPRIO_SECRET", None)
+
     def test_15b_tela_turn_cloudflare(self):
         a = self.conta("cf_a3d")
         chamadas, t = [], [1000.0]

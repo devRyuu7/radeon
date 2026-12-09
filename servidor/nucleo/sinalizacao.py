@@ -1,4 +1,6 @@
+import base64
 import collections
+import hmac
 import hashlib
 import json
 import os
@@ -23,6 +25,8 @@ ESPERA_MAX = 25.0
 # TURN da Cloudflare (Realtime): credenciais curtas geradas pelo servidor com CF_TURN_KEY_ID + CF_TURN_API_TOKEN
 CF_TURN_URL = "https://rtc.live.cloudflare.com/v1/turn/keys/{}/credentials/generate-ice-servers"
 CF_PING_URL = "https://speed.cloudflare.com/__down?bytes=0"    # anycast da Cloudflare, resposta vazia
+# TURN proprio (coturn com use-auth-secret): credencial que vence, gerada aqui com TURN_PROPRIO_SECRET
+RE_HOST_TURN = re.compile(r"^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)*[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
 RE_PORTA_53 = re.compile(r"^[a-z]+:(?:\[[^\]]*\]|[^:?\[]+):53(?:\?|$)")
 
 
@@ -319,8 +323,33 @@ class SinalizacaoMixin:
         with self._cf_cond:
             return self._cf_lista if self._cf_lista is not None and chave == self._cf_chave else None
 
+    # ---- TURN proprio (coturn) ----
+
+    turn_proprio_ttl = 12 * 3600   # validade da credencial do TURN proprio (s)
+
+    def _turn_proprio(self, agora=None):
+        """Rota do coturn proprio (TURN_PROPRIO_HOST + TURN_PROPRIO_SECRET) ou None.
+        Credencial no padrao "TURN REST API" do coturn: usuario = vencimento:radeon, senha = base64(HMAC-SHA1(segredo, usuario))."""
+        host = (os.environ.get("TURN_PROPRIO_HOST") or "").strip()
+        segredo = (os.environ.get("TURN_PROPRIO_SECRET") or "").strip()
+        if not host or not segredo:
+            return None
+        if not RE_HOST_TURN.fullmatch(host) or len(host) > 253:
+            sys.stderr.write("TURN_PROPRIO_HOST invalido; rota propria ignorada\n")
+            return None
+        nome = (os.environ.get("TURN_PROPRIO_NOME") or "São Paulo (próprio)").strip()[:60] or "São Paulo (próprio)"
+        vence = int(agora if agora is not None else time.time()) + int(self.turn_proprio_ttl)
+        usuario = f"{vence}:radeon"
+        senha = base64.b64encode(hmac.new(segredo.encode(), usuario.encode(), "sha1").digest()).decode()
+        return {"id": "proprio", "nome": nome, "ping_url": f"tcp://{host}:3478",
+                "ice_servers": [{"urls": [f"turn:{host}:3478?transport=udp", f"turn:{host}:3478?transport=tcp"],
+                                 "username": usuario, "credential": senha}]}
+
     def ice_tela(self):
         rotas = list(self._rotas_tela())
+        proprio = self._turn_proprio()
+        if proprio and not any(r["id"] == "proprio" for r in rotas):
+            rotas.append(proprio)
         cf = self._cf_ice()
         if cf and not any(r["id"] == "cloudflare" for r in rotas):
             rotas.append({"id": "cloudflare", "nome": "Cloudflare (relay)", "ping_url": CF_PING_URL,
