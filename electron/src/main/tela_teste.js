@@ -60,6 +60,24 @@ async function rodar(pasta, icone) {
     const base = { monitores: async () => monitores, logado: () => true, cfg: () => cfg, setCfg: (k, v) => { cfg[k] = v; }, icone,
       eu: () => 'quem_assiste', avisarChat: (titulo, texto) => avisosChat.push({ titulo, texto }),
       compor: process.env.RADEON_TELA_COMPOR === '1' };
+    // RADEON_TELA_ESCOLHA=N: pergunta no Aceitar e escolhe no painel a tela N (0 = todas); so com 2+ monitores
+    const escolha = process.env.RADEON_TELA_ESCOLHA;
+    if (escolha !== undefined) {
+      Object.assign(base, { modoPedidos: () => 'perguntar', perguntar: async () => true });
+      const vigia = setInterval(async () => {
+        const w = BrowserWindow.getAllWindows().find((x) => /quer ver sua tela/.test(x.getTitle()) && x.isVisible());
+        if (!w || vigia.feito) return;
+        vigia.feito = true;
+        clearInterval(vigia);
+        await espera(700);                                   // miniaturas carregando
+        try {
+          resultado.painelEscolha = await w.webContents.executeJavaScript("[...document.querySelectorAll('.esc-op b')].map((b) => b.textContent)");
+          fs.writeFileSync(path.join(saida, 'tela_escolher.png'), (await w.webContents.capturePage()).toPNG());
+          resultado.escolhaEm = Date.now();
+          await w.webContents.executeJavaScript(`document.dispatchEvent(new KeyboardEvent('keydown', { key: '${Number(escolha) || 0}' }))`);
+        } catch (e) { resultado.erroEscolha = e.message; }
+      }, 100);
+    }
     let tela, telaVer, quemVer;
     const servidor = process.env.RADEON_TELA_SERVIDOR;
     if (servidor) {
@@ -91,6 +109,7 @@ async function rodar(pasta, icone) {
     // espera conectar (ate 15 s) e mede por 10 s
     while (Date.now() - t0 < 15000 && !(esp.stats && esp.stats.fps)) await espera(250);
     resultado.conectouEmMs = esp.stats && esp.stats.fps ? Date.now() - t0 : null;
+    if (resultado.escolhaEm) resultado.depoisDeEscolherMs = esp.stats && esp.stats.fps ? Date.now() - resultado.escolhaEm : null;
     const amostras = [];
     await espera(2000);                                  // aquecimento (o encoder sobe a taxa)
     const envios = [];
@@ -118,9 +137,19 @@ async function rodar(pasta, icone) {
       esp.janela.webContents.sendInputEvent({ type: 'mouseMove', x: 300, y: 300 });     // mostra a barra com o HUD
       await espera(400);
       resultado.janelaAssistir = esp.janela.getContentBounds();     // deve estar na proporcao do video (sem preto sobrando)
+      resultado.botoesMonitoresVisiveis = await esp.janela.webContents.executeJavaScript("!document.getElementById('mons').hidden");
       resultado.videoFit = await esp.janela.webContents.executeJavaScript("getComputedStyle(document.getElementById('video')).objectFit");
       const img = await esp.janela.webContents.capturePage();
       fs.writeFileSync(path.join(saida, 'tela_teste.png'), img.toPNG());
+      if (process.env.RADEON_TELA_PEQUENA) {           // janela encolhida (responsivo)
+        const b = esp.janela.getContentBounds();
+        esp.janela.setContentBounds({ ...b, width: 600, height: 150 });
+        await espera(600);
+        resultado.janelaPequena = esp.janela.getContentBounds();
+        esp.janela.webContents.sendInputEvent({ type: 'mouseMove', x: 100, y: 60 });
+        await espera(300);
+        fs.writeFileSync(path.join(saida, 'tela_pequena.png'), (await esp.janela.webContents.capturePage()).toPNG());
+      }
       if (monitores.length > 1) {                       // zoom no monitor 2 (tecla "2") e print de novo
         resultado.botoesMonitores = await esp.janela.webContents.executeJavaScript(
           "[...document.querySelectorAll('#mons button')].map((b) => b.textContent)");

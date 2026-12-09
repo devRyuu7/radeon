@@ -7,8 +7,7 @@
   const L = window.TelaLogica;
   const T = window.radeonTela;
   const peers = new Map();          // sessao -> {pc, sender, qualidade, de, ice: [], timer}
-  let info = null, cap = null, capturando = null;
-  // cap = {lay, tracks (uma por monitor), out (trilha enviada), stream, composto, parar()}
+  let info = null;
 
   const pararTudo = (tracks) => tracks.forEach((t) => { try { t.stop(); } catch (_) { /* ok */ } });
 
@@ -94,46 +93,89 @@
     };
   }
 
-  /** Abre a captura de todos os monitores no teto de quem transmite. */
-  async function abrirCaptura() {
-    const lay = L.layoutComposto(info.monitores || [], L.qualidadeCaptura(info.teto));
-    if (!lay) throw new Error('nenhum monitor para capturar');
-    const tracks = [];
-    try {
-      for (const r of lay.monitores) {
-        // pede cada monitor ja no tamanho que ele ocupa no quadro (quem reduz e o capturador, nao o canvas)
-        const s = await navigator.mediaDevices.getUserMedia(L.restricoesCaptura(r.id, { largura: r.largura, altura: r.altura, fps: lay.fps }));
-        tracks.push(s.getVideoTracks()[0]);
-      }
-    } catch (e) { pararTudo(tracks); throw e; }
-    const composto = tracks.length > 1 || !!info.compor;
-    let out, pararOut;
-    if (composto) ({ track: out, parar: pararOut } = compor(tracks, lay));
-    else { out = tracks[0]; pararOut = () => {}; }
-    const c = { lay, tracks, out, stream: new MediaStream([out]), composto, parar: () => { pararOut(); pararTudo(tracks); } };
-    for (const t of [...tracks, out]) {
+  // ---------------- capturas
+  // fonte = 1 captura por monitor (getUserMedia). corte = o que um espectador ve: 'todas' (lado a lado) ou o id de UM monitor
+  // (quem transmite escolhe no Aceitar). Varios espectadores com a mesma escolha dividem o mesmo corte (um encoder so).
+  const fontes = new Map();       // id do monitor -> Promise<MediaStreamTrack>
+  const cortes = new Map();       // chave -> {p: Promise<cap>, ids: [ids dos monitores]}
+  let preaquecidoAte = 0;         // enquanto a pessoa decide (Aceitar), as capturas ficam abertas, prontas (nada e enviado)
+
+  const monitoresDe = (chave) => {
+    const ms = info.monitores || [];
+    return !chave || chave === 'todas' ? ms : ms.filter((m) => m.id === chave).slice(0, 1);
+  };
+
+  function fonte(id) {
+    const ja = fontes.get(id);
+    if (ja) return ja;
+    const m = (info.monitores || []).find((x) => x.id === id);
+    const p = (async () => {
+      if (!m) throw new Error('monitor não encontrado');
+      const lay = L.layoutComposto([m], L.qualidadeCaptura(info.teto));
+      const st = await navigator.mediaDevices.getUserMedia(L.restricoesCaptura(m.id, { largura: lay.largura, altura: lay.altura, fps: lay.fps }));
+      const t = st.getVideoTracks()[0];
       t.contentHint = 'motion';                          // prioriza FPS (cai a nitidez antes de cair o FPS)
-      t.addEventListener('ended', () => { if (cap === c) T.evento('capturaAcabou'); });
-    }
-    return c;
+      t.addEventListener('ended', () => { if (fontes.get(id) === p) { fontes.delete(id); T.evento('capturaAcabou'); } });
+      return t;
+    })();
+    fontes.set(id, p);
+    p.catch(() => { if (fontes.get(id) === p) fontes.delete(id); });
+    return p;
   }
 
-  async function garantirCaptura() {
-    if (cap && cap.out.readyState === 'live') return cap;
-    if (capturando) return capturando;
-    capturando = abrirCaptura().then((c) => { cap = c; return c; });
-    try { return await capturando; } finally { capturando = null; }
+  function corte(chave) {
+    const ja = cortes.get(chave);
+    if (ja) return ja.p;
+    const lay = L.layoutComposto(monitoresDe(chave), L.qualidadeCaptura(info.teto));
+    if (!lay) return Promise.reject(new Error('nenhum monitor para capturar'));
+    const ids = lay.monitores.map((r) => r.id);
+    const p = (async () => {
+      const brutas = await Promise.all(ids.map(fonte));
+      const tracks = brutas.map((t) => t.clone());
+      const composto = tracks.length > 1 || !!info.compor;
+      let out = tracks[0], pararOut = () => {};
+      if (composto) ({ track: out, parar: pararOut } = compor(tracks, lay));
+      out.contentHint = 'motion';
+      return { chave, lay, tracks, out, stream: new MediaStream([out]), composto, parar: () => { pararOut(); pararTudo(tracks); } };
+    })();
+    cortes.set(chave, { p, ids });
+    p.catch(() => { const x = cortes.get(chave); if (x && x.p === p) cortes.delete(chave); });
+    return p;
   }
 
-  const real = () => {
-    if (!cap) return null;
-    if (!cap.composto) { const s = cap.out.getSettings(); if (s.width) return { largura: s.width, altura: s.height }; }
-    return { largura: cap.lay.largura, altura: cap.lay.altura };
+  /** Fecha o que ninguem esta usando (corte sem espectador, monitor sem corte). Nao mexe durante o pre-aquecimento. */
+  function limpar() {
+    if (Date.now() < preaquecidoAte) return;
+    const usadas = new Set([...peers.values()].map((p) => p.chave));
+    for (const [k, x] of [...cortes]) if (!usadas.has(k)) { cortes.delete(k); x.p.then((c) => c.parar()).catch(() => {}); }
+    const ids = new Set([...cortes.values()].flatMap((x) => x.ids));
+    for (const [id, p] of [...fontes]) if (!ids.has(id)) { fontes.delete(id); p.then((t) => t.stop()).catch(() => {}); }
+  }
+
+  /** Chegou um pedido e a pessoa ainda vai decidir: abre a captura de cada monitor ja (o Aceitar fica instantaneo). */
+  function preaquecer() {
+    preaquecidoAte = Date.now() + 35000;
+    const ms = info.monitores || [];
+    for (const m of ms) fonte(m.id).catch(() => {});
+    if (ms.length === 1) corte('todas').catch(() => {});
+    setTimeout(limpar, 35500);
+  }
+
+  function fecharTudo() {
+    for (const x of cortes.values()) x.p.then((c) => c.parar()).catch(() => {});
+    for (const p of fontes.values()) p.then((t) => t.stop()).catch(() => {});
+    cortes.clear(); fontes.clear();
+  }
+
+  const real = (c) => {
+    if (!c) return null;
+    if (!c.composto) { const st = c.out.getSettings(); if (st.width) return { largura: st.width, altura: st.height }; }
+    return { largura: c.lay.largura, altura: c.lay.altura };
   };
 
   async function aplicarEnvio(p) {
-    if (!p.sender || !cap) return;
-    const env = L.parametrosEnvio(info.teto, p.qualidade, real(), { porPixels: cap.lay.monitores.length > 1 });
+    if (!p.sender || !p.cap) return;
+    const env = L.parametrosEnvio(info.teto, p.qualidade, real(p.cap), { porPixels: p.cap.lay.monitores.length > 1 });
     const params = p.sender.getParameters();
     try {
       await p.sender.setParameters(L.aplicarParametros(params, env));
@@ -145,40 +187,13 @@
     }
   }
 
-  /**
-   * Teto mudou nos ajustes, ou monitor entrou/saiu: remonta a captura. 1 monitor e so o teto mudou: applyConstraints
-   * (sem reabrir, igual antes). Mesmo layout: troca a trilha em cada conexao (replaceTrack, sem renegociar).
-   * Layout mudou (outro numero de monitores): manda oferta nova para cada espectador (ele precisa dos retangulos novos).
-   */
-  async function remontar({ monitoresMudaram = false } = {}) {
-    if (!cap || cap.out.readyState !== 'live') return;
-    const nova = L.layoutComposto(info.monitores || [], L.qualidadeCaptura(info.teto));
-    if (!nova) { T.evento('erroCaptura', { msg: 'nenhum monitor' }); return; }
-    if (!monitoresMudaram && !cap.composto && nova.monitores.length === 1) {
-      if (nova.largura !== cap.lay.largura || nova.altura !== cap.lay.altura || nova.fps !== cap.lay.fps) {
-        cap.lay = nova;
-        try { await cap.out.applyConstraints(L.restricoesAplicar(nova)); } catch (e) { console.warn('applyConstraints', e); }
-      }
-      for (const p of peers.values()) await aplicarEnvio(p);
-      return;
+  /** Teto mudou nos ajustes, ou monitor entrou/saiu: fecha as capturas e reconecta cada espectador (com a escolha dele). */
+  async function remontar() {
+    fecharTudo();
+    for (const [sessao, p] of [...peers]) {
+      aoPedido(sessao, p.de, { qualidade: p.qualidade, monitor: p.chave === 'todas' ? null : p.chave, v: p.v })
+        .catch((e) => console.warn('renegociar', e));
     }
-    const velho = cap;
-    let novo;
-    try { novo = await abrirCaptura(); } catch (e) {
-      T.evento('erroCaptura', { msg: `${e.name}: ${e.message}` });
-      return;
-    }
-    cap = novo;
-    const mesmoLayout = JSON.stringify(L.fracoesLayout(novo.lay)) === JSON.stringify(L.fracoesLayout(velho.lay));
-    if (mesmoLayout) {
-      for (const p of peers.values()) {
-        if (p.sender) await p.sender.replaceTrack(novo.out).catch((e) => console.warn('replaceTrack', e));
-        await aplicarEnvio(p);
-      }
-    } else {
-      for (const [sessao, p] of [...peers]) aoPedido(sessao, p.de, { qualidade: p.qualidade }).catch((e) => console.warn('renegociar', e));
-    }
-    velho.parar();
   }
 
   function fecharPeer(sessao, avisar) {
@@ -188,6 +203,7 @@
     clearTimeout(p.timer);
     try { p.pc.close(); } catch (_) { /* ok */ }
     if (avisar) T.evento('peerFechou', { sessao });
+    setTimeout(limpar, 50);
   }
 
   // ---------------- chat: quem transmite e o centro (repassa para todo mundo que assiste e para a janela de chat dele)
@@ -208,13 +224,22 @@
     if (texto) chatParaTodos({ de: '', dono: true, texto });
   });
 
+  /** Espera juntar os candidatos de rede (ate `ms`): vao dentro da oferta/resposta, sem varias mensagens depois. */
+  const esperarIce = (pc, ms) => new Promise((ok) => {
+    if (pc.iceGatheringState === 'complete') { ok(); return; }
+    const t = setTimeout(ok, ms);
+    pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); ok(); } });
+  });
+
   async function aoPedido(sessao, de, dados) {
     if (peers.has(sessao)) fecharPeer(sessao, false);
-    const p = { pc: null, sender: null, qualidade: L.nomeQualidade(dados && dados.qualidade), de, ice: [], timer: null };
+    const chave = dados && typeof dados.monitor === 'string' && dados.monitor ? dados.monitor : 'todas';
+    const p = { pc: null, sender: null, cap: null, chave, v: Number(dados && dados.v) || 0,
+      qualidade: L.nomeQualidade(dados && dados.qualidade), de, ice: [], timer: null, ofertou: false, saindo: [], flush: null };
     peers.set(sessao, p);
     let c;
     try {
-      c = await garantirCaptura();
+      c = await corte(chave);
     } catch (e) {
       peers.delete(sessao);
       T.enviar(sessao, 'recusa', { motivo: 'erro' });
@@ -222,6 +247,9 @@
       return;
     }
     if (peers.get(sessao) !== p) return;                 // fechou enquanto a captura abria
+    p.cap = c;
+    preaquecidoAte = 0;
+    setTimeout(limpar, 50);                               // fecha os monitores que essa pessoa nao vai ver
     const pc = new RTCPeerConnection({ iceServers: info.iceServers || [], bundlePolicy: 'max-bundle' });
     p.pc = pc;
     const tr = pc.addTransceiver(c.out, { direction: 'sendonly', streams: [c.stream] });
@@ -244,7 +272,13 @@
       p.chatT = pode;
       chatParaTodos({ de: p.de, dono: false, texto });
     };
-    pc.onicecandidate = (ev) => { if (ev.candidate) T.enviar(sessao, 'ice', { candidate: ev.candidate.toJSON() }); };
+    // candidatos que chegam depois da oferta: juntos a cada 80 ms numa mensagem so (quem assiste v3 entende a lista)
+    pc.onicecandidate = (ev) => {
+      if (!ev.candidate || !p.ofertou) return;               // antes da oferta: ja vao dentro dela
+      if (p.v < 3) { T.enviar(sessao, 'ice', { candidate: ev.candidate.toJSON() }); return; }
+      p.saindo.push(ev.candidate.toJSON());
+      if (!p.flush) p.flush = setTimeout(() => { p.flush = null; T.enviar(sessao, 'ice', { candidates: p.saindo.splice(0) }); }, 80);
+    };
     pc.onconnectionstatechange = () => {
       const st = pc.connectionState;
       if (st === 'connected') { clearTimeout(p.timer); aplicarEnvio(p); }
@@ -253,13 +287,16 @@
     p.timer = setTimeout(() => { if (pc.connectionState !== 'connected') fecharPeer(sessao, true); }, 30000);
     const oferta = await pc.createOffer();
     await pc.setLocalDescription(oferta);
-    await aplicarEnvio(p);
+    await Promise.all([aplicarEnvio(p), esperarIce(pc, 350)]);
+    if (peers.get(sessao) !== p) return;
+    p.ofertou = true;
     // layout = retangulos de cada monitor no quadro (fracoes), para quem assiste poder dar zoom num monitor
-    T.enviar(sessao, 'oferta', { type: 'offer', sdp: pc.localDescription.sdp, teto: info.teto, layout: L.fracoesLayout(c.lay) });
+    T.enviar(sessao, 'oferta', { type: 'offer', sdp: pc.localDescription.sdp, teto: info.teto, layout: L.fracoesLayout(c.lay), v: 3 });
   }
 
   async function aoSinal(m) {
     const { sessao, tipo, dados } = m;
+    if (tipo === 'preaquecer') { preaquecer(); return undefined; }
     if (tipo === 'pedido') return aoPedido(sessao, m.de, dados);
     const p = peers.get(sessao);
     if (!p || !p.pc) return;
@@ -267,9 +304,12 @@
       const inicio = Math.round(L.qualidade(p.qualidade).kbps * 0.6);      // comeca perto da taxa boa, nao em 300 kbps
       await p.pc.setRemoteDescription({ type: 'answer', sdp: L.sdpTaxaInicial(String(dados.sdp), inicio) });
       for (const c of p.ice.splice(0)) await p.pc.addIceCandidate(c).catch(() => {});
-    } else if (tipo === 'ice' && dados && dados.candidate) {
-      if (p.pc.remoteDescription) await p.pc.addIceCandidate(dados.candidate).catch(() => {});
-      else p.ice.push(dados.candidate);
+    } else if (tipo === 'ice' && dados) {
+      const lista = Array.isArray(dados.candidates) ? dados.candidates.slice(0, 40) : dados.candidate ? [dados.candidate] : [];
+      for (const cand of lista) {
+        if (p.pc.remoteDescription) await p.pc.addIceCandidate(cand).catch(() => {});
+        else p.ice.push(cand);
+      }
     } else if (tipo === 'qualidade' && dados) {
       p.qualidade = L.nomeQualidade(dados.qualidade);
       await aplicarEnvio(p);
@@ -284,7 +324,8 @@
     try {
       const r = L.resumirStats(await p.sender.getStats(), ant);
       ant = r;
-      const rr = real() || {};
+      const cap = p.cap;
+      const rr = real(cap) || {};
       const c = cap && !cap.composto ? cap.out.getSettings() : {};
       T.evento('stats', { ...r, captura: { largura: rr.largura || 0, altura: rr.altura || 0, fps: c.frameRate || (cap ? cap.lay.fps : 0),
         monitores: cap ? cap.lay.monitores.length : 0, composto: !!(cap && cap.composto) }, envio: p.sender.getParameters().encodings });
@@ -295,7 +336,7 @@
     info = await T.info();
     T.onSinal((m) => { aoSinal(m).catch((e) => console.warn('sinal', m.tipo, e)); });
     T.onTeto((teto) => { info.teto = L.nomeQualidade(teto); remontar().catch((e) => console.warn('teto', e)); });
-    T.onMonitores((ms) => { info.monitores = Array.isArray(ms) ? ms : []; remontar({ monitoresMudaram: true }).catch((e) => console.warn('monitores', e)); });
+    T.onMonitores((ms) => { info.monitores = Array.isArray(ms) ? ms : []; remontar().catch((e) => console.warn('monitores', e)); });
     T.evento('pronto');
   })();
 })();

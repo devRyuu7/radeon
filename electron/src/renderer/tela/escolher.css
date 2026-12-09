@@ -1,0 +1,29 @@
+/* Painel "qual tela mostrar?" (quem transmite, ao aceitar um pedido com 2+ monitores). */
+body.escolher { background: var(--bg); display: flex; flex-direction: column; overflow: hidden; }
+.esc-cab { display: flex; align-items: center; gap: 12px; padding: 14px 16px 10px; border-bottom: 1px solid var(--linha); }
+.esc-cab div { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.esc-cab b { font: 700 14px var(--f-tit); letter-spacing: .5px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.esc-cab b em { font-style: normal; color: var(--acc-claro); }
+.esc-cab small { color: var(--mudo); font-size: 12px; }
+.esc-lista { flex: 1; display: flex; gap: 12px; padding: 14px 16px; overflow-x: auto; align-items: stretch; }
+.esc-op { position: relative; flex: 1 1 0; min-width: 180px; max-width: 260px; display: flex; flex-direction: column; gap: 8px; padding: 8px;
+  background: var(--card); border: 1px solid var(--linha); cursor: pointer; color: var(--txt); text-align: left;
+  transition: border-color .2s, transform .2s var(--ease, ease), background .2s; animation: esc-entra .35s both; }
+.esc-op:nth-child(2) { animation-delay: .05s; } .esc-op:nth-child(3) { animation-delay: .1s; } .esc-op:nth-child(4) { animation-delay: .15s; }
+@keyframes esc-entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.esc-op:hover { border-color: var(--acc); background: var(--acc-fundo); transform: translateY(-2px); }
+.esc-foto { aspect-ratio: 16 / 9; background: #000 center / contain no-repeat; display: grid; place-items: center; color: var(--apagado);
+  font: 700 26px var(--f-tit); }
+.esc-op b { font: 700 12px var(--f-tit); letter-spacing: 1px; text-transform: uppercase; }
+.esc-op small { color: var(--mudo); font-size: 11px; }
+.esc-op.todas .esc-foto { display: flex; gap: 3px; padding: 0; background: #000; }
+.esc-op.todas .esc-foto span { flex: 1; height: 100%; background: #111 center / contain no-repeat; }
+/* cantinhos em L quando passa o mouse (mesmo efeito do painel) */
+.esc-op::before { content: ""; position: absolute; inset: -5px; pointer-events: none; opacity: 0; transition: opacity .2s, inset .3s;
+  background: linear-gradient(#fff, #fff) left top / 9px 1.5px no-repeat, linear-gradient(#fff, #fff) left top / 1.5px 9px no-repeat,
+    linear-gradient(#fff, #fff) right top / 9px 1.5px no-repeat, linear-gradient(#fff, #fff) right top / 1.5px 9px no-repeat,
+    linear-gradient(#fff, #fff) left bottom / 9px 1.5px no-repeat, linear-gradient(#fff, #fff) left bottom / 1.5px 9px no-repeat,
+    linear-gradient(#fff, #fff) right bottom / 9px 1.5px no-repeat, linear-gradient(#fff, #fff) right bottom / 1.5px 9px no-repeat; }
+.esc-op:hover::before { opacity: 1; inset: -3px; }
+.esc-tempo { display: block; height: 3px; background: var(--acc); transform-origin: left; animation: esc-tempo linear forwards; }
+@keyframes esc-tempo { from { transform: scaleX(1); } to { transform: scaleX(0); } }

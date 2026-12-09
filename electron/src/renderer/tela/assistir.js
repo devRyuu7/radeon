@@ -34,7 +34,7 @@
     fecharPc();
     acabou = false;
     estado('Esperando aceitar…', `Pedimos para ver a tela de ${info.nome}. Assim que aceitar, a tela aparece.`, { giro: true });
-    T.enviar('pedido', { qualidade, v: 2 });
+    T.enviar('pedido', { qualidade, v: 3 });
     clearTimeout(timerResp);
     timerResp = setTimeout(() => {
       if (!pc) estado('Sem resposta', `${info.nome} não respondeu ao pedido. O RADEON dele pode estar fechado ou sem internet.`, { botao: true });
@@ -52,9 +52,18 @@
     const este = pc;
     pc.ontrack = (ev) => {
       try { ev.receiver.jitterBufferTarget = 0; } catch (_) { /* nem todo Chromium tem */ }
+      try { ev.receiver.playoutDelayHint = 0; } catch (_) { /* idem: mostra o quadro assim que chega */ }
       $('#video').srcObject = ev.streams && ev.streams[0] ? ev.streams[0] : new MediaStream([ev.track]);
     };
-    pc.onicecandidate = (ev) => { if (ev.candidate) T.enviar('ice', { candidate: ev.candidate.toJSON() }); };
+    // candidatos depois da resposta: juntos a cada 80 ms (quem transmite v3 entende a lista); antes: vao dentro da resposta
+    const v3 = Number(dados.v) >= 3;
+    let respondeu = false, saindo = [], flush = null;
+    pc.onicecandidate = (ev) => {
+      if (!ev.candidate || !respondeu || pc !== este) return;
+      if (!v3) { T.enviar('ice', { candidate: ev.candidate.toJSON() }); return; }
+      saindo.push(ev.candidate.toJSON());
+      if (!flush) flush = setTimeout(() => { flush = null; T.enviar('ice', { candidates: saindo.splice(0) }); }, 80);
+    };
     pc.ondatachannel = (ev) => { if (pc === este && ev.channel.label === 'chat') ligarChat(ev.channel); };
     pc.onconnectionstatechange = () => {
       if (pc !== este) return;
@@ -64,19 +73,29 @@
       else if (st === 'disconnected') estado('Reconectando…', 'A internet oscilou.', { giro: true });
     };
     await pc.setRemoteDescription({ type: 'offer', sdp: String(dados.sdp || '') });
+    for (const c of iceFila.splice(0)) await pc.addIceCandidate(c).catch(() => {});      // ja testa as rotas enquanto responde
     const resp = await pc.createAnswer();
     await pc.setLocalDescription(resp);
+    await new Promise((ok) => {            // junta os candidatos (ate 300 ms) dentro da resposta: menos idas e voltas
+      if (pc.iceGatheringState === 'complete') { ok(); return; }
+      const t = setTimeout(ok, 300);
+      pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); ok(); } });
+    });
+    if (pc !== este) return;
+    respondeu = true;
     T.enviar('resposta', { type: 'answer', sdp: pc.localDescription.sdp });
-    for (const c of iceFila.splice(0)) await pc.addIceCandidate(c).catch(() => {});
   }
 
   async function aoSinal(m) {
     const { tipo, dados } = m;
     if (acabou && tipo !== 'oferta') return;
     if (tipo === 'oferta' && dados) await aoOferta(dados);
-    else if (tipo === 'ice' && dados && dados.candidate) {
-      if (pc && pc.remoteDescription) await pc.addIceCandidate(dados.candidate).catch(() => {});
-      else iceFila.push(dados.candidate);
+    else if (tipo === 'ice' && dados) {
+      const lista = Array.isArray(dados.candidates) ? dados.candidates.slice(0, 40) : dados.candidate ? [dados.candidate] : [];
+      for (const c of lista) {
+        if (pc && pc.remoteDescription) await pc.addIceCandidate(c).catch(() => {});
+        else iceFila.push(c);
+      }
     } else if (tipo === 'recusa') {
       clearTimeout(timerResp); fecharPc(); acabou = true;
       estado('Não deu pra assistir', L.MOTIVOS[(dados && dados.motivo) || ''] || 'A transmissão foi recusada.', { botao: true });
@@ -211,10 +230,14 @@
     const v = $('#video');
     if (!v.videoWidth || !v.videoHeight) return;
     T.evento('proporcao', { largura: v.videoWidth, altura: v.videoHeight, monitor: monitorVer >= 0 ? monitores[monitorVer] : null,
-      extra: chatAberto ? 300 : 0 });          // a lateral do chat fica fora da proporcao do video
+      extra: chatAberto ? chatLargura() : 0 });          // a lateral do chat fica fora da proporcao do video
   }
+  // largura do chat: a mesma regra do CSS (janela estreita = chat mais fino)
+  const chatLargura = () => (window.innerWidth < 900 ? 240 : 300);
   $('#video').addEventListener('loadedmetadata', avisarProporcao);
-  $('#video').addEventListener('resize', avisarProporcao);         // a resolucao mudou (internet apertou, outro layout)
+  $('#video').addEventListener('resize', avisarProporcao);
+  let rsz = null;
+  window.addEventListener('resize', () => { clearTimeout(rsz); rsz = setTimeout(avisarProporcao, 150); });   // cruzou 900 px: chat muda de largura         // a resolucao mudou (internet apertou, outro layout)
   function pintarPreencher() {
     $('#video').style.objectFit = preencher ? 'cover' : 'contain';
     const b = $('#preencher');

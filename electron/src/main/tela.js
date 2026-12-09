@@ -16,6 +16,7 @@ const PARTICAO = 'radeon-tela';
 const ESPERA_S = 20;              // long-poll
 const ICE_CACHE_MS = 5 * 60 * 1000;
 const MAX_DADOS = 60 * 1024;
+const ESCOLHA_SEG = 30;          // painel "qual tela mostrar?": some sozinho (= sem resposta)
 const CAPTURA = ['display-capture', 'media'];      // o Electron pede captura de tela como 'display-capture'
 
 const novaSessao = () => crypto.randomBytes(12).toString('base64url');
@@ -81,6 +82,8 @@ function criarTela(d) {
 
   const ehTx = (wc) => !!(wc && vivo(tx.janela) && wc.id === tx.janela.webContents.id);
   const ehChat = (wc) => !!(wc && vivo(chat.janela) && wc.id === chat.janela.webContents.id);
+  const escolhas = new Map();       // webContents.id -> {janela, de, monitores, fim(v)}  (painel "qual tela mostrar?")
+  const telaDe = new Map();         // sessao -> 'todas' | id do monitor que essa pessoa pode ver
 
   function janelaTela(arq, opts) {
     const w = new BrowserWindow({
@@ -191,13 +194,43 @@ function criarTela(d) {
   const EVENTOS_TELA = ['display-added', 'display-removed', 'display-metrics-changed'];
   try { for (const ev of EVENTOS_TELA) screen.on(ev, aoMudarMonitores); } catch (_) { /* sem screen (teste) */ }
 
+  /**
+   * Painel "qual tela mostrar?" (2+ monitores): miniatura de cada monitor + "Todas" + Recusar.
+   * Resolve com 'todas' | id do monitor | false (recusou/fechou) | null (sem resposta em ESCOLHA_SEG).
+   */
+  function escolherTela(de, monitores) {
+    return new Promise((ok) => {
+      const area = screen.getPrimaryDisplay().workArea;
+      const larg = Math.min(area.width - 40, 120 + 236 * (monitores.length + 1));
+      const w = janelaTela('escolher.html', { width: larg, height: 330, x: area.x + area.width - larg - 20, y: area.y + area.height - 350,
+        resizable: false, minimizable: false, maximizable: false, alwaysOnTop: true, show: false, skipTaskbar: false,
+        title: `@${de} quer ver sua tela — RADEON` });
+      const id = w.webContents.id;
+      let feito = false;
+      const fim = (v) => {
+        if (feito) return;
+        feito = true;
+        clearTimeout(t);
+        escolhas.delete(id);
+        if (vivo(w)) w.destroy();
+        ok(v);
+      };
+      const t = setTimeout(() => fim(null), ESCOLHA_SEG * 1000);
+      escolhas.set(id, { janela: w, de, monitores, fim });
+      w.once('ready-to-show', () => { if (vivo(w)) { w.showInactive(); w.setAlwaysOnTop(true, 'screen-saver'); } });
+      w.on('closed', () => fim(false));
+    });
+  }
+
   const pendentes = new Set();          // sessoes esperando a pessoa aceitar/recusar
   async function aoPedido(s, novo) {
     let amigo = false;
     try { amigo = (await d.amigos()).some((x) => x.usuario === s.de); } catch (_) { amigo = false; }
     const qualidade = L.nomeQualidade(s.dados && s.dados.qualidade);
-    if (!novo && transmitindo.get(s.sessao) === s.de) {      // pediu de novo (reconectar): reinicia so essa conexao
-      paraTx({ sessao: s.sessao, de: s.de, tipo: 'pedido', dados: { qualidade } });
+    const v = Number(s.dados && s.dados.v) || 0;
+    const dadosTx = (sessao) => { const k = telaDe.get(sessao) || 'todas'; return { qualidade, v, monitor: k === 'todas' ? null : k }; };
+    if (!novo && transmitindo.get(s.sessao) === s.de) {      // pediu de novo (reconectar): reinicia so essa conexao (mesma tela)
+      paraTx({ sessao: s.sessao, de: s.de, tipo: 'pedido', dados: dadosTx(s.sessao) });
       return;
     }
     let monitores = null;
@@ -221,8 +254,15 @@ function criarTela(d) {
       // (nada sai do PC antes do Aceitar: a imagem so e enviada quando o pedido chega na janela)
       iceInfo().catch(() => {});
       garantirTx(monitores);
+      paraTx({ sessao: '', de: '', tipo: 'preaquecer', dados: null });     // captura aberta (local) enquanto decide
       let sim = false;
-      try { sim = await d.perguntar(s.de); } catch (_) { sim = false; } finally { pendentes.delete(s.sessao); }
+      try {
+        if (monitores.length > 1) {          // 2+ monitores: painel com a miniatura de cada um (so a escolhida aparece)
+          const r = await escolherTela(s.de, monitores);
+          sim = r === null ? null : r !== false;
+          if (sim) telaDe.set(s.sessao, r);
+        } else sim = await d.perguntar(s.de);
+      } catch (_) { sim = false; } finally { pendentes.delete(s.sessao); }
       if (sim !== true) {
         log(`tela: pedido de @${s.de} ${sim === null ? 'sem resposta' : 'recusado por você'}.`);
         enviarSinal('transmissor', s.de, s.sessao, 'recusa', { motivo: sim === null ? 'sem_resposta' : 'negou' });
@@ -233,12 +273,12 @@ function criarTela(d) {
     }
     transmitindo.set(s.sessao, s.de);
     garantirTx(monitores);
-    log(`tela: @${s.de} começou a assistir (${qualidade}, ${monitores.length} monitor${monitores.length > 1 ? 'es' : ''}).`);
-    if (d.avisar) {
-      d.avisar(`@${s.de} está vendo sua tela`, `A tela inteira aparece${monitores.length > 1 ? ` (os ${monitores.length} monitores)` : ''}. `
-        + 'Clique em ● AO VIVO no topo do RADEON para abrir o chat ou parar.');
-    }
-    paraTx({ sessao: s.sessao, de: s.de, tipo: 'pedido', dados: { qualidade } });
+    const k = telaDe.get(s.sessao) || 'todas';
+    const iTela = monitores.findIndex((m) => m.id === k);
+    const oque = k !== 'todas' && iTela >= 0 ? `só a tela ${iTela + 1}` : monitores.length > 1 ? `os ${monitores.length} monitores` : 'a tela inteira';
+    log(`tela: @${s.de} começou a assistir (${qualidade}, ${oque}).`);
+    if (d.avisar) d.avisar(`@${s.de} está vendo sua tela`, `Aparece ${oque}. Clique em ● AO VIVO no topo do RADEON para abrir o chat ou parar.`);
+    paraTx({ sessao: s.sessao, de: s.de, tipo: 'pedido', dados: dadosTx(s.sessao) });
   }
 
   function garantirTx(monitores) {
@@ -321,6 +361,8 @@ function criarTela(d) {
     const url = ev.senderFrame ? ev.senderFrame.url : '';
     if (ehTx(wc) && url === urlDaPagina('transmissor.html')) return { papel: 'transmissor' };
     if (ehChat(wc) && url === urlDaPagina('chat.html')) return { papel: 'chat' };
+    const esc = escolhas.get(wc.id);
+    if (esc && url === urlDaPagina('escolher.html')) return { papel: 'escolha', esc };
     const e = espectadores.get(wc.id);
     if (e && url === urlDaPagina('assistir.html')) return { papel: 'espectador', e };
     return null;
@@ -328,6 +370,16 @@ function criarTela(d) {
   const dadosOk = (x) => x === null || x === undefined || (typeof x === 'object' && !Array.isArray(x) && JSON.stringify(x).length <= MAX_DADOS);
 
   async function ipcInfo(q) {
+    if (q.papel === 'escolha') {
+      // miniaturas de cada monitor (so aparecem aqui, no PC de quem transmite)
+      let fotos = new Map();
+      try {
+        const fs = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 384, height: 216 }, fetchWindowIcons: false });
+        fotos = new Map(fs.map((f) => [f.id, f.thumbnail && !f.thumbnail.isEmpty() ? f.thumbnail.toDataURL() : '']));
+      } catch (_) { /* sem miniatura */ }
+      return { papel: 'escolha', de: q.esc.de, seg: ESCOLHA_SEG, monitores: q.esc.monitores.map((m, i) => ({ id: m.id, nome: m.nome || `Tela ${i + 1}`,
+        largura: m.largura, altura: m.altura, foto: fotos.get(m.id) || '' })) };
+    }
     let ice = { iceServers: [] };
     try { ice = await iceInfo(); } catch (err) { log('tela: sem lista de servidores ICE:', err.message); ice = { iceServers: L.montarIce({ ice_servers: [{ urls: ['stun:stun.l.google.com:19302'] }] }) }; }
     if (q.papel === 'chat') return { papel: 'chat', hist: chat.hist, espectadores: [...new Set(transmitindo.values())], aoVivo: vivo(tx.janela) };
@@ -367,6 +419,12 @@ function criarTela(d) {
   }
 
   async function ipcEvento(q, nome, dados) {
+    if (q.papel === 'escolha') {
+      const m = dados && dados.monitor;
+      if (nome === 'escolha' && (m === 'todas' || q.esc.monitores.some((x) => x.id === m))) q.esc.fim(m);
+      else if (nome === 'recusar') q.esc.fim(false);
+      return true;
+    }
     if (q.papel === 'chat') {
       if (nome === 'parar') pararTransmissao('parou');
       return true;
@@ -407,10 +465,18 @@ function criarTela(d) {
       const r = L.proporcaoVisivel(dados.largura, dados.altura, dados.monitor && L.validarLayout([dados.monitor])[0]);
       const extra = Math.max(0, Math.min(600, Math.round(Number(dados.extra) || 0)));   // lateral do chat (fora do video)
       if (!r || (r === q.e.proporcao && extra === q.e.extra)) return true;
+      const mudouVideo = r !== q.e.proporcao;
       q.e.proporcao = r; q.e.extra = extra;
       const atual = w.getContentBounds();                           // antes do setAspectRatio (ele ja mexe no tamanho)
       w.setAspectRatio(r, { width: extra, height: 0 });               // redimensionar na mao continua na proporcao
-      if (!w.isFullScreen() && !w.isMaximized()) {
+      // minimo: o video nunca fica menor que 420 px de largura nem 150 de altura (duas telas = bem largo e baixo)
+      const minV = Math.max(360, Math.round(150 * r));
+      w.setMinimumSize(minV + extra, Math.min(400, Math.max(150, Math.round(minV / r))));
+      if (!w.isFullScreen() && !w.isMaximized() && !mudouVideo) {
+        // so a lateral do chat mudou de largura (janela estreita): o video fica do mesmo tamanho, nada de pular
+        const videoW = Math.max(1, atual.width - (q.e.extraAntes || 0));
+        w.setContentBounds({ ...atual, width: videoW + extra, height: Math.round(videoW / r) });
+      } else if (!w.isFullScreen() && !w.isMaximized()) {
         // a proporcao vale para a area do video (sem a barra do Windows e sem a lateral do chat)
         const area = screen.getDisplayMatching(w.getBounds()).workArea;
         const b = L.tamanhoJanela(r, { ...atual, width: atual.width - (q.e.extraAntes || 0) },
@@ -462,6 +528,7 @@ function criarTela(d) {
     // mudou a qualidade nos ajustes com gente assistindo: a janela que transmite reajusta
     const teto = L.nomeQualidade(d.cfg().tela_qualidade);
     if (teto !== infoTeto) { infoTeto = teto; if (vivo(tx.janela) && tx.pronto) tx.janela.webContents.send('tela:teto', teto); }
+    for (const k of [...telaDe.keys()]) if (!transmitindo.has(k) && !pendentes.has(k)) telaDe.delete(k);
     if (precisaBomba() && !bomba.rodando) rodarBomba();
     // rotas/ICE sempre quentes: assistir ou aceitar nao espera medir ping (3 amostras por rota)
     if (!iceProm && (!iceCache || Date.now() - iceCache.em > ICE_CACHE_MS - 30000)) iceInfo(true).catch(() => {});
