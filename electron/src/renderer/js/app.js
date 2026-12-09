@@ -129,9 +129,16 @@
     const fx = document.createElement('div');
     fx.className = 'mira mira-fx';
     fx.innerHTML = '<i></i><i></i><i></i><i></i>';
-    Object.assign(fx.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    // segue o botao enquanto aparece (ex.: o de ocultar o menu anda junto com a barra)
+    const ate = performance.now() + 700;
+    const seguir = () => {
+      const q = el.isConnected ? el.getBoundingClientRect() : r;
+      Object.assign(fx.style, { left: `${q.left}px`, top: `${q.top}px`, width: `${q.width}px`, height: `${q.height}px` });
+      if (performance.now() < ate && fx.isConnected) requestAnimationFrame(seguir);
+    };
     document.body.appendChild(fx);
-    setTimeout(() => fx.remove(), 700);
+    seguir();
+    setTimeout(() => fx.remove(), 700);          // some mesmo se a janela estiver escondida (sem quadros de animacao)
   }, true);
 
   // ---------------- atalhos
