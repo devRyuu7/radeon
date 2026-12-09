@@ -6,7 +6,7 @@ const { Api, Conta, descreverAtividade } = require('./conta');
 const ADMIN_USUARIO = (process.env.RADEON_ADMIN_USUARIO || 'yRyuu3D').trim().toLowerCase();
 
 const STATS_MS = 5 * 60 * 1000;
-const PRESENCA_MS = 30 * 1000;
+const PRESENCA_MS = 10 * 1000;     // amigos veem logo quem abriu a tela (era 30 s)
 const ENTRADA_MS = 20 * 1000;
 const AUSENTE_APOS = 5 * 60;
 
@@ -180,7 +180,7 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
   // ---------------- loops
   const loops = [];
   function iniciar() {
-    loops.push(setTimeout(() => { enviarStats(); presenca(); }, 6000));
+    loops.push(setTimeout(() => { enviarStats(); presenca(); }, 1500));
     loops.push(setInterval(enviarStats, STATS_MS));
     loops.push(setInterval(presenca, PRESENCA_MS));
     loops.push(setInterval(entrada, ENTRADA_MS));

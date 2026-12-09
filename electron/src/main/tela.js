@@ -215,14 +215,19 @@ function criarTela(d) {
     if ((d.modoPedidos ? d.modoPedidos() : 'aprovar') !== 'aprovar' && d.perguntar) {
       if (pendentes.has(s.sessao)) return;              // o mesmo pedido de novo enquanto espera a resposta
       pendentes.add(s.sessao);
+      // enquanto a pessoa decide, ja prepara a janela que transmite e as rotas: aceitou, a tela aparece logo
+      // (nada sai do PC antes do Aceitar: a imagem so e enviada quando o pedido chega na janela)
+      iceInfo().catch(() => {});
+      garantirTx(monitores);
       let sim = false;
       try { sim = await d.perguntar(s.de); } catch (_) { sim = false; } finally { pendentes.delete(s.sessao); }
       if (sim !== true) {
         log(`tela: pedido de @${s.de} ${sim === null ? 'sem resposta' : 'recusado por você'}.`);
         enviarSinal('transmissor', s.de, s.sessao, 'recusa', { motivo: sim === null ? 'sem_resposta' : 'negou' });
+        talvezFecharTx();
         return;
       }
-      if (transmitindo.size >= L.MAX_ESPECTADORES) { enviarSinal('transmissor', s.de, s.sessao, 'recusa', { motivo: 'cheio' }); return; }
+      if (transmitindo.size >= L.MAX_ESPECTADORES) { enviarSinal('transmissor', s.de, s.sessao, 'recusa', { motivo: 'cheio' }); talvezFecharTx(); return; }
     }
     transmitindo.set(s.sessao, s.de);
     garantirTx(monitores);
@@ -406,6 +411,8 @@ function criarTela(d) {
     const teto = L.nomeQualidade(d.cfg().tela_qualidade);
     if (teto !== infoTeto) { infoTeto = teto; if (vivo(tx.janela) && tx.pronto) tx.janela.webContents.send('tela:teto', teto); }
     if (precisaBomba() && !bomba.rodando) rodarBomba();
+    // rotas/ICE sempre quentes: assistir ou aceitar nao espera medir ping (3 amostras por rota)
+    if (!iceProm && (!iceCache || Date.now() - iceCache.em > ICE_CACHE_MS - 30000)) iceInfo(true).catch(() => {});
   }
   const loop = setInterval(tick, 1000);
 

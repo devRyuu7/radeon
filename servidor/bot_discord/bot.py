@@ -3,9 +3,10 @@ mensagem fixa atualizada sozinha num canal e anuncios de quem subiu no ranking.
 
 Fluxo de um clique (interacao tipo 3):
   1. o Discord manda POST /api/v1/discord/interacoes assinado (Ed25519) -> conferimos a assinatura;
-  2. respondemos NA HORA com tipo 7 (UPDATE_MESSAGE): botoes com a aba nova destacada + "carregando";
-  3. numa fila em segundo plano, desenhamos o PNG e editamos a mensagem original
-     (PATCH /webhooks/{app}/{token}/messages/@original, multipart com o anexo novo).
+  2. o texto (embed) de todas as abas fica pronto em memoria (o ciclo de 2 min renova): respondemos NA HORA
+     com tipo 7 (UPDATE_MESSAGE) ja com o texto novo, sem tocar no banco;
+  3. se o texto ainda nao estava pronto, respondemos tipo 6 e editamos a mensagem logo depois
+     (PATCH /webhooks/{app}/{token}/messages/@original). Sem imagem: nada de anexo acumulando.
   Assim a resposta sai bem dentro dos 3 s que o Discord da, mesmo com o banco lento.
 """
 import datetime as dt
@@ -30,6 +31,7 @@ TOP_AVISO = 10               # so anuncia quem esta no top 10
 MAX_AVISOS = 5               # por ciclo (o resto vira "e mais N")
 ESPERA_AVISO = 3600          # a mesma pessoa na mesma aba: no maximo 1 anuncio por hora
 CACHE_SEG = 45
+CACHE_TXT_SEG = 150          # o ciclo (2 min) renova antes de vencer
 ARQUIVO = "ranking.png"
 BRT = dt.timezone(dt.timedelta(hours=-3))       # Brasilia (sem horario de verao desde 2019)
 FLAG_EFEMERA = 64
@@ -112,6 +114,57 @@ def frase_subida(s, nome):
     return f"📈 {quem} subiu para **{s['para']}º** no **{aba}** (era {s['de']}º)"
 
 
+MEDALHAS = {1: "🥇", 2: "🥈", 3: "🥉"}
+BARRA = 12
+
+
+def barra(valor, maximo, n=BARRA):
+    """'▰▰▰▱▱▱' proporcional ao primeiro colocado (sempre pelo menos 1 cheio se tiver valor)."""
+    v, m = max(0.0, float(valor or 0)), max(0.0, float(maximo or 0))
+    cheio = 0 if m <= 0 or v <= 0 else max(1, min(n, round(n * v / m)))
+    return "▰" * cheio + "▱" * (n - cheio)
+
+
+def detalhe(x, aba):
+    """Linha de baixo de cada pessoa: elo + partidas (competitivo) ou entregas (foco/faturamento)."""
+    from bot_discord import imagem as fmt
+    if aba == "competitivo":
+        p = int(x.get("partidas") or 0)
+        return f"{fmt.nome_elo(fmt.elo_de(x.get('valor')))} · {p} partida{'s' if p != 1 else ''}"
+    e = int(x.get("entregas") or 0)
+    txt = f"{e} entrega{'s' if e != 1 else ''}"
+    if aba == "faturamento" and x.get("foco_seg"):
+        txt += f" · {fmt.fmt_hm(x.get('foco_seg'))} de foco"
+    return txt
+
+
+def embed_ranking(d, quando_iso=None):
+    """Embed do ranking (texto, sem imagem): top 10 com medalha, valor, elo/entregas e barrinha."""
+    from bot_discord import imagem as fmt
+    aba = d["aba"]
+    nome, emoji = ABAS[aba]
+    itens = d["itens"]
+    maximo = max([float(x.get("valor") or 0) for x in itens] or [0])
+    linhas = []
+    for x in itens:
+        pos = int(x.get("pos") or 0)
+        marca = MEDALHAS.get(pos, f"`{pos:>2}º`")
+        linhas.append(f"{marca} **{texto_seguro(x.get('nome') or x.get('usuario'))}** · "
+                      f"**{fmt.fmt_rank(x, aba, d.get('moeda') or 'BRL')}**\n"
+                      f"{'　' if pos <= 3 else '　 '}{barra(x.get('valor'), maximo)} "
+                      f"{texto_seguro(detalhe(x, aba), 60)}")
+    if not linhas:
+        linhas = ["Ninguém no ranking ainda. Abra o RADEON e comece a trabalhar! 🚀"]
+    per = "geral" if aba == "competitivo" else ("este mês" if d.get("periodo_rel") == "mes" else d.get("periodo_nome"))
+    n = int(d.get("participantes") or 0)
+    e = {"color": COR_EMBED, "title": f"{emoji} RANKING · {nome.upper()}",
+         "description": "\n".join(linhas)[:4000],
+         "footer": {"text": f"RADEON · {per} · {n} pessoa{'s' if n != 1 else ''} no ranking · atualiza sozinho"}}
+    if quando_iso:
+        e["timestamp"] = quando_iso
+    return e
+
+
 # ------------------------------------------------------------------ o bot
 class BotDiscord:
     def __init__(self, servico, cfg=None, rest=None, log=print, sincrono=False, relogio=time.time):
@@ -178,7 +231,7 @@ class BotDiscord:
         except Exception:
             return {}
 
-    def montar_dados(self, aba, per, limite=LINHAS):
+    def montar_dados(self, aba, per, limite=LINHAS, fotos=True):
         if aba == "competitivo":
             r = self.servico.ranking(None, "competitivo", "BRL", 200)
             periodo = "total"
@@ -186,9 +239,10 @@ class BotDiscord:
             periodo = periodo_de(per)
             r = self.servico.ranking(periodo, aba, "BRL", 200)
         itens = [dict(x) for x in r["itens"][:limite]]
-        fotos = self._fotos([x["usuario"] for x in itens])
-        for x in itens:
-            x["foto"] = fotos.get(str(x["usuario"]).lower())
+        if fotos:
+            fts = self._fotos([x["usuario"] for x in itens])
+            for x in itens:
+                x["foto"] = fts.get(str(x["usuario"]).lower())
         agora = dt.datetime.fromtimestamp(self.relogio(), BRT)
         return {"aba": aba, "periodo_rel": per, "periodo": periodo,
                 "periodo_nome": "total" if aba == "competitivo" else nome_periodo(periodo),
@@ -226,12 +280,46 @@ class BotDiscord:
         extra = "" if aba == "competitivo" else f" · {PERIODOS[per].lower()}"
         return f"{emoji} **RADEON · Ranking {nome}**{extra} · atualizado <t:{quando}:R>"
 
-    def mensagem(self, aba, per):
-        """(payload, arquivos) da mensagem completa do ranking (imagem + botoes)."""
-        png, _ = self.imagem(aba, per)
-        payload = {"content": self.conteudo(aba, per), "components": componentes(aba, per), "embeds": [],
-                   "attachments": [{"id": 0, "filename": ARQUIVO}], "allowed_mentions": {"parse": []}}
-        return payload, [(ARQUIVO, png, "image/png")]
+    def texto(self, aba, per, usar_cache=True):
+        """(embed, assinatura). Cache em memoria: o clique responde na hora com o texto ja pronto."""
+        chave = ("txt", aba, per, periodo_de(per))
+        with self._cache_lock:
+            c = self._cache.get(chave)
+            if usar_cache and c and self.relogio() - c[0] < CACHE_TXT_SEG:
+                return c[1], c[2]
+        d = self.montar_dados(aba, per, fotos=False)
+        assin = self._assinatura_dados(d)
+        quando = dt.datetime.fromtimestamp(self.relogio(), dt.timezone.utc).isoformat()
+        emb = embed_ranking(d, quando)
+        with self._cache_lock:
+            self._cache[chave] = (self.relogio(), emb, assin)
+        return emb, assin
+
+    def texto_pronto(self, aba, per):
+        """O embed se ja estiver em cache (sem tocar no banco), senao None."""
+        with self._cache_lock:
+            c = self._cache.get(("txt", aba, per, periodo_de(per)))
+        return c[1] if c and self.relogio() - c[0] < CACHE_TXT_SEG else None
+
+    def aquecer(self):
+        """Deixa o texto de todas as abas/periodos pronto (o ciclo chama): clique = resposta na hora."""
+        for aba in ORDEM_ABAS:
+            for per in (("total",) if aba == "competitivo" else tuple(PERIODOS)):
+                try:
+                    self.texto(aba, per, usar_cache=False)
+                except Exception as e:
+                    self.log(f"[discord] texto {aba}/{per}: {type(e).__name__}: {e}")
+
+    @staticmethod
+    def payload_texto(aba, per, emb):
+        # content vazio e attachments [] apagam a imagem/texto das versoes antigas da mensagem
+        return {"content": "", "embeds": [emb], "components": componentes(aba, per), "attachments": [],
+                "allowed_mentions": {"parse": []}}
+
+    def mensagem(self, aba, per, usar_cache=True):
+        """(payload, arquivos) da mensagem do ranking: texto (embed) + botoes, sem imagem."""
+        emb, _ = self.texto(aba, per, usar_cache)
+        return self.payload_texto(aba, per, emb), []
 
     # ---------------- interacoes (HTTP)
     def tratar_http(self, corpo, assinatura_hex, timestamp):
@@ -271,16 +359,17 @@ class BotDiscord:
             self._cliques = {k: v for k, v in self._cliques.items() if agora - v < 60}
         msg_id = str((it.get("message") or {}).get("id") or "")
         recarregar = str((it.get("data") or {}).get("custom_id") or "").endswith(":r")
-        # o Discord so espera 3 s: nada de banco aqui (o Turso pode estar ocupado); tudo vai para a fila
-        self._agendar(lambda: self._depois_do_clique(it, aba, per, msg_id, recarregar))
-        return {"type": 7, "data": {"content": self.conteudo(aba, per, carregando=True),
-                                    "components": componentes(aba, per), "allowed_mentions": {"parse": []}}}
+        # o Discord so espera 3 s: nada de banco aqui (o Turso pode estar ocupado)
+        pronto = None if recarregar else self.texto_pronto(aba, per)
+        self._agendar(lambda: self._depois_do_clique(it, aba, per, msg_id, recarregar, editar=pronto is None))
+        if pronto is not None:                         # texto ja pronto: a mensagem troca na hora, uma edicao so
+            return {"type": 7, "data": self.payload_texto(aba, per, pronto)}
+        return {"type": 6}                             # confirma; a mensagem e editada assim que o texto ficar pronto
 
-    def _depois_do_clique(self, it, aba, per, msg_id, recarregar):
+    def _depois_do_clique(self, it, aba, per, msg_id, recarregar, editar=True):
         if recarregar:
             with self._cache_lock:
-                self._cache.pop((aba, per, periodo_de(per)), None)
-            self._fotos_cache.clear()
+                self._cache.pop(("txt", aba, per, periodo_de(per)), None)
         try:
             painel = self._ler("painel") or {}
             if msg_id and msg_id == painel.get("msg"):     # mexeram na mensagem fixa: lembra a aba escolhida
@@ -288,7 +377,8 @@ class BotDiscord:
                 self._gravar("painel", painel)
         except Exception as e:
             self.log(f"[discord] painel: {e}")
-        self._editar_original(it, aba, per)
+        if editar:
+            self._editar_original(it, aba, per)
 
     def _comando(self, it):
         d = it.get("data") or {}
@@ -346,6 +436,8 @@ class BotDiscord:
         if not self.painel_ligado:
             return
         self.atualizar_painel()
+        if not self._usa_webhook:
+            self.aquecer()
         self.anunciar()
 
     # ---------------- modo webhook (sem bot): 1 mensagem com as 3 imagens, sem botoes
@@ -413,10 +505,8 @@ class BotDiscord:
             estado = {"canal": self.cfg.canal}
         aba = estado.get("aba") if estado.get("aba") in ABAS else "competitivo"
         per = estado.get("per") if estado.get("per") in PERIODOS else "mes"
-        with self._cache_lock:
-            self._cache.pop((aba, per, periodo_de(per)), None)
-        payload, arquivos = self.mensagem(aba, per)
-        _, assin = self.imagem(aba, per)
+        emb, assin = self.texto(aba, per, usar_cache=False)
+        payload, arquivos = self.payload_texto(aba, per, emb), []
         velho = self.relogio() - float(estado.get("em") or 0) > 3 * 3600
         canal = self.cfg.canal
         if estado.get("msg") and estado.get("hash") == assin and not forcar and not velho:

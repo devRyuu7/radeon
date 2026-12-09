@@ -262,7 +262,7 @@ class Interacoes(unittest.TestCase):
                                   "message": {"id": "1"}, "token": "x" * 20, "application_id": APP})
         finally:
             self.serv._q, self.bot._agendar = q_velho, ag_velho
-        self.assertEqual(r["type"], 7)
+        self.assertEqual(r["type"], 6)
         self.assertEqual(len(fila), 1)
 
     def post(self, corpo, assinar=True, sig=None):
@@ -291,25 +291,36 @@ class Interacoes(unittest.TestCase):
         self.assertEqual(self.post({"type": 1}, assinar=False)[0], 401)
         self.assertEqual(self.rest.pedidos, [])
 
-    def test_botao_atualiza_mensagem_com_imagem(self):
+    def test_botao_atualiza_mensagem_em_texto(self):
+        # texto ainda nao pronto: confirma (tipo 6) e edita a mensagem logo depois, em texto, sem anexo
         st, r = self.post(self.clique("rank:foco:mes:a"))
-        self.assertEqual(st, 200)
-        self.assertEqual(r["type"], 7)                                    # UPDATE_MESSAGE na hora
-        ativo = [b["label"] for b in r["data"]["components"][0]["components"] if b["style"] == 4]
-        self.assertEqual(ativo, ["Foco"])
-        self.assertEqual(r["data"]["allowed_mentions"], {"parse": []})
-        ed = self.rest.pedidos[-1]                                        # e a imagem nova entra em seguida
+        self.assertEqual((st, r), (200, {"type": 6}))
+        ed = self.rest.pedidos[-1]
         self.assertEqual((ed["metodo"], ed["caminho"], ed["com_token"]),
                          ("PATCH", f"/webhooks/{APP}/tok_interacao_abcdef/messages/@original", False))
-        nome, png, mime = ed["arquivos"][0]
-        self.assertEqual((nome, mime, png[:4]), ("ranking.png", "image/png", b"\x89PNG"))
-        self.assertEqual(ed["payload"]["attachments"], [{"id": 0, "filename": "ranking.png"}])
-        self.assertIn("Foco", ed["payload"]["content"])
+        self.assertFalse(ed["arquivos"])
+        self.assertEqual((ed["payload"]["attachments"], ed["payload"]["content"]), ([], ""))
+        emb = ed["payload"]["embeds"][0]
+        self.assertIn("FOCO", emb["title"])
+        self.assertIn("Ana", emb["description"])
+        self.assertIn("🥇", emb["description"])
+        ativo = [b["label"] for b in ed["payload"]["components"][0]["components"] if b["style"] == 4]
+        self.assertEqual(ativo, ["Foco"])
+        self.assertEqual(ed["payload"]["allowed_mentions"], {"parse": []})
         # o mesmo usuario clicando de novo em menos de 1 s: so confirma (tipo 6), nao redesenha
         self.assertEqual(self.post(self.clique("rank:faturamento:mes:a"))[1], {"type": 6})
         # botao velho/estranho: resposta so para quem clicou
         r2 = self.post(self.clique("rank:hack:mes", usuario="556"))[1]
         self.assertEqual((r2["type"], r2["data"]["flags"]), (4, 64))
+
+    def test_clique_com_texto_pronto_responde_na_hora(self):
+        self.bot.aquecer()
+        self.rest.pedidos.clear()
+        r = self.post(self.clique("rank:faturamento:mes:a", usuario="321"))[1]
+        self.assertEqual(r["type"], 7)
+        self.assertIn("FATURAMENTO", r["data"]["embeds"][0]["title"])
+        self.assertEqual((r["data"]["attachments"], r["data"]["content"]), ([], ""))
+        self.assertFalse([p for p in self.rest.pedidos if "@original" in p["caminho"]])
 
     def test_comando_ranking(self):
         st, r = self.post({"type": 2, "application_id": APP, "token": "tok_cmd_abcdefgh",
@@ -333,7 +344,7 @@ class Interacoes(unittest.TestCase):
         posts = [p for p in self.rest.pedidos if p["metodo"] == "POST"]
         self.assertEqual(len(posts), 1)                                   # e nenhum anuncio (sem chuva no inicio)
         self.assertEqual(posts[0]["caminho"], f"/channels/{CANAL}/messages")
-        self.assertTrue(posts[0]["arquivos"])
+        self.assertTrue(posts[0]["payload"]["embeds"] and not posts[0]["arquivos"])
         msg = self.bot._ler("painel")["msg"]
         self.rest.pedidos.clear()
         self.bot.ciclo()                                                  # nada mudou: so confere se existe
@@ -436,6 +447,54 @@ class ModoWebhook(unittest.TestCase):
         self.bot.anunciar()
         posts = [p for p in self.rest.pedidos if p["metodo"] == "POST"]
         self.assertTrue(posts and posts[0]["caminho"].startswith("/webhooks/") and not posts[0]["com_token"])
+
+
+class GatewayOnline(unittest.TestCase):
+    """Bot online: WebSocket do zero (quadros) + HELLO/IDENTIFY/heartbeat contra um Discord de mentira."""
+
+    def test_quadros_ida_e_volta(self):
+        from bot_discord import gateway as g
+        for n in (0, 5, 125, 126, 300, 70000):
+            dados = bytes(range(256)) * (n // 256) + bytes(range(n % 256))
+            q = g.quadro(dados, mascara=b"")
+            pos = [0]
+            def ler(k):
+                out = q[pos[0]:pos[0] + k]; pos[0] += k; return out
+            self.assertEqual(g.ler_quadro(ler), (g.OP_TEXTO, dados, True))
+
+    def test_sessao_identifica_e_bate(self):
+        import socket as sk
+        from bot_discord import gateway as g
+        cli, srv = sk.socketpair()
+        recebidos = []
+
+        def servidor():
+            con = g.Conexao(srv)
+            def mandar(obj):                                   # servidor manda sem mascara
+                d = json.dumps(obj).encode()
+                srv.sendall(bytes([0x81, len(d)]) + d if len(d) < 126 else bytes([0x81, 126]) + len(d).to_bytes(2, "big") + d)
+            mandar({"op": 10, "d": {"heartbeat_interval": 50}})
+            for _ in range(3):
+                m = con.receber(); recebidos.append(m)
+                if m["op"] == 2:
+                    mandar({"op": 0, "t": "READY", "s": 1, "d": {}})
+                elif m["op"] == 1:
+                    mandar({"op": 11})
+            srv.sendall(bytes([0x88, 2]) + (4004).to_bytes(2, "big"))   # fecha com "token invalido"
+
+        t = threading.Thread(target=servidor, daemon=True); t.start()
+        logs = []
+        on = g.Online("TOKEN_FALSO", log=logs.append, abrir=lambda: g.Conexao(cli))
+        on._laco()                                            # 4004 e fatal: sai do laco sozinho
+        t.join(5)
+        ident = recebidos[0]
+        self.assertEqual(ident["op"], 2)
+        self.assertEqual(ident["d"]["intents"], 0)
+        self.assertEqual(ident["d"]["presence"]["status"], "online")
+        self.assertEqual([m["op"] for m in recebidos[1:]], [1, 1])
+        self.assertEqual(recebidos[2]["d"], 1)                   # heartbeat leva o ultimo seq
+        self.assertIn("[discord] bot online no Discord", logs)
+        self.assertTrue(any("token do bot inválido" in l for l in logs))
 
 
 if __name__ == "__main__":

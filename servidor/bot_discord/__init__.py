@@ -28,6 +28,10 @@ def iniciar(servico, log=print, cfg=None, comecar_painel=True):
         servico.bot_discord = bot
         if comecar_painel:
             bot.iniciar_painel()
+            if cfg.token:                                   # bolinha verde: "Assistindo o ranking do RADEON"
+                from bot_discord.gateway import Online
+                bot.online = Online(cfg.token, log=log)
+                bot.online.iniciar()
         return bot
     except Exception as e:       # o bot nunca impede o servidor de subir
         log(f"Aviso: bot do Discord nao ligou: {type(e).__name__}")
