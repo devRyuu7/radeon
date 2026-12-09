@@ -34,10 +34,21 @@
       const b = document.createElement('button');
       b.className = `btn${prim ? ' primario' : ''}`;
       b.textContent = txt;
-      b.onclick = (e) => { e.stopPropagation(); fechar(card); if (nome) acao(nome, ...(args || [])); };
+      // responde ja ao apertar: a janelinha nao pega foco e muda de tamanho/lugar quando outro aviso entra ou sai;
+      // se ela se mexer entre apertar e soltar, o "click" nunca chega (era o Aceitar/Recusar que nao respondia)
+      let feito = false;
+      const acionar = (e) => {
+        e.stopPropagation(); e.preventDefault();
+        if (feito) return;
+        feito = true; fechar(card);
+        if (nome) acao(nome, ...(args || []));
+      };
+      b.onpointerdown = (e) => { if (e.button === 0) acionar(e); };
+      b.onclick = acionar;
       bts.appendChild(b);
     }
     if (!bts.children.length) bts.remove();
+    card.querySelector('.pp-x').onpointerdown = (e) => { if (e.button === 0) { e.stopPropagation(); fechar(card); } };
     card.querySelector('.pp-x').onclick = (e) => { e.stopPropagation(); fechar(card); };
     card.onclick = () => { fechar(card); acao('popupClicou', p.id); };
     const barra = card.querySelector('.pp-tempo');

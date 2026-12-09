@@ -205,12 +205,19 @@ const pedidosTela = new Map();
 function perguntarTela(de) {
   return new Promise((ok) => {
     const id = `tela-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const fim = (v) => { clearTimeout(t); pedidosTela.delete(id); try { mini.fecharPopup(id); } catch (_) { /* ok */ } ok(v); };
+    const fim = (v) => {
+      clearTimeout(t); pedidosTela.delete(id);
+      try { mini.fecharPopup(id); } catch (_) { /* ok */ }
+      try { enviar('pedidoTelaFim', id); } catch (_) { /* ok */ }
+      ok(v);
+    };
     const t = setTimeout(() => fim(null), 30000);
     pedidosTela.set(id, fim);
     if (!mini) return;
     mini.popup(`@${de} quer ver sua tela`, 'Se aceitar, a pessoa vê a sua tela inteira (todos os monitores) até você parar.', 'info',
       { seg: 30, tag: id, rotulo: 'TELA AO VIVO', botoes: [['Aceitar', 'telaResponder', [id, true], true], ['Recusar', 'telaResponder', [id, false], false]] });
+    // o mesmo pedido dentro da janela do RADEON (janela normal: o clique sempre chega); responder num fecha o outro
+    try { enviar('pedidoTela', { id, de: String(de) }); } catch (_) { /* ok */ }
   });
 }
 

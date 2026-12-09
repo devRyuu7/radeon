@@ -235,6 +235,15 @@
     else R.mostrarLogin('entrar');
   });
   window.radeon.on('irPara', (aba) => irPara(aba));
+  // pedido para ver a tela: tambem aqui dentro (alem do aviso do canto); respondeu em qualquer lugar, os dois fecham
+  const pedidosTela = new Map();
+  window.radeon.on('pedidoTela', (p) => {
+    if (!p || !p.id || pedidosTela.has(p.id)) return;
+    const responder = (sim) => { pedidosTela.delete(p.id); R.acao('telaResponder', p.id, sim).catch(R.erro); };
+    pedidosTela.set(p.id, R.aviso(`@${p.de} quer ver sua tela`, 'Se aceitar, a pessoa vê a sua tela inteira até você parar.', '',
+      [['Recusar', () => responder(false)], ['Aceitar', () => responder(true), true]], 30));
+  });
+  window.radeon.on('pedidoTelaFim', (id) => { const f = pedidosTela.get(id); pedidosTela.delete(id); if (f) f(); });
   window.radeon.on('abrirPerfil', (u) => { if (u && R.abrirPerfil && R.conta && R.conta.logado) R.abrirPerfil(String(u)); });
   R.acao('dados').then((d) => {
     R.dados = d;
