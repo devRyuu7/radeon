@@ -120,6 +120,21 @@ async function rodar(pasta, icone) {
     }
     resultado.capturaAoLongo = envios;
     resultado.trocasDeQualidadeNoMeio = esp.trocas;   // deve ser 0 (se nao, algo clicou na janela durante o teste)
+    // RADEON_TELA_REINICIO=1: forca um reinicio de ICE e confere que o video continua (mesma conexao, sem tela preta)
+    if (process.env.RADEON_TELA_REINICIO === '1') {
+      const wv = esp.janela;
+      const quadros = () => wv.webContents.executeJavaScript("(document.getElementById('video').getVideoPlaybackQuality() || {}).totalVideoFrames || 0");
+      const antes = await quadros();
+      const ufragAntes = await tela.transmissor.janela.webContents.executeJavaScript('window.__testeUfrag()');
+      resultado.reinicioPeers = await tela.transmissor.janela.webContents.executeJavaScript('window.__testeReiniciarIce()');
+      const fpsDurante = [];
+      for (let i = 0; i < 24; i++) { await espera(500); fpsDurante.push(esp.stats ? esp.stats.fps : null); }
+      const depois = await quadros();
+      const st = tela.transmissor.stats || {};
+      const ufragDepois = await tela.transmissor.janela.webContents.executeJavaScript('window.__testeUfrag()');
+      resultado.reinicio = { ufragAntes, ufragDepois, trocouCredencial: String(ufragAntes) !== String(ufragDepois), quadrosAntes: antes, quadrosDepois: depois, continuou: depois > antes, fpsDurante,
+        reinicios: st.reinicios, estado: await wv.webContents.executeJavaScript("document.getElementById('estado').hidden") };
+    }
     const fpsLista = amostras.map((a) => a.fps).filter((x) => x > 0);
     const ult = amostras[amostras.length - 1] || {};
     Object.assign(resultado, {

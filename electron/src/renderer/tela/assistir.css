@@ -21,6 +21,7 @@ body.vivo .aovivo { background: var(--acc); box-shadow: 0 0 10px var(--acc); ani
 .hud span { display: flex; flex-direction: column; padding: 2px 10px; border-left: 1px solid var(--linha); min-width: 62px; }
 .hud small { font: 700 9px var(--f-tit); letter-spacing: 1px; text-transform: uppercase; color: var(--mudo); }
 .hud b { font: 600 13px var(--f-tit); font-variant-numeric: tabular-nums; }
+.hud span[hidden] { display: none; }
 .hud b.bom { color: var(--verde); } .hud b.medio { color: var(--laranja); } .hud b.ruim { color: var(--acc-claro); }
 .dir { margin-left: auto; display: flex; gap: 8px; align-items: center; }
 .segm { display: flex; }
@@ -76,7 +77,7 @@ body.chat-aberto .chat { display: flex; }
 .barra { container-type: inline-size; flex-wrap: nowrap; min-width: 0; }
 .dir, .hud, .quem { min-width: 0; }
 .quem b { overflow: hidden; text-overflow: ellipsis; }
-@container (max-width: 1050px) { .hud span:nth-child(n+4) { display: none; } }
+@container (max-width: 1050px) { .hud span:nth-child(n+4):not(.sempre) { display: none; } }
 @container (max-width: 820px) { .hud { display: none; } #qual { display: none; } }
 @container (max-width: 560px) { #preencher { display: none; } .quem b { max-width: 110px; } .barra { gap: 8px; padding: 6px 8px; } }
 @container (max-width: 420px) { #mons button:not(.on) { display: none; } }

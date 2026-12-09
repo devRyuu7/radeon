@@ -1,10 +1,14 @@
 import collections
+import hashlib
 import json
 import os
 import re
 import sys
 import threading
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 
 from nucleo.constantes import RE_USUARIO
 from nucleo.erros import ApiErro
@@ -16,15 +20,45 @@ STUN_PUBLICOS = [{"urls": ["stun:stun.l.google.com:19302", "stun:stun.cloudflare
 MAX_CORPO_SINAL = 64 * 1024
 ESPERA_MAX = 25.0
 
+# TURN da Cloudflare (Realtime): credenciais curtas geradas pelo servidor com CF_TURN_KEY_ID + CF_TURN_API_TOKEN
+CF_TURN_URL = "https://rtc.live.cloudflare.com/v1/turn/keys/{}/credentials/generate-ice-servers"
+CF_PING_URL = "https://speed.cloudflare.com/__down?bytes=0"    # anycast da Cloudflare, resposta vazia
+RE_PORTA_53 = re.compile(r"^[a-z]+:(?:\[[^\]]*\]|[^:?\[]+):53(?:\?|$)")
+
+
+def _cf_buscar_http(url, headers, corpo, timeout):
+    """POST de verdade na Cloudflare. Devolve (status, json ou None). Nunca levanta."""
+    req = urllib.request.Request(url, data=corpo, method="POST", headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            st, dados = r.status, r.read(256 * 1024)
+    except urllib.error.HTTPError as e:
+        with e:
+            return e.code, None
+    except (OSError, ValueError):
+        return 0, None
+    try:
+        return st, json.loads(dados)
+    except ValueError:
+        return st, None
+
 
 class SinalizacaoMixin:
     """Sinalizacao da tela ao vivo (WebRTC): ofertas/respostas/ICE passam por uma fila na memoria.
-    Nada vai para o banco; o video vai direto entre os PCs (ou por um TURN de TELA_ROTAS)."""
+    Nada vai para o banco; o video vai direto entre os PCs (ou por um TURN de TELA_ROTAS / Cloudflare)."""
 
     sinal_ttl = 60.0           # segundos que cada mensagem vive
     sinal_fila = 200           # mensagens por destinatario (a mais velha sai)
     sinal_por_min = 600        # sinais por remetente por minuto
     sinal_varrer_cada = 30.0   # de quanto em quanto tempo limpa as filas de quem nao busca
+    cf_ttl = 86400             # validade pedida para as credenciais TURN da Cloudflare (s)
+    cf_renovar = 2 * 3600      # renova quando falta menos que isso
+    cf_margem = 300            # credencial com menos que isso de vida nao e mais entregue
+    cf_timeout = 5.0           # o /tela/ice nunca fica pendurado na Cloudflare
+    cf_espera_falha = 60.0     # depois de uma falha, espera (dobra a cada falha seguida)
+    cf_espera_max = 900.0
+    cf_buscar = None           # (url, headers, corpo, timeout) -> (status, json); None = HTTP de verdade (testes trocam)
+    cf_agora = None            # relogio (testes trocam); None = time.monotonic
 
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
@@ -34,6 +68,8 @@ class SinalizacaoMixin:
         self.sinal_envios = {}                # usuario_id -> deque de tempos (limite por minuto)
         self.sinal_varrido = time.monotonic()
         self._rotas_cache = (None, [])        # (texto de TELA_ROTAS, rotas validas)
+        self._cf_cond = threading.Condition(threading.Lock())
+        self._cf_zerar(None)
 
     # ---- mandar ----
 
@@ -190,5 +226,103 @@ class SinalizacaoMixin:
         self._rotas_cache = (texto, rotas)
         return rotas
 
+    # ---- TURN da Cloudflare ----
+
+    def _cf_zerar(self, chave):
+        """Estado do cache (chamar com _cf_cond travado ou no __init__)."""
+        self._cf_chave = chave        # hash de (key id, token): trocou a variavel, cache novo
+        self._cf_lista = None           # ice_servers ja filtrados
+        self._cf_vence = 0.0          # relogio monotonic em que as credenciais morrem
+        self._cf_tentar = 0.0         # antes disso nao chama a Cloudflare (espera depois de falha)
+        self._cf_falhas = 0
+        self._cf_buscando = False
+
+    def _cf_relogio(self):
+        return (self.cf_agora or time.monotonic)()
+
+    @classmethod
+    def _cf_filtrar(cls, lista):
+        """So os TURN (STUN ja vai na lista base), sem porta 53 (navegadores nao gostam), validados."""
+        out = []
+        for s in lista if isinstance(lista, list) else []:
+            if not isinstance(s, dict):
+                continue
+            urls = s.get("urls")
+            urls = [urls] if isinstance(urls, str) else urls
+            if not isinstance(urls, list):
+                continue
+            urls = [u for u in urls if isinstance(u, str) and u.startswith(("turn:", "turns:"))
+                    and not RE_PORTA_53.match(u)]
+            ok = cls._ice_valido(dict(s, urls=urls)) if urls else None
+            if ok and "username" in ok and "credential" in ok:
+                out.append(ok)
+        return out
+
+    def _cf_pedir(self, kid, token):
+        """Chama a Cloudflare (fora de qualquer lock). Devolve ice_servers filtrados ou None."""
+        buscar = self.cf_buscar or _cf_buscar_http
+        url = CF_TURN_URL.format(urllib.parse.quote(kid, safe=""))
+        headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json",
+                   "User-Agent": "RADEON-Servidor"}
+        try:
+            st, dados = buscar(url, headers, json.dumps({"ttl": int(self.cf_ttl)}).encode(), self.cf_timeout)
+        except Exception as e:      # funcao injetada com defeito: nunca derruba o /tela/ice
+            sys.stderr.write(f"TURN Cloudflare: falhou ({type(e).__name__})\n")
+            return None
+        ice = self._cf_filtrar(dados.get("iceServers")) if st in (200, 201) and isinstance(dados, dict) else []
+        if not ice:
+            motivo = "resposta sem TURN" if st in (200, 201) else f"HTTP {st or 'sem resposta'}"
+            sys.stderr.write(f"TURN Cloudflare: falhou ({motivo})\n")
+            return None
+        return ice
+
+    def _cf_ice(self):
+        """ice_servers do TURN da Cloudflare (cache na memoria) ou None. Nunca espera mais que ~cf_timeout."""
+        kid = (os.environ.get("CF_TURN_KEY_ID") or "").strip()
+        token = (os.environ.get("CF_TURN_API_TOKEN") or "").strip()
+        if not kid or not token:
+            return None
+        chave = hashlib.sha256(f"{kid}\n{token}".encode()).hexdigest()
+        with self._cf_cond:
+            if chave != self._cf_chave:
+                self._cf_zerar(chave)
+            agora = self._cf_relogio()
+            valido = self._cf_lista is not None and agora < self._cf_vence - self.cf_margem
+            precisa = not valido or self._cf_vence - agora < self.cf_renovar
+            if not precisa or agora < self._cf_tentar:
+                return self._cf_lista if valido else None
+            if self._cf_buscando:
+                if valido:
+                    return self._cf_lista          # outro ja esta renovando: serve o velho
+                self._cf_cond.wait(self.cf_timeout + 1)
+                ok = self._cf_lista is not None and self._cf_relogio() < self._cf_vence - self.cf_margem
+                return self._cf_lista if ok and chave == self._cf_chave else None
+            self._cf_buscando = True
+        ice = None
+        try:
+            ice = self._cf_pedir(kid, token)
+        finally:
+            with self._cf_cond:
+                self._cf_buscando = False
+                if chave == self._cf_chave:
+                    agora = self._cf_relogio()
+                    if ice:
+                        self._cf_lista, self._cf_vence = ice, agora + self.cf_ttl
+                        self._cf_falhas, self._cf_tentar = 0, 0.0
+                    else:
+                        self._cf_falhas += 1
+                        espera = min(self.cf_espera_max, self.cf_espera_falha * 2 ** (self._cf_falhas - 1))
+                        self._cf_tentar = agora + espera
+                        if self._cf_lista is not None and agora >= self._cf_vence - self.cf_margem:
+                            self._cf_lista = None      # as velhas morreram: sem rota Cloudflare
+                self._cf_cond.notify_all()
+        with self._cf_cond:
+            return self._cf_lista if self._cf_lista is not None and chave == self._cf_chave else None
+
     def ice_tela(self):
-        return {"ice_servers": [dict(s, urls=list(s["urls"])) for s in STUN_PUBLICOS], "rotas": self._rotas_tela()}
+        rotas = list(self._rotas_tela())
+        cf = self._cf_ice()
+        if cf and not any(r["id"] == "cloudflare" for r in rotas):
+            rotas.append({"id": "cloudflare", "nome": "Cloudflare (relay)", "ping_url": CF_PING_URL,
+                          "ice_servers": [dict(s, urls=list(s["urls"])) for s in cf]})
+        return {"ice_servers": [dict(s, urls=list(s["urls"])) for s in STUN_PUBLICOS], "rotas": rotas}

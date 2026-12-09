@@ -173,18 +173,79 @@
     return { largura: c.lay.largura, altura: c.lay.altura };
   };
 
-  async function aplicarEnvio(p) {
-    if (!p.sender || !p.cap) return;
-    const env = L.parametrosEnvio(info.teto, p.qualidade, real(p.cap), { porPixels: p.cap.lay.monitores.length > 1 });
-    const params = p.sender.getParameters();
-    try {
-      await p.sender.setParameters(L.aplicarParametros(params, env));
-    } catch (e) {
-      // Chromium antigo nao aceita degradationPreference aqui: manda sem (o contentHint 'motion' ja segura o FPS)
-      const sem = L.aplicarParametros(p.sender.getParameters(), env);
-      delete sem.degradationPreference;
-      try { await p.sender.setParameters(sem); } catch (e2) { console.warn('setParameters', e2); }
-    }
+  const envioBase = (p) => L.parametrosEnvio(info.teto, p.qualidade, real(p.cap), { porPixels: p.cap.lay.monitores.length > 1 });
+
+  /** Parametros do envio deste espectador: preset/escolha dele, reduzidos pela adaptacao a rede dele (nunca acima). */
+  function aplicarEnvio(p) {
+    // um setParameters por vez (dois ao mesmo tempo: o segundo falha com transacao velha)
+    p.envio = (p.envio || Promise.resolve()).catch(() => {}).then(async () => {
+      if (!p.sender || !p.cap) return;
+      const env = L.parametrosAdaptados(envioBase(p), p.adapta);
+      const params = p.sender.getParameters();
+      try {
+        await p.sender.setParameters(L.aplicarParametros(params, env));
+      } catch (e) {
+        // Chromium antigo nao aceita degradationPreference aqui: manda sem (o contentHint 'motion' ja segura o FPS)
+        try {
+          const sem = L.aplicarParametros(p.sender.getParameters(), env);
+          delete sem.degradationPreference;
+          await p.sender.setParameters(sem);
+        } catch (e2) { console.warn('setParameters', e2); }
+      }
+    }).catch((e) => console.warn('aplicarEnvio', e));      // nunca rejeita (a fila e a 1a oferta seguem)
+    return p.envio;
+  }
+
+  /** Relatorio de qualidade que quem assiste mandou pelo canal de dados (a cada ~2 s): adapta o envio so dele. */
+  function aoRelatorio(p, m) {
+    const rel = L.validarRelatorio(m);
+    const agora = Date.now();
+    if (!rel || !p.sender || !p.cap || agora - (p.relEm || 0) < 1000) return;      // no maximo 1 por segundo
+    p.relEm = agora;
+    const { estado, mudou } = L.adaptarEnvio(p.adapta, rel, { agora, baseKbps: envioBase(p).maxBitrate / 1000 });
+    p.adapta = estado;
+    if (mudou) aplicarEnvio(p).catch(() => {});
+  }
+
+  /**
+   * Reinicio de ICE (a rede oscilou depois de ja ter conectado): oferta nova com iceRestart na MESMA conexao (o video
+   * do outro lado nao fecha). Ate 3 tentativas com espera crescente; acabou: fecha como antes (quem assiste ve o botao).
+   */
+  function reiniciarIce(sessao, p, forcar = false) {
+    if (peers.get(sessao) !== p || !p.pc || !p.conectou || p.v < 4 || p.reiniciando) return;
+    if ((!forcar && p.pc.connectionState === 'connected') || p.pc.connectionState === 'closed') return;
+    const espera = L.esperaReinicioIce(p.reinicios);
+    if (espera === null) { fecharPeer(sessao, true); return; }
+    p.reinicios += 1;
+    p.reiniciando = true;
+    clearTimeout(p.timerQueda);
+    p.timerQueda = setTimeout(async () => {
+      const pc = p.pc;
+      try {
+        if (peers.get(sessao) !== p || (!forcar && pc.connectionState === 'connected') || pc.connectionState === 'closed') { p.reiniciando = false; return; }
+        // renegociacao no meio (oferta anterior sem resposta): desfaz e manda outra
+        if (pc.signalingState === 'have-local-offer') await pc.setLocalDescription({ type: 'rollback' });
+        if (pc.signalingState !== 'stable') { p.reiniciando = false; return; }
+        p.ofertou = false;                                   // candidatos novos vao dentro da oferta (credenciais novas)
+        const n = ++p.neg;                                   // antes de criar: resposta atrasada da oferta anterior e ignorada
+        if (pc.restartIce) pc.restartIce();
+        const oferta = await pc.createOffer({ iceRestart: true });
+        await pc.setLocalDescription(oferta);
+        await esperarIce(pc, 350);
+        if (peers.get(sessao) !== p || pc.signalingState !== 'have-local-offer') { p.reiniciando = false; return; }
+        p.ofertou = true;
+        T.enviar(sessao, 'oferta', { type: 'offer', sdp: pc.localDescription.sdp, teto: info.teto, layout: L.fracoesLayout(p.cap.lay),
+          v: 4, n, reinicio: true });
+      } catch (e) {
+        console.warn('reiniciar ICE', e);
+      }
+      // prazo: nao voltou a conectar -> proxima tentativa (ou fecha, se acabaram)
+      clearTimeout(p.timerQueda);
+      p.timerQueda = setTimeout(() => {
+        p.reiniciando = false;
+        if (peers.get(sessao) === p && pc.connectionState !== 'connected') reiniciarIce(sessao, p);
+      }, L.REINICIO_ICE.prazo);
+    }, espera);
   }
 
   /** Teto mudou nos ajustes, ou monitor entrou/saiu: fecha as capturas e reconecta cada espectador (com a escolha dele). */
@@ -200,7 +261,7 @@
     const p = peers.get(sessao);
     if (!p) return;
     peers.delete(sessao);
-    clearTimeout(p.timer);
+    clearTimeout(p.timer); clearTimeout(p.timerQueda); clearTimeout(p.timerEstavel);
     try { p.pc.close(); } catch (_) { /* ok */ }
     if (avisar) T.evento('peerFechou', { sessao });
     setTimeout(limpar, 50);
@@ -235,7 +296,8 @@
     if (peers.has(sessao)) fecharPeer(sessao, false);
     const chave = dados && typeof dados.monitor === 'string' && dados.monitor ? dados.monitor : 'todas';
     const p = { pc: null, sender: null, cap: null, chave, v: Number(dados && dados.v) || 0,
-      qualidade: L.nomeQualidade(dados && dados.qualidade), de, ice: [], timer: null, ofertou: false, saindo: [], flush: null };
+      qualidade: L.nomeQualidade(dados && dados.qualidade), de, ice: [], timer: null, ofertou: false, saindo: [], flush: null,
+      adapta: L.adaptacaoInicial(), conectou: false, reinicios: 0, reiniciando: false, timerQueda: null, timerEstavel: null, neg: 1 };
     peers.set(sessao, p);
     let c;
     try {
@@ -265,6 +327,7 @@
     dc.onmessage = (ev) => {
       let m;
       try { m = JSON.parse(String(ev.data).slice(0, 4000)); } catch (_) { return; }
+      if (m && m.t === 'q') { aoRelatorio(p, m); return; }        // qualidade da rede de quem assiste (a cada ~2 s)
       if (!m || m.t !== 'msg') return;
       const texto = L.limparChat(m.texto);
       const pode = texto && L.chatPode(p.chatT, Date.now());
@@ -280,18 +343,35 @@
       if (!p.flush) p.flush = setTimeout(() => { p.flush = null; T.enviar(sessao, 'ice', { candidates: p.saindo.splice(0) }); }, 80);
     };
     pc.onconnectionstatechange = () => {
+      if (peers.get(sessao) !== p) return;
       const st = pc.connectionState;
-      if (st === 'connected') { clearTimeout(p.timer); aplicarEnvio(p); }
-      if (st === 'failed') fecharPeer(sessao, true);
+      if (st === 'connected') {
+        clearTimeout(p.timer); clearTimeout(p.timerQueda);
+        p.conectou = true; p.reiniciando = false;
+        clearTimeout(p.timerEstavel);
+        p.timerEstavel = setTimeout(() => { p.reinicios = 0; }, 20000);     // ficou de pe: zera as tentativas
+        aplicarEnvio(p);
+        return;
+      }
+      clearTimeout(p.timerEstavel);
+      const reinicia = p.conectou && p.v >= 4;                // quem assiste e antigo: nao sabe receber oferta nova na conexao
+      if (st === 'disconnected' && reinicia && !p.reiniciando) {
+        clearTimeout(p.timerQueda);
+        p.timerQueda = setTimeout(() => reiniciarIce(sessao, p), L.REINICIO_ICE.queda);   // pode voltar sozinho em 2-3 s
+      } else if (st === 'failed') {
+        if (reinicia) { if (!p.reiniciando) reiniciarIce(sessao, p); } else fecharPeer(sessao, true);
+      }
     };
-    p.timer = setTimeout(() => { if (pc.connectionState !== 'connected') fecharPeer(sessao, true); }, 30000);
+    // nunca conectou em 30 s: desiste (depois de conectar, quem cuida das quedas e o reinicio de ICE)
+    p.timer = setTimeout(() => { if (!p.conectou && pc.connectionState !== 'connected') fecharPeer(sessao, true); }, 30000);
     const oferta = await pc.createOffer();
     await pc.setLocalDescription(oferta);
     await Promise.all([aplicarEnvio(p), esperarIce(pc, 350)]);
     if (peers.get(sessao) !== p) return;
     p.ofertou = true;
     // layout = retangulos de cada monitor no quadro (fracoes), para quem assiste poder dar zoom num monitor
-    T.enviar(sessao, 'oferta', { type: 'offer', sdp: pc.localDescription.sdp, teto: info.teto, layout: L.fracoesLayout(c.lay), v: 3 });
+    // v 4 = sabe reiniciar o ICE na mesma conexao; n = numero da negociacao (a resposta volta com ele)
+    T.enviar(sessao, 'oferta', { type: 'offer', sdp: pc.localDescription.sdp, teto: info.teto, layout: L.fracoesLayout(c.lay), v: 4, n: p.neg });
   }
 
   async function aoSinal(m) {
@@ -301,6 +381,8 @@
     const p = peers.get(sessao);
     if (!p || !p.pc) return;
     if (tipo === 'resposta' && dados && dados.sdp) {
+      if (p.pc.signalingState !== 'have-local-offer') return;                   // resposta atrasada (ja negociou)
+      if (dados.n !== undefined && Number(dados.n) !== p.neg) return;            // resposta de uma oferta desfeita
       const inicio = Math.round(L.qualidade(p.qualidade).kbps * 0.6);      // comeca perto da taxa boa, nao em 300 kbps
       await p.pc.setRemoteDescription({ type: 'answer', sdp: L.sdpTaxaInicial(String(dados.sdp), inicio) });
       for (const c of p.ice.splice(0)) await p.pc.addIceCandidate(c).catch(() => {});
@@ -312,9 +394,14 @@
       }
     } else if (tipo === 'qualidade' && dados) {
       p.qualidade = L.nomeQualidade(dados.qualidade);
+      if (dados.reiniciarIce) { reiniciarIce(sessao, p); return; }   // quem assiste viu a queda primeiro e pediu
       await aplicarEnvio(p);
     } else if (tipo === 'fim') fecharPeer(sessao, false);
   }
+
+  // so para o teste de ponta a ponta (RADEON_TELA_TESTE): forca um reinicio de ICE com a conexao de pe
+  window.__testeReiniciarIce = () => { for (const [s, p] of peers) reiniciarIce(s, p, true); return peers.size; };
+  window.__testeUfrag = () => [...peers.values()].map((p) => ((p.pc.localDescription || {}).sdp || '').match(/a=ice-ufrag:(\S+)/)?.[1] || '');
 
   // estatisticas do envio (encoder de placa ou nao), para o log/teste
   let ant = null;
@@ -328,7 +415,8 @@
       const rr = real(cap) || {};
       const c = cap && !cap.composto ? cap.out.getSettings() : {};
       T.evento('stats', { ...r, captura: { largura: rr.largura || 0, altura: rr.altura || 0, fps: c.frameRate || (cap ? cap.lay.fps : 0),
-        monitores: cap ? cap.lay.monitores.length : 0, composto: !!(cap && cap.composto) }, envio: p.sender.getParameters().encodings });
+        monitores: cap ? cap.lay.monitores.length : 0, composto: !!(cap && cap.composto) }, envio: p.sender.getParameters().encodings,
+        adapta: p.adapta, reinicios: p.reinicios });
     } catch (_) { /* ok */ }
   }, 2000);
 

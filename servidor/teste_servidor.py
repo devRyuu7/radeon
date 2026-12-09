@@ -37,6 +37,7 @@ class Servidor(unittest.TestCase):
                               roblox_foto_fn=lambda i: PNG_1PX,
                               discord_fn=lambda url, p: cls.discord.append((url, p)) or 204,
                               discord_async=False)
+        cls.serv.cf_buscar = lambda *a: (599, None)      # TURN da Cloudflare: os testes nunca vao na rede
         cls.srv = rs.criar_servidor("127.0.0.1", 0, cls.serv, silencioso=True)
         cls.base = f"http://127.0.0.1:{cls.srv.server_address[1]}"
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
@@ -432,6 +433,101 @@ class Servidor(unittest.TestCase):
         self.assertEqual(self.req("GET", "/api/v1/eu/amigos", token=a)[1]["amigos"][0]["tela_v"], 9)
         self.req("PUT", "/api/v1/eu/presenca", {"status": "online", "atividade": {"tela": True, "tela_v": "2"}}, token=b)
         self.assertEqual(self.req("GET", "/api/v1/eu/amigos", token=a)[1]["amigos"][0]["tela_v"], 0)
+
+    def test_15b_tela_turn_cloudflare(self):
+        a = self.conta("cf_a3d")
+        chamadas, t = [], [1000.0]
+        resposta = {"iceServers": [
+            {"urls": ["stun:stun.cloudflare.com:3478", "stun:stun.cloudflare.com:53"]},
+            {"urls": ["turn:turn.cloudflare.com:3478?transport=udp", "turn:turn.cloudflare.com:53?transport=udp",
+                      "turns:turn.cloudflare.com:5349?transport=tcp", "turn:turn.cloudflare.com:53",
+                      "turn:[2606:4700::1]:53?transport=tcp", "turns:turn.cloudflare.com:443?transport=tcp"],
+             "username": "usr-x", "credential": "cred-x"}]}
+        estado = {"st": 201, "dados": resposta}
+
+        def falsa(url, headers, corpo, timeout):
+            chamadas.append((url, headers, json.loads(corpo), timeout))
+            return estado["st"], estado["dados"]
+        nomes = ("CF_TURN_KEY_ID", "CF_TURN_API_TOKEN", "TELA_ROTAS")
+        velhos = {k: os.environ.pop(k, None) for k in nomes}
+        self.serv.cf_buscar, self.serv.cf_agora = falsa, (lambda: t[0])
+        try:
+            # sem as variaveis: sem rota Cloudflare e nenhuma chamada
+            self.assertEqual(self.req("GET", "/api/v1/tela/ice", token=a)[1]["rotas"], [])
+            os.environ["CF_TURN_KEY_ID"] = "kid123"
+            self.assertEqual(self.req("GET", "/api/v1/tela/ice", token=a)[1]["rotas"], [])   # so uma das duas
+            self.assertEqual(chamadas, [])
+            os.environ["CF_TURN_API_TOKEN"] = "tok-cf"
+            # so sessao: sem login 401, token de API 403 (credencial TURN nao vaza)
+            self.assertEqual(self.req("GET", "/api/v1/tela/ice")[0], 401)
+            api = self.req("POST", "/api/v1/eu/tokens", {"nome": "bot"}, token=a)[1]["token"]
+            self.assertEqual(self.req("GET", "/api/v1/tela/ice", token=api)[0], 403)
+            self.assertEqual(chamadas, [])
+            st, d = self.req("GET", "/api/v1/tela/ice", token=a)
+            self.assertEqual(st, 200)
+            self.assertEqual(d["rotas"], [{"id": "cloudflare", "nome": "Cloudflare (relay)",
+                                           "ping_url": "https://speed.cloudflare.com/__down?bytes=0",
+                                           "ice_servers": [{"urls": ["turn:turn.cloudflare.com:3478?transport=udp",
+                                                                     "turns:turn.cloudflare.com:5349?transport=tcp",
+                                                                     "turns:turn.cloudflare.com:443?transport=tcp"],
+                                                            "username": "usr-x", "credential": "cred-x"}]}])
+            url, headers, corpo, timeout = chamadas[0]
+            self.assertEqual(url, "https://rtc.live.cloudflare.com/v1/turn/keys/kid123/credentials/generate-ice-servers")
+            self.assertEqual((headers["Authorization"], corpo), ("Bearer tok-cf", {"ttl": 86400}))
+            self.assertLessEqual(timeout, 5)
+            # cache: varias chamadas, uma ida so a Cloudflare
+            for _ in range(3):
+                self.assertEqual(self.req("GET", "/api/v1/tela/ice", token=a)[1]["rotas"][0]["id"], "cloudflare")
+            self.assertEqual(len(chamadas), 1)
+            # perto de vencer (< 2 h): renova; se falhar continua com as velhas e espera antes de tentar de novo
+            estado["st"], estado["dados"] = 500, None
+            t[0] += 86400 - 3600
+            d = self.req("GET", "/api/v1/tela/ice", token=a)[1]
+            self.assertEqual((len(chamadas), d["rotas"][0]["ice_servers"][0]["username"]), (2, "usr-x"))
+            self.req("GET", "/api/v1/tela/ice", token=a)
+            self.assertEqual(len(chamadas), 2)                                    # espera (sem martelar)
+            t[0] += 61
+            estado["st"], estado["dados"] = 201, {"iceServers": [{"urls": "turn:novo.cloudflare.com:3478",
+                                                                   "username": "usr-y", "credential": "cred-y"}]}
+            d = self.req("GET", "/api/v1/tela/ice", token=a)[1]
+            self.assertEqual((len(chamadas), d["rotas"][0]["ice_servers"]),
+                             (3, [{"urls": ["turn:novo.cloudflare.com:3478"], "username": "usr-y", "credential": "cred-y"}]))
+            # venceu e a Cloudflare fora do ar (ou resposta sem TURN): sem rota, mas STUN continua
+            for st_f, dados_f in ((503, None), (201, {"iceServers": [{"urls": ["stun:stun.cloudflare.com:3478"]}]}),
+                                  (201, {"iceServers": [{"urls": ["turn:x:53"], "username": "u", "credential": "c"}]}),
+                                  (201, "lixo")):
+                estado["st"], estado["dados"] = st_f, dados_f
+                t[0] += 86400 * 2
+                st, d = self.req("GET", "/api/v1/tela/ice", token=a)
+                self.assertEqual((st, d["rotas"]), (200, []), (st_f, dados_f))
+                self.assertIn("stun:stun.l.google.com:19302", d["ice_servers"][0]["urls"])
+
+            def quebra(*a):
+                raise RuntimeError("caiu")
+            self.serv.cf_buscar = quebra
+            t[0] += 86400 * 2
+            st, d = self.req("GET", "/api/v1/tela/ice", token=a)                 # funcao que levanta nao derruba
+            self.assertEqual((st, d["rotas"]), (200, []))
+            # junto com TELA_ROTAS: as duas aparecem (TELA_ROTAS primeiro)
+            self.serv.cf_buscar = falsa
+            estado["st"], estado["dados"] = 201, resposta
+            t[0] += 86400 * 2
+            os.environ["TELA_ROTAS"] = json.dumps([{"id": "gru", "nome": "SP", "ping_url": "https://gru.exemplo.com",
+                                                    "ice_servers": [{"urls": ["turn:gru.exemplo.com:3478"]}]}])
+            self.assertEqual([r["id"] for r in self.req("GET", "/api/v1/tela/ice", token=a)[1]["rotas"]],
+                             ["gru", "cloudflare"])
+            # trocou a chave: cache novo (busca de novo)
+            n = len(chamadas)
+            os.environ["CF_TURN_KEY_ID"] = "kid456"
+            self.req("GET", "/api/v1/tela/ice", token=a)
+            self.assertEqual((len(chamadas), chamadas[-1][0].split("/")[6]), (n + 1, "kid456"))
+        finally:
+            del self.serv.cf_agora
+            self.serv.cf_buscar = lambda *a: (599, None)
+            for k, v in velhos.items():
+                os.environ.pop(k, None)
+                if v is not None:
+                    os.environ[k] = v
 
     def test_20_cada_dado_tem_um_dono(self):
         a, b = self.conta("dono_a3d"), self.conta("dono_b3d")

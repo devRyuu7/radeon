@@ -312,3 +312,124 @@ test('chat da live: texto limpo e limite de rajada', () => {
   assert.strictEqual(L.chatPode(h, 1010), null);                 // 6a em 5 s: bloqueia
   assert.ok(L.chatPode(h, 7000));                                 // passou a janela: libera
 });
+
+test('metricas de recepcao: jitter, perda no intervalo, travadas e quadros perdidos', () => {
+  const rel = (ts, o) => [{ id: 'in', type: 'inbound-rtp', kind: 'video', timestamp: ts, jitter: 0.012, ...o }];
+  const a = L.metricasRecepcao(rel(1000, { packetsLost: 10, packetsReceived: 1000, freezeCount: 1, totalFreezesDuration: 0.5, framesDropped: 3 }));
+  assert.strictEqual(a.jitterMs, 12);
+  assert.strictEqual(a.perdaPct, 0);                                 // sem anterior: sem delta
+  const b = L.metricasRecepcao(rel(2000, { packetsLost: 30, packetsReceived: 1380, freezeCount: 3, totalFreezesDuration: 1.25, framesDropped: 7 }), a);
+  assert.strictEqual(b.perdaPct, 5);                                 // 20 perdidos / (380 + 20)
+  assert.strictEqual(b.congelamentos, 2);
+  assert.strictEqual(b.congeladoMs, 750);
+  assert.strictEqual(b.quadrosPerdidos, 4);
+  // contador voltou (conexao nova) e perdidos negativos (duplicados): delta 0, nada negativo
+  const c = L.metricasRecepcao(rel(3000, { packetsLost: 0, packetsReceived: 10, freezeCount: 0, totalFreezesDuration: 0, framesDropped: 0 }), b);
+  assert.deepStrictEqual([c.perdaPct, c.congelamentos, c.congeladoMs, c.quadrosPerdidos], [0, 0, 0, 0]);
+  const v = L.metricasRecepcao(null);
+  assert.strictEqual(v.jitterMs, null);
+  assert.strictEqual(v.brutos, null);
+});
+
+test('cores do HUD: ping, jitter e perda (verde, amarelo, vermelho)', () => {
+  assert.strictEqual(L.corMetrica('ping', 60), 'bom');
+  assert.strictEqual(L.corMetrica('ping', 61), 'medio');
+  assert.strictEqual(L.corMetrica('ping', 141), 'ruim');
+  assert.strictEqual(L.corMetrica('jitter', 30), 'bom');
+  assert.strictEqual(L.corMetrica('jitter', 80), 'medio');
+  assert.strictEqual(L.corMetrica('jitter', 81), 'ruim');
+  assert.strictEqual(L.corMetrica('perda', 0.5), 'bom');
+  assert.strictEqual(L.corMetrica('perda', 5), 'medio');
+  assert.strictEqual(L.corMetrica('perda', 5.1), 'ruim');
+  assert.strictEqual(L.corMetrica('perda', null), '');
+  assert.strictEqual(L.corMetrica('xyz', 1), '');
+});
+
+test('relatorio de qualidade vindo de quem assiste (dado nao confiavel)', () => {
+  assert.deepStrictEqual(L.validarRelatorio({ t: 'q', rtt: 40, jitter: 5, perda: 2.5, cong: 1, fps: 60 }),
+    { rtt: 40, jitter: 5, perda: 2.5, cong: 1, fps: 60 });
+  assert.deepStrictEqual(L.validarRelatorio({ t: 'q', rtt: null, jitter: 'x', perda: 500, cong: 0, fps: -1 }),
+    { rtt: null, jitter: null, perda: 100, cong: 0, fps: null });
+  assert.strictEqual(L.validarRelatorio({ t: 'msg', perda: 0, cong: 0 }), null);
+  assert.strictEqual(L.validarRelatorio({ t: 'q', perda: NaN, cong: 0 }), null);
+  assert.strictEqual(L.validarRelatorio(null), null);
+});
+
+test('adaptacao: uma amostra ruim nao muda; duas seguidas descem a taxa ate o piso e depois a resolucao', () => {
+  const ruim = { perda: 8, cong: 0 }, trava = { perda: 1.5, cong: 2 }, base = { baseKbps: 4000 };
+  let r = L.adaptarEnvio(null, ruim, { agora: 0, ...base });
+  assert.strictEqual(r.mudou, false);
+  assert.strictEqual(r.estado.fator, 1);
+  r = L.adaptarEnvio(r.estado, trava, { agora: 2000, ...base });       // travou com perda: tambem conta como ruim
+  assert.strictEqual(r.mudou, true);
+  assert.strictEqual(r.estado.fator, 0.7);
+  // ruim, meio-termo, ruim: a sequencia zera, nao desce
+  r = L.adaptarEnvio(r.estado, ruim, { agora: 4000, ...base });
+  r = L.adaptarEnvio(r.estado, { perda: 3, cong: 0 }, { agora: 6000, ...base });
+  r = L.adaptarEnvio(r.estado, ruim, { agora: 8000, ...base });
+  assert.strictEqual(r.mudou, false);
+  assert.strictEqual(r.estado.fator, 0.7);
+  // desce ate o piso (800 kbps de 4000 = 0.2) e depois aumenta a escala ate o maximo
+  let e = r.estado;
+  for (let i = 0; i < 40; i++) e = L.adaptarEnvio(e, ruim, { agora: 10000 + i * 2000, ...base }).estado;
+  assert.strictEqual(e.fator, 0.2);
+  assert.strictEqual(e.escala, L.ADAPTA.escalaMax);
+  const env = L.parametrosAdaptados(L.parametrosEnvio('720p60', '720p60'), e);
+  assert.strictEqual(env.maxBitrate, 800000);
+  assert.strictEqual(env.scaleResolutionDownBy, 4);
+  assert.strictEqual(env.maxFramerate, 60);
+});
+
+test('adaptacao: sobe so depois de 10 s bons, primeiro a resolucao, nunca acima do preset', () => {
+  const bom = { perda: 0.2, cong: 0 }, base = { baseKbps: 4000 };
+  let e = { fator: 0.49, escala: 1.5, ruins: 0, bomDesde: null };
+  let r = L.adaptarEnvio(e, bom, { agora: 0, ...base });
+  assert.strictEqual(r.mudou, false);
+  r = L.adaptarEnvio(r.estado, bom, { agora: 8000, ...base });
+  assert.strictEqual(r.mudou, false);
+  r = L.adaptarEnvio(r.estado, bom, { agora: 10000, ...base });
+  assert.strictEqual(r.mudou, true);
+  assert.deepStrictEqual([r.estado.escala, r.estado.fator], [1, 0.49]);     // resolucao volta primeiro
+  r = L.adaptarEnvio(r.estado, bom, { agora: 15000, ...base });
+  assert.strictEqual(r.mudou, false);                                       // mais 10 s para o proximo passo
+  r = L.adaptarEnvio(r.estado, bom, { agora: 20000, ...base });
+  assert.strictEqual(r.estado.fator, 0.588);
+  // um ruim no meio zera a contagem dos bons
+  r = L.adaptarEnvio(r.estado, { perda: 9, cong: 0 }, { agora: 22000, ...base });
+  r = L.adaptarEnvio(r.estado, bom, { agora: 24000, ...base });
+  r = L.adaptarEnvio(r.estado, bom, { agora: 32000, ...base });
+  assert.strictEqual(r.mudou, false);
+  // muitos bons: volta exatamente ao preset (fator 1, escala 1) e para
+  e = r.estado;
+  for (let i = 0; i < 30; i++) e = L.adaptarEnvio(e, bom, { agora: 40000 + i * 10000, ...base }).estado;
+  assert.deepStrictEqual([e.fator, e.escala], [1, 1]);
+  const preset = L.parametrosEnvio('1080p60', '720p60', { largura: 1920, altura: 1080 });
+  assert.deepStrictEqual(L.parametrosAdaptados(preset, e), preset);          // nunca acima da escolha da pessoa
+  assert.deepStrictEqual(L.parametrosAdaptados(preset, { fator: 3, escala: 0.1 }), preset);
+});
+
+test('adaptacao: preset abaixo do piso fica no preset', () => {
+  let e = null;
+  for (let i = 0; i < 6; i++) e = L.adaptarEnvio(e, { perda: 20, cong: 0 }, { agora: i * 2000, baseKbps: 600 }).estado;
+  assert.strictEqual(e.fator, 1);                                            // nao da pra descer a taxa: so a escala
+  assert.ok(e.escala > 1);
+  const env = L.parametrosAdaptados({ maxBitrate: 600000, scaleResolutionDownBy: 1, maxFramerate: 60 }, e);
+  assert.strictEqual(env.maxBitrate, 600000);
+});
+
+test('reinicio de ICE: 3 tentativas com espera crescente', () => {
+  assert.deepStrictEqual([0, 1, 2, 3].map(L.esperaReinicioIce), [0, 2000, 5000, null]);
+  assert.strictEqual(L.esperaReinicioIce(-1), null);
+});
+
+test('travamento sem sinal de rede (tela parada) nao conta como rede ruim', () => {
+  assert.strictEqual(L.travouPelaRede({ cong: 3, perda: 0, jitter: 5 }), false);
+  assert.strictEqual(L.travouPelaRede({ cong: 1, perda: 2, jitter: 5 }), true);
+  assert.strictEqual(L.travouPelaRede({ cong: 1, perda: 0, jitter: 120 }), true);
+  assert.strictEqual(L.travouPelaRede({ cong: 0, perda: 9, jitter: 120 }), false);
+  // usuario parado no Blender: varios "freezes" seguidos sem perda nao derrubam a taxa e nao impedem subir
+  let e = null;
+  for (let i = 0; i < 10; i++) e = L.adaptarEnvio(e, { perda: 0, cong: 2, jitter: 4 }, { agora: i * 2000, baseKbps: 4000 }).estado;
+  assert.strictEqual(e.fator, 1);
+  assert.strictEqual(e.escala, 1);
+});

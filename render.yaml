@@ -36,3 +36,7 @@ services:
         sync: false
       - key: DISCORD_WEBHOOK_RANKING # link de webhook do canal (jeito simples, sem bot): ranking em 3 imagens + quem subiu
         sync: false
+      - key: CF_TURN_KEY_ID          # TURN da Cloudflare para a tela ao vivo (docs/TELA.md) - Turn Token ID
+        sync: false
+      - key: CF_TURN_API_TOKEN       # API token dessa chave TURN - so aqui, nunca no app nem no GitHub
+        sync: false

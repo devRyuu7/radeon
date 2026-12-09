@@ -414,7 +414,7 @@ function criarTela(d) {
     if (tipo === 'pedido') { q.e.fim = false; rodarBomba(); }
     if (tipo === 'fim') q.e.fim = true;
     if ((tipo === 'pedido' || tipo === 'qualidade') && dados) q.e.qualidade = L.nomeQualidade(dados.qualidade);
-    if (tipo === 'qualidade') q.e.trocas++;
+    if (tipo === 'qualidade' && !(dados && dados.reiniciarIce)) q.e.trocas++;      // pedido de reinicio de ICE nao e troca de qualidade
     return enviarSinal('espectador', q.e.para, q.e.sessao, tipo, dados || null);
   }
 

@@ -47,9 +47,27 @@ Nada é gravado no banco: as mensagens ficam numa fila na memória por destinat�
 ```
 
 - `ice_servers`: STUN públicos, sempre.
-- `rotas`: servidores TURN, vindos da variável de ambiente `TELA_ROTAS` (JSON com a lista acima). Sem a variável,
-  `rotas` é `[]` e só funciona conexão direta.
+- `rotas`: servidores TURN, vindos da variável de ambiente `TELA_ROTAS` (JSON com a lista acima) e/ou do TURN da
+  Cloudflare (rota `cloudflare`, abaixo). Sem nenhum dos dois, `rotas` é `[]` e só funciona conexão direta.
 - `ping_url`: endereço HTTP(S) leve para medir o ping até aquela rota.
+
+### TURN da Cloudflare (retransmissão)
+
+Com `CF_TURN_KEY_ID` e `CF_TURN_API_TOKEN` no servidor, `GET /api/v1/tela/ice` ganha a rota
+`{"id": "cloudflare", "nome": "Cloudflare (relay)", "ping_url": "https://speed.cloudflare.com/__down?bytes=0", ...}`.
+
+- O servidor pede credenciais curtas (`POST https://rtc.live.cloudflare.com/v1/turn/keys/<id>/credentials/generate-ice-servers`,
+  `{"ttl": 86400}`) e guarda na memória; renova quando faltam menos de 2 h. O token da chave **nunca** vai para o app,
+  só o usuário/senha temporários do TURN (e só para quem está logado com sessão).
+- Só vão as URLs `turn:`/`turns:` (o STUN já está na lista base), sem as de porta 53.
+- Cloudflare fora do ar: continua com as credenciais velhas enquanto valem; depois disso a rota some (STUN e
+  conexão direta continuam) e o servidor espera 1 min, 2, 4... (máx. 15) antes de tentar de novo. Timeout de 5 s.
+- O log mostra só o status HTTP, nunca o token nem a credencial.
+
+**Configurar:** no painel da Cloudflare, **Realtime > TURN Server > Create** (dê um nome, ex. `radeon`). Copie o
+**Turn Token ID** e o **API Token** (o token aparece uma vez só). No Render, em **Environment** do `radeon-ranking`,
+crie `CF_TURN_KEY_ID` (o Token ID) e `CF_TURN_API_TOKEN` (o API Token) e salve (o serviço reinicia). Pode conviver
+com `TELA_ROTAS`: as rotas de lá vêm primeiro e o app escolhe pelo ping.
 
 ### Lista de amigos
 
@@ -108,3 +126,16 @@ Com 1 monitor a resolução é a caixa máxima; com vários, é o total de pixel
 | `720p60` (padrão) | 1280×720 | 60 | 4 Mbps |
 | `1080p60` | 1920×1080 | 60 | 8 Mbps |
 | `1080p30` | 1920×1080 | 30 | 5 Mbps |
+
+## Reinicio de ICE e qualidade (v 4)
+
+- O `pedido` e a `oferta` levam `v: 4`. Com os dois lados em v 4, uma queda depois de conectar nao fecha a conexao:
+  quem transmite manda uma `oferta` nova com `reinicio: true` e `n` (numero da negociacao) na MESMA conexao, 2,5 s depois
+  de `disconnected` ou na hora em `failed`. Ate 3 tentativas (esperas 0/2/5 s, 8 s de prazo cada); acabou: fecha como antes.
+- Quem assiste responde na mesma conexao (o video nao fecha) e devolve `n` na `resposta`; resposta com `n` velho e ignorada.
+  Se perceber a queda primeiro, pede o reinicio com `qualidade` + `reiniciarIce: true` (app antigo so reaplica a qualidade).
+- A cada 2 s quem assiste manda pelo canal de dados `{t: 'q', rtt, jitter, perda, cong, fps}`. Quem transmite adapta so
+  o envio daquele espectador (`adaptarEnvio`): 2 relatorios ruins seguidos (perda > 5% ou travamento junto com perda/jitter)
+  descem a taxa x0,7 ate 800 kbps e depois a resolucao; 10 s bons sobem de volta, nunca acima do preset.
+- Travamento sozinho nao conta: a captura so manda quadro quando a tela muda, e o Chromium chama isso de "freeze".
+- Teste: `RADEON_TELA_TESTE=1 RADEON_TELA_REINICIO=1` forca um reinicio e confere que o video continua e o ICE trocou.

@@ -371,6 +371,126 @@ function resumirStats(report, anterior = null) {
   return out;
 }
 
+// ---------------------------------------------------------------- qualidade da rede (quem assiste) e adaptacao (quem envia)
+/**
+ * Metricas de qualidade do video recebido (inbound-rtp de video), com deltas desde `anterior` (o retorno anterior).
+ * Devolve {jitterMs, perdaPct, congelamentos, congeladoMs, quadrosPerdidos, brutos: {...contadores, ts}}.
+ * perdaPct = pacotes perdidos no intervalo / (recebidos + perdidos no intervalo). Contador que voltou (conexao nova): delta 0.
+ */
+function metricasRecepcao(report, anterior = null) {
+  const rtp = listaStats(report).find((s) => s.type === 'inbound-rtp' && (s.kind || s.mediaType) === 'video');
+  const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  const brutos = rtp ? { perdidos: n(rtp.packetsLost), recebidos: n(rtp.packetsReceived), congelamentos: n(rtp.freezeCount),
+    congeladoS: n(rtp.totalFreezesDuration), descartados: n(rtp.framesDropped), ts: n(rtp.timestamp) } : null;
+  const out = { jitterMs: rtp && Number.isFinite(Number(rtp.jitter)) ? Math.round(Number(rtp.jitter) * 1000) : null,
+    perdaPct: 0, congelamentos: 0, congeladoMs: 0, quadrosPerdidos: 0, brutos };
+  const a = anterior && anterior.brutos;
+  if (!brutos || !a) return out;
+  const d = (k) => Math.max(0, brutos[k] - a[k]);
+  const perdidos = d('perdidos'), recebidos = d('recebidos');
+  out.perdaPct = perdidos + recebidos > 0 ? Math.round((perdidos / (perdidos + recebidos)) * 1000) / 10 : 0;
+  out.congelamentos = d('congelamentos');
+  out.congeladoMs = Math.round(d('congeladoS') * 1000);
+  out.quadrosPerdidos = d('descartados');
+  return out;
+}
+
+// limites do HUD (cor): ate o 1o = bom (verde), ate o 2o = medio (amarelo), acima = ruim (vermelho)
+const LIMITES_HUD = { ping: [60, 140], jitter: [30, 80], perda: [1, 5] };
+/** Cor de uma metrica do HUD: 'bom' | 'medio' | 'ruim' | '' (sem valor). */
+function corMetrica(tipo, v) {
+  const lim = LIMITES_HUD[tipo];
+  if (!lim || v == null || !Number.isFinite(Number(v))) return '';
+  return v <= lim[0] ? 'bom' : v <= lim[1] ? 'medio' : 'ruim';
+}
+
+/**
+ * Relatorio de qualidade que quem assiste manda pelo canal de dados (dado nao confiavel): numeros limitados ou null.
+ * Formato no canal: {t: 'q', rtt, jitter, perda, cong, fps}.
+ */
+function validarRelatorio(m) {
+  if (!m || typeof m !== 'object' || m.t !== 'q') return null;
+  const num = (v, max) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.min(max, v) : null);
+  const perda = num(m.perda, 100), cong = num(m.cong, 1000);
+  if (perda === null || cong === null) return null;
+  return { rtt: num(m.rtt, 60000), jitter: num(m.jitter, 60000), perda, cong: Math.round(cong), fps: num(m.fps, 1000) };
+}
+
+/**
+ * Travou por causa da rede? A captura de tela so manda quadro quando algo muda (parado = 1 quadro/s), e o Chromium
+ * conta isso como "freeze". Entao travamento sozinho nao e rede ruim: so conta junto com perda (>= 1%) ou jitter alto.
+ */
+function travouPelaRede({ cong = 0, perda = 0, jitter = null } = {}) {
+  return cong > 0 && (perda >= 1 || (jitter != null && jitter > LIMITES_HUD.jitter[1]));
+}
+
+const ADAPTA = {
+  pisoKbps: 800,          // nunca desce a taxa abaixo disso (se o preset ja for menor, fica no preset)
+  descer: 0.7,            // passo para baixo da taxa (x0.7)
+  subir: 1.2,             // passo para cima da taxa (x1.2, ate voltar ao preset)
+  escalaPasso: 1.5,       // depois de chegar no piso: reduz a resolucao (scaleResolutionDownBy x1.5)
+  escalaMax: 4,
+  ruinsSeguidos: 2,       // 2 relatorios ruins seguidos para descer (1 amostra ruim nao muda nada)
+  bomMs: 10000,           // 10 s bons para subir um passo
+  perdaRuim: 5, perdaBoa: 1,
+};
+/** Estado inicial da adaptacao de um espectador (fator <= 1 na taxa, escala >= 1 na resolucao). */
+const adaptacaoInicial = () => ({ fator: 1, escala: 1, ruins: 0, bomDesde: null });
+
+/**
+ * Decide a adaptacao do envio para UM espectador a partir de um relatorio dele (de validarRelatorio), com histerese.
+ * Ruim = perda > 5% ou travou pela rede (travouPelaRede) no intervalo; 2 ruins seguidos: desce a taxa (x0.7, ate o piso), no piso aumenta a escala.
+ * Bom = perda < 1% e sem travar; 10 s bons seguidos: sobe um passo (primeiro a resolucao, depois a taxa), ate o preset.
+ * `baseKbps` = a taxa do preset/escolha da pessoa. Devolve {estado, mudou}.
+ */
+function adaptarEnvio(estado, rel, { agora = 0, baseKbps = 4000 } = {}) {
+  const e = { ...adaptacaoInicial(), ...(estado || {}) };
+  if (!rel) return { estado: e, mudou: false };
+  const fatorMin = Math.min(1, ADAPTA.pisoKbps / Math.max(1, baseKbps));
+  const trava = travouPelaRede(rel);
+  const ruim = rel.perda > ADAPTA.perdaRuim || trava;
+  const bom = rel.perda < ADAPTA.perdaBoa && !trava;
+  let mudou = false;
+  if (ruim) {
+    e.bomDesde = null;
+    e.ruins += 1;
+    if (e.ruins >= ADAPTA.ruinsSeguidos) {
+      e.ruins = 0;
+      if (e.fator > fatorMin + 1e-9) { e.fator = Math.max(fatorMin, e.fator * ADAPTA.descer); mudou = true; }
+      else if (e.escala < ADAPTA.escalaMax) { e.escala = Math.min(ADAPTA.escalaMax, e.escala * ADAPTA.escalaPasso); mudou = true; }
+    }
+  } else if (bom) {
+    e.ruins = 0;
+    if (e.bomDesde == null) e.bomDesde = agora;
+    else if (agora - e.bomDesde >= ADAPTA.bomMs) {
+      e.bomDesde = agora;                                          // mais 10 s bons para o proximo passo
+      if (e.escala > 1) { e.escala = Math.max(1, e.escala / ADAPTA.escalaPasso); mudou = true; }
+      else if (e.fator < 1) { e.fator = Math.min(1, e.fator * ADAPTA.subir); mudou = true; }
+    }
+  } else { e.ruins = 0; e.bomDesde = null; }                     // meio-termo: nao mexe e zera as sequencias
+  e.fator = Math.round(e.fator * 10000) / 10000;
+  e.escala = Math.round(e.escala * 10000) / 10000;
+  return { estado: e, mudou };
+}
+
+/** Aplica a adaptacao nos parametros de parametrosEnvio: nunca acima do preset/escolha (fator <= 1, escala >= 1). */
+function parametrosAdaptados(env, estado) {
+  if (!estado) return env;
+  const fator = Math.min(1, Math.max(0, Number(estado.fator) || 1));
+  const escala = Math.max(1, Number(estado.escala) || 1);
+  const piso = Math.min(env.maxBitrate, ADAPTA.pisoKbps * 1000);
+  return { ...env, maxBitrate: Math.max(piso, Math.round(env.maxBitrate * fator)),
+    scaleResolutionDownBy: Math.round(env.scaleResolutionDownBy * escala * 100) / 100 };
+}
+
+// reinicio de ICE (a rede oscilou depois de ja ter conectado): ate 3 tentativas, com espera crescente entre elas
+const REINICIO_ICE = { esperas: [0, 2000, 5000], queda: 2500, prazo: 8000 };
+/** Espera (ms) antes da tentativa `n` (0, 1, 2...) de reiniciar o ICE, ou null = acabaram as tentativas. */
+function esperaReinicioIce(n) {
+  const i = Math.floor(Number(n));
+  return i >= 0 && i < REINICIO_ICE.esperas.length ? REINICIO_ICE.esperas[i] : null;
+}
+
 // ---------------------------------------------------------------- chat da tela ao vivo
 const CHAT_MAX = 500;            // caracteres por mensagem
 const CHAT_HIST = 50;            // quem entra depois ve as ultimas 50
@@ -389,11 +509,12 @@ function chatPode(horarios, agora, max = CHAT_RAJADA, janelaMs = 5000) {
   return v;
 }
 
-return {
+return { travouPelaRede,
   CHAT_MAX, CHAT_HIST, limparChat, chatPode,
   QUALIDADES, QUALIDADE_PADRAO, MAX_ESPECTADORES, TIPOS, SESSAO_RE, MOTIVOS, DE_ESPECTADOR, DE_TRANSMISSOR,
   qualidade, nomeQualidade, restricoesCaptura, restricoesAplicar, qualidadeCaptura, parametrosEnvio, aplicarParametros,
   ordenarCodecs, sdpTaxaInicial, mediana, escolherRota, montarIce, validarSinal, rotearSinal, decidirPedido, hwndDaFonte, acharFonte,
-  listaStats, resumirStats, ordenarMonitores, layoutComposto, fracoesLayout, validarLayout, viewBoxMonitor, proporcaoVisivel, tamanhoJanela,
+  listaStats, resumirStats, metricasRecepcao, LIMITES_HUD, corMetrica, validarRelatorio, ADAPTA, adaptacaoInicial, adaptarEnvio,
+  parametrosAdaptados, REINICIO_ICE, esperaReinicioIce, ordenarMonitores, layoutComposto, fracoesLayout, validarLayout, viewBoxMonitor, proporcaoVisivel, tamanhoJanela,
 };
 }));
