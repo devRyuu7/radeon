@@ -123,6 +123,7 @@ class BotDiscord:
         self._cache = {}
         self._cache_lock = threading.Lock()
         self._cliques = {}
+        self._fotos_cache, self._fotos_em = {}, 0.0
         self._fila = queue.Queue(maxsize=200)
         self._trabalhador = None
         self._parar = threading.Event()
@@ -152,8 +153,20 @@ class BotDiscord:
 
     # ---------------- dados + imagem
     def _fotos(self, usuarios):
+        """Fotos dos usuarios (bytes ou None), guardadas em memoria por 10 min: buscar no Turso e lento."""
         if not usuarios:
             return {}
+        agora = self.relogio()
+        if agora - self._fotos_em > 600:
+            self._fotos_cache, self._fotos_em = {}, agora
+        faltam = [u for u in usuarios if str(u).lower() not in self._fotos_cache]
+        if faltam:
+            novas = self._fotos_banco(faltam)
+            for u in faltam:
+                self._fotos_cache[str(u).lower()] = novas.get(str(u).lower())
+        return {str(u).lower(): self._fotos_cache.get(str(u).lower()) for u in usuarios}
+
+    def _fotos_banco(self, usuarios):
         try:
             marcas = ",".join("?" * len(usuarios))
             rows = self.servico._q(f"SELECT usuario, foto, roblox_img FROM usuarios WHERE usuario IN ({marcas})",
@@ -256,16 +269,25 @@ class BotDiscord:
         if len(self._cliques) > 2000:
             self._cliques = {k: v for k, v in self._cliques.items() if agora - v < 60}
         msg_id = str((it.get("message") or {}).get("id") or "")
-        painel = self._ler("painel") or {}
-        if msg_id and msg_id == painel.get("msg"):     # mexeram na mensagem fixa: lembra a aba escolhida
-            painel.update(aba=aba, per=per, hash="")
-            self._gravar("painel", painel)
-        if str((it.get("data") or {}).get("custom_id") or "").endswith(":r"):
-            with self._cache_lock:
-                self._cache.pop((aba, per, periodo_de(per)), None)
-        self._agendar(lambda: self._editar_original(it, aba, per))
+        recarregar = str((it.get("data") or {}).get("custom_id") or "").endswith(":r")
+        # o Discord so espera 3 s: nada de banco aqui (o Turso pode estar ocupado); tudo vai para a fila
+        self._agendar(lambda: self._depois_do_clique(it, aba, per, msg_id, recarregar))
         return {"type": 7, "data": {"content": self.conteudo(aba, per, carregando=True),
                                     "components": componentes(aba, per), "allowed_mentions": {"parse": []}}}
+
+    def _depois_do_clique(self, it, aba, per, msg_id, recarregar):
+        if recarregar:
+            with self._cache_lock:
+                self._cache.pop((aba, per, periodo_de(per)), None)
+            self._fotos_cache.clear()
+        try:
+            painel = self._ler("painel") or {}
+            if msg_id and msg_id == painel.get("msg"):     # mexeram na mensagem fixa: lembra a aba escolhida
+                painel.update(aba=aba, per=per, hash="")
+                self._gravar("painel", painel)
+        except Exception as e:
+            self.log(f"[discord] painel: {e}")
+        self._editar_original(it, aba, per)
 
     def _comando(self, it):
         d = it.get("data") or {}

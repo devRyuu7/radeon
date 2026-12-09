@@ -247,6 +247,20 @@ class Interacoes(unittest.TestCase):
         self.bot._cache.clear()
         self.bot._cliques.clear()
 
+    def test_clique_responde_sem_banco(self):
+        """O Discord so espera 3 s: o clique nao pode esperar o banco (ele vai para a fila)."""
+        fila, q_velho, ag_velho = [], self.serv._q, self.bot._agendar
+        def banco_travado(*a, **k):
+            raise AssertionError("clique tocou no banco antes de responder")
+        self.serv._q, self.bot._agendar = banco_travado, fila.append
+        try:
+            r = self.bot._clique({"data": {"custom_id": "rank:foco:mes:r"}, "member": {"user": {"id": "77"}},
+                                  "message": {"id": "1"}, "token": "x" * 20, "application_id": APP})
+        finally:
+            self.serv._q, self.bot._agendar = q_velho, ag_velho
+        self.assertEqual(r["type"], 7)
+        self.assertEqual(len(fila), 1)
+
     def post(self, corpo, assinar=True, sig=None):
         dados = json.dumps(corpo).encode()
         ts = "1765200000"
