@@ -1194,3 +1194,38 @@ input[type=text], input[type=number], input[type=password], input[type=date], se
 @keyframes dono-brilho { 0%, 55% { left: -60%; } 100% { left: 130%; } }
 .tag-dono.so-ic { padding: 3px 5px; margin-left: 5px; }
 .tag-dono.so-ic svg { width: 11px; height: 11px; }
+
+/* ---------------- ajustes mais compactos: controle + botao na mesma linha */
+.aj-par { display: flex; align-items: center; gap: 8px; flex: none; }
+.aj-min { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mudo); }
+.aj-min input[type=number] { width: 52px; padding: 5px 7px; text-align: center; }
+.btn.aj-chip { color: var(--mudo); }
+.btn.aj-chip.on { color: var(--acc-claro); border-color: var(--acc); background: var(--acc-fundo); }
+.btn.aj-chip.on::before { content: "✓ "; }
+.aj-bts .aj-status { margin: 0 0 0 auto; align-self: center; }
+.aj-linha .txt small .aj-status { display: inline; margin: 0; padding: 0; background: none; border: 0; font: inherit; }
+
+/* ---------------- ajustes por categoria: menu na esquerda + cartoes um embaixo do outro */
+.aj-corpo { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 18px; align-items: start; }
+.aj-nav { position: sticky; top: 0; display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: var(--r);
+  background: var(--card); border: 1px solid var(--borda); }
+.aj-nav button { display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 10px; border-radius: 10px; text-align: left;
+  background: none; border: 1px solid transparent; color: var(--mudo); cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.aj-nav button:hover { background: rgba(255, 255, 255, .04); color: var(--txt); }
+.aj-nav button i { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 9px;
+  background: var(--card2); color: var(--mudo); transition: background .15s, color .15s; }
+.aj-nav button i svg.ic { width: 16px; height: 16px; }
+.aj-nav button span { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.aj-nav button b { font: 700 12.5px var(--f-tit); letter-spacing: .5px; text-transform: uppercase; }
+.aj-nav button small { font-size: 11px; color: var(--apagado); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aj-nav button.on { background: var(--acc-fundo); border-color: color-mix(in srgb, var(--acc) 45%, transparent); color: var(--txt); }
+.aj-nav button.on i { background: var(--acc); color: #160a00; box-shadow: 0 0 16px color-mix(in srgb, var(--acc) 45%, transparent); }
+.aj-corpo .aj-grade { display: flex; flex-direction: column; align-items: stretch; gap: 14px; max-width: 900px; }
+.aj-corpo .aj-grade > .cartao[hidden] { display: none; }
+.aj-corpo .aj-grade > .cartao { padding: 16px 20px 10px; }
+.aj-corpo .aj-grade > .cartao > .kick:first-child { font-size: 11px; padding-bottom: 10px; margin-bottom: 2px; border-bottom: 1px solid var(--borda); }
+.aj-mostra { animation: aj-entra .28s var(--ease) both; }
+.aj-mostra + .aj-mostra { animation-delay: .05s; }
+@keyframes aj-entra { from { opacity: 0; transform: translateY(8px); } }
+@media (max-width: 980px) { .aj-corpo { grid-template-columns: 1fr; } .aj-nav { position: static; flex-direction: row; flex-wrap: wrap; }
+  .aj-nav button { width: auto; } .aj-nav button small { display: none; } }

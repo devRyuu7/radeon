@@ -24,4 +24,7 @@ const DEFAULT_CFG = {
   dm_ativo: false, dm_posicao: 'auto', dm_animacao: 'deslizar', dm_duracao_s: 6,
 };
 
-module.exports = { MOEDAS, MOEDA_TXT, TAXAS_BRL, TIPOS, MODOS, DEFAULT_CFG };
+// fixos no sistema: ninguem troca pelos Ajustes (nem editando o config.json), senao da pra roubar no foco e nas metas
+const CFG_FIXA = { ocio_seg: 50, meta_minima_h: 0, horas_max_dia: 8, apps_liberados: 'discord' };
+
+module.exports = { MOEDAS, MOEDA_TXT, TAXAS_BRL, TIPOS, MODOS, DEFAULT_CFG, CFG_FIXA };

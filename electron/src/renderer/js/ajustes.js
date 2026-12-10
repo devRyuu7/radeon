@@ -19,10 +19,7 @@
     <div class="aj-grade">
       <div class="cartao entra"><div class="kick">Trabalho e metas</div>
         ${linha('Dias de trabalho', 'a meta é dividida só por esses dias', `<div class="dias" id="aj-dias">${DIAS.map((d, i) => `<button data-d="${i}">${d}</button>`).join('')}</div>`)}
-        ${linha('Pausa por ócio (s)', 'sem mexer mouse/teclado por isso = pausa', num('ocio_seg', 10))}
-        ${linha('Meta mínima por dia (h)', 'mesmo se os prazos pedirem menos', num('meta_minima_h', 0.5))}
-        ${linha('Máximo por dia (h)', 'acima disso avisa risco de atraso', num('horas_max_dia', 0.5))}
-        ${linha('Outros programas de trabalho', 'separados por vírgula (exe ou título)', '<input type="text" data-txt="apps_trabalho_extra">')}
+        ${linha('Outros programas de trabalho', 'separados por vírgula', '<input type="text" data-txt="apps_trabalho_extra">')}
       </div>
       <div class="cartao entra"><div class="kick">Blender e entregas</div>
         ${linha('Ao terminar um render', '', segm('ao_renderizar', MODOS))}
@@ -31,31 +28,22 @@
         ${linha('Pasta de entregas', '<span id="aj-pasta">nenhuma</span>', '<button class="btn peq" id="aj-pasta-bt">Escolher</button>')}
         ${linha('Só contar o blender.exe', 'ignora abas “Blender” no navegador', tog('exigir_processo_blender'))}
       </div>
-      <div class="cartao entra"><div class="kick">Avisos e procrastinação</div>
-        ${linha('Overlay no canto da tela', 'mini timer sempre no topo; arraste para mover', '<div class="toggle" id="aj-overlay"></div>')}
-        ${linha('Pop-ups de aviso', 'no canto da tela, sem tirar o foco do Blender', tog('notificacao_windows'))}
-        ${linha('Sons', '', tog('sons'))}
-        ${linha('Volume', '', segm('volume_sons', [['baixo', 'Baixo'], ['médio', 'Médio'], ['alto', 'Alto']]))}
-        <div class="aj-bts"><button class="btn peq" id="aj-t-som">♪ Testar som</button><button class="btn peq" id="aj-t-pop">Testar pop-up</button>
-          <button class="btn peq" id="aj-recentrar">Recentralizar overlay</button></div>
-        ${linha('Bronca quando procrastinar', 'YouTube, TikTok… no meio do trabalho', tog('vigiar_procrastinacao'))}
-        ${linha('Minutos até a bronca', '', num('procrastinacao_min', 1))}
-        ${linha('Apps liberados', 'não contam como procrastinação', '<input type="text" data-txt="apps_liberados">')}
+      <div class="cartao entra"><div class="kick">Avisos</div>
+        ${linha('Overlay no canto', 'mini timer por cima de tudo', '<div class="aj-par"><button class="btn peq" id="aj-recentrar" title="Volta o overlay pro meio da tela">Centralizar</button><div class="toggle" id="aj-overlay"></div></div>')}
+        ${linha('Pop-ups', '', '<div class="aj-par"><button class="btn peq" id="aj-t-pop">Testar</button><div class="toggle" data-tog="notificacao_windows"></div></div>')}
+        ${linha('Sons', '', '<div class="aj-par"><button class="btn peq" id="aj-t-som">Testar</button><div class="segm" id="aj-som"><button data-v="off">Off</button><button data-v="baixo">Baixo</button><button data-v="médio">Médio</button><button data-v="alto">Alto</button></div></div>')}
+        ${linha('Bronca ao procrastinar', 'YouTube, TikTok… no meio do trabalho', `<div class="aj-par"><span class="aj-min">após ${num('procrastinacao_min', 1)} min</span>${tog('vigiar_procrastinacao')}</div>`)}
         ${linha('O X só minimiza', 'fica na bandeja contando', tog('x_minimiza'))}
-        ${linha('Abrir junto com o Windows', 'fica quieto na bandeja e só aparece quando você abre o Blender, ZBrush ou Substance Painter', tog('iniciar_com_windows'))}
+        ${linha('Abrir com o Windows', 'só aparece quando abre Blender, ZBrush ou Substance', tog('iniciar_com_windows'))}
       </div>
       <div class="cartao entra"><div class="kick">Tela ao vivo</div>
         ${linha('Pedidos para ver minha tela', 'amigos só conseguem pedir quando você está online', segm('tela_pedidos', [['perguntar', 'Perguntar'], ['aprovar', 'Aprovar sempre'], ['negar', 'Negar sempre']]))}
       </div>
       <div class="cartao entra"><div class="kick">Discord e automações</div>
-        ${linha('Webhook do Discord', 'manda um resumo a cada entrega', '<input type="text" class="largo" data-txt="webhook_url" placeholder="https://discord.com/api/webhooks/…" style="width:220px">')}
-        ${linha('Avisar no Discord ao entregar', '', tog('discord_ao_concluir'))}
-        ${linha('Testar webhook', '<span id="aj-wh"></span>', '<button class="btn peq" id="aj-wh-bt">Testar</button>')}
-        ${linha('Status no perfil do Discord', '“Jogando Vertex · Pintando no Substance”', tog('discord_presence'))}
-        ${linha('Mostrar quando procrastinar', 'todo mundo vê “Procrastinando 👀” kk', tog('discord_procrastinacao'))}
-        ${linha('Mostrar o nome do projeto', 'nome do arquivo .blend e triângulos', tog('discord_mostrar_projeto'))}
-        <div class="aj-status" id="aj-drpc"></div>
-        <div class="aj-bts"><button class="btn peq" id="aj-resumo">Enviar resumo ao Discord</button></div>
+        ${linha('Webhook', '<span id="aj-wh">resumo no canal a cada entrega</span>', '<div class="aj-par"><input type="text" data-txt="webhook_url" placeholder="https://discord.com/api/webhooks/…" style="width:190px"><button class="btn peq" id="aj-wh-bt">Testar</button></div>')}
+        ${linha('Avisar ao entregar', '', '<div class="aj-par"><button class="btn peq" id="aj-resumo" title="Manda o resumo de hoje agora">Enviar resumo</button><div class="toggle" data-tog="discord_ao_concluir"></div></div>')}
+        ${linha('Status no perfil', '<span id="aj-drpc">“Jogando Vertex · Pintando no Substance”</span>', tog('discord_presence'))}
+        ${linha('No status, mostrar', '', '<div class="aj-par"><button class="btn peq aj-chip" data-tog="discord_mostrar_projeto">Projeto</button><button class="btn peq aj-chip" data-tog="discord_procrastinacao">Procrastinação</button></div>')}
       </div>
       <div class="cartao entra"><div class="kick">DMs do Discord</div>
         ${linha('Mostrar DMs do Discord enquanto trabalho', 'só quando o timer está contando · só DM de pessoa (servidor e grupo não) · só leitura', tog('dm_ativo'))}
@@ -69,15 +57,12 @@
         <p class="mudo peq-txt">Lê as notificações que o próprio Discord mostra no Windows (sem token, sem login). As notificações do Discord precisam estar ativadas no Windows.</p>
       </div>
       <div class="cartao entra"><div class="kick">Voz do Vertex</div>
-        ${linha('Falar comigo', 'boas-vindas, entregas, elogios, perguntas…', '<div class="toggle" id="aj-voz-on"></div>')}
-        ${linha('Voz', 'automática = pelo nome da sua conta', '<select id="aj-voz-id" style="width:200px"></select>')}
-        ${linha('Personalidade', 'o jeito que o Vertex fala com você', '<div class="segm" id="aj-pers"><button data-v="gentil">🌸 Gentil</button><button data-v="agil">⚡ Ágil</button><button data-v="resenha">🔥 Resenha</button></div>')}
-        ${linha('Quanto ela fala', 'falas espontâneas', '<div class="segm" id="aj-voz-freq"><button data-v="pouco">Pouco</button><button data-v="normal">Normal</button><button data-v="bastante">Bastante</button></div>')}
-        <p class="mudo peq-txt">Voz realista (Fish Audio) já vem no Vertex: funciona com a sua conta, sem chave. Sem internet ela usa a voz do Windows.</p>
-        ${linha('Usar IA na conversa', 'sem IA ele responde com os seus dados (grátis)', '<div class="toggle" id="aj-ia-on"></div>')}
-        <div class="aj-bts"><button class="btn peq primario" id="aj-voz-busca">🔎 Procurar voz</button><button class="btn peq" id="aj-voz-teste">▶ Testar voz</button>
-          <button class="btn peq" id="aj-conversar">◉ Conversar</button><button class="btn peq" id="aj-calar">🔇 Calar</button></div>
-        <div class="aj-status" id="aj-voz-st"></div>
+        ${linha('Falar comigo', '', '<div class="toggle" id="aj-voz-on"></div>')}
+        ${linha('Voz', '', '<div class="aj-par"><select id="aj-voz-id" style="width:170px"></select><button class="btn peq" id="aj-voz-busca">Procurar</button><button class="btn peq" id="aj-voz-teste" title="Testar voz">▶</button></div>')}
+        ${linha('Jeito', '', '<div class="segm" id="aj-pers"><button data-v="gentil">Gentil</button><button data-v="agil">Ágil</button><button data-v="resenha">Resenha</button></div>')}
+        ${linha('Quanto fala', '', '<div class="segm" id="aj-voz-freq"><button data-v="pouco">Pouco</button><button data-v="normal">Normal</button><button data-v="bastante">Bastante</button></div>')}
+        ${linha('IA na conversa', '', '<div class="toggle" id="aj-ia-on"></div>')}
+        <div class="aj-bts"><button class="btn peq" id="aj-conversar">Conversar</button><button class="btn peq" id="aj-calar">Calar</button><span class="aj-status" id="aj-voz-st"></span></div>
       </div>
       <div class="cartao entra"><div class="kick">Add-on do Blender</div>
         <p class="mudo peq-txt">Avisa o app quando o render termina ou você exporta, e mostra o nome do projeto no Discord.</p>
@@ -98,6 +83,36 @@
       <div class="cartao entra"><div class="kick">Registro <span class="dir"><a href="#" id="aj-abrir">abrir pasta dos dados</a></span></div>
         <div class="log" id="aj-log"></div></div>
     </div>`;
+
+  // ---------------- categorias: menuzinho na esquerda, uma categoria por vez (sem buraco entre cartoes de alturas diferentes)
+  const CATS = [
+    ['trabalho', 'Trabalho', 'dias, Blender e entregas', 'cubo'],
+    ['avisos', 'Avisos', 'overlay, pop-ups e sons', 'sino'],
+    ['social', 'Discord e tela', 'webhook, status e DMs', 'discord'],
+    ['voz', 'Voz do Vertex', 'voz, jeito e conversa', 'mic'],
+    ['aparencia', 'Aparência', 'cores, tema e fundo', 'paleta'],
+    ['sistema', 'Sistema', 'add-on, versão e registro', 'servidor'],
+  ];
+  const CAT_DO_CARTAO = ['trabalho', 'trabalho', 'avisos', 'social', 'social', 'social', 'voz', 'sistema', 'aparencia', 'sistema'];
+  const grade = R.$('.aj-grade', pg);
+  [...grade.children].forEach((c, i) => { c.dataset.cat = CAT_DO_CARTAO[i] || 'sistema'; });
+  const corpo = document.createElement('div');
+  corpo.className = 'aj-corpo entra';
+  corpo.innerHTML = `<nav class="aj-nav">${CATS.map(([id, t, d, ic]) => `<button type="button" data-cat="${id}">
+    <i>${R.ic(ic)}</i><span><b>${t}</b><small>${d}</small></span></button>`).join('')}</nav>`;
+  grade.replaceWith(corpo);
+  corpo.appendChild(grade);
+  let catAtual = localStorage.getItem('aj-cat') || 'trabalho';
+  function mostrarCat(id) {
+    catAtual = CATS.some((c) => c[0] === id) ? id : 'trabalho';
+    localStorage.setItem('aj-cat', catAtual);
+    R.$$('.aj-nav button', pg).forEach((b) => b.classList.toggle('on', b.dataset.cat === catAtual));
+    [...grade.children].forEach((c) => { c.hidden = c.dataset.cat !== catAtual; if (!c.hidden) { c.classList.remove('aj-mostra'); void c.offsetWidth; c.classList.add('aj-mostra'); } });
+    pg.scrollTop = 0;
+  }
+  R.$$('.aj-nav button', pg).forEach((b) => { b.onclick = () => { R.som('clique'); mostrarCat(b.dataset.cat); }; });
+  mostrarCat(catAtual);
+  R.ajustesCat = mostrarCat;
 
   const set = (k, v) => R.acao('setCfg', k, v).then((cfg) => { R.dados.cfg = cfg; pintar(R.dados); }).catch(R.erro);
   R.$$('[data-tog]', pg).forEach((t) => { t.onclick = () => { R.som('clique'); set(t.dataset.tog, !R.dados.cfg[t.dataset.tog]); }; });
@@ -125,6 +140,11 @@
   R.$('#aj-resumo').onclick = () => R.acao('resumoDiscord').then((m) => R.aviso('Discord', m || 'Resumo enviado.', 'ok')).catch(R.erro);
   R.$('#aj-overlay').onclick = async () => { R.dados.cfg.overlay_visivel = await R.acao('setOverlay', R.dados.cfg.overlay_visivel === false); pintar(R.dados); };
   R.$('#aj-t-som').onclick = () => R.som('entregue');
+  // sons: Off desliga; o resto liga e escolhe o volume
+  R.$$('#aj-som button').forEach((b) => { b.onclick = async () => {
+    if (b.dataset.v === 'off') return set('sons', false);
+    await R.acao('setCfg', 'volume_sons', b.dataset.v); set('sons', true); R.som('clique');
+  }; });
   R.$('#aj-t-pop').onclick = () => R.acao('testarPopup');
   R.$('#aj-recentrar').onclick = () => R.acao('recentralizarOverlay');
   // DMs do Discord
@@ -155,8 +175,7 @@
     sel.value = v.cfg.voz_id || '';
     R.$$('#aj-voz-freq button').forEach((b) => b.classList.toggle('on', (v.cfg.frequencia || 'normal') === b.dataset.v));
     R.$$('#aj-pers button').forEach((b) => b.classList.toggle('on', (v.cfg.personalidade || 'gentil') === b.dataset.v));
-    st('#aj-voz-st', `${v.realista ? 'voz realista (Fish)' : 'voz do Windows (entre na conta para a realista)'} · ${v.cfg.ia_ligada && v.temIa ? 'IA ligada' : 'conversa offline'}${v.ultimoErro ? ` · último erro: ${v.ultimoErro}` : ''}`,
-      v.ultimoErro ? 'laranja' : '');
+    st('#aj-voz-st', v.ultimoErro ? `último erro: ${v.ultimoErro}` : (v.realista ? '' : 'sem internet: voz do Windows'), v.ultimoErro ? 'laranja' : '');
   }
   const setVoz = (k, val) => R.acao('setVoz', k, val).then(pintarVoz).catch(R.erro);
   R.$('#aj-voz-on').onclick = () => setVoz('ligada', !R.$('#aj-voz-on').classList.contains('on'));
@@ -205,6 +224,7 @@
     R.$('#aj-cor-livre').classList.toggle('on', ehLivre);
     R.$('#aj-cor-livre').style.setProperty('--c', ehLivre ? corAtual : 'transparent');
     if (document.activeElement !== R.$('#aj-cor-livre input')) R.$('#aj-cor-livre input').value = corAtual;
+    R.$$('#aj-som button').forEach((b) => b.classList.toggle('on', cfg.sons ? cfg.volume_sons === b.dataset.v : b.dataset.v === 'off'));
     R.$('#aj-pasta').textContent = cfg.pasta_entregas || 'nenhuma';
     R.$('#aj-overlay').classList.toggle('on', cfg.overlay_visivel !== false);
     R.$$('.dm-mapa-caixa [data-v]').forEach((b) => b.classList.toggle('on', (cfg.dm_posicao || 'auto') === b.dataset.v));

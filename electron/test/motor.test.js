@@ -109,7 +109,8 @@ test('reordenar a fila arrastando e salvar no dados.json', () => {
 });
 
 test('meta do dia batida dispara uma vez', () => {
-  const { m, f } = novo({ meta_minima_h: 0.01, dias_trabalho: [0, 1, 2, 3, 4, 5, 6] });
+  const { m, f } = novo({ dias_trabalho: [0, 1, 2, 3, 4, 5, 6] });
+  m.cfg.meta_minima_h = 0.01;                 // a meta agora e fixa no sistema; aqui so encurta pra testar o aviso
   m.adicionarRapido('Ana dragao 850 12h');
   let metas = 0;
   m.on('meta', () => { metas += 1; });
@@ -130,4 +131,12 @@ test('le dados.json do app antigo (Python) sem perder nada', () => {
   assert.strictEqual(d.extra_do_python, 42);
   assert.strictEqual(d.comissoes[0].segundos, 15);
   assert.strictEqual(d.dias['2026-12-01'].total, 105);
+});
+
+test('ocio, metas e apps liberados ficam fixos: config.json e Ajustes nao trocam', () => {
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'radeon-'));
+  const p = path.join(pasta, 'config.json');
+  fs.writeFileSync(p, JSON.stringify({ ocio_seg: 28800, meta_minima_h: 0, horas_max_dia: 99, apps_liberados: 'youtube' }));
+  const cfg = core.loadCfg(p);
+  assert.deepStrictEqual([cfg.ocio_seg, cfg.horas_max_dia, cfg.apps_liberados], [50, 8, 'discord']);
 });

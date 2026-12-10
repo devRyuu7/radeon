@@ -217,7 +217,7 @@ function criarAcoes(ctx) {
     concluirAtual: () => !!ctx.motor.concluirAtual('manual'),
     desfazer: () => ctx.motor.desfazer(),
     reabrir: (cid) => ctx.motor.reabrir(cid),
-    setCfg: (k, v) => { if (k in core.DEFAULT_CFG) ctx.motor.setCfg(k, v); return ctx.motor.cfg; },
+    setCfg: (k, v) => { if (k in core.DEFAULT_CFG && !(k in core.CFG_FIXA)) ctx.motor.setCfg(k, v); return ctx.motor.cfg; },
     dados: () => ctx.motor.dados(),
     escolherPasta: async () => {
       const r = await dialog.showOpenDialog(ctx.janela, { properties: ['openDirectory'] });

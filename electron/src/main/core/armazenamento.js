@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const { DEFAULT_CFG } = require('./constantes');
+const { DEFAULT_CFG, CFG_FIXA } = require('./constantes');
 const { dayKey, nowIso } = require('./analisadores');
 
 function defaultEventsDir() {
@@ -30,7 +30,7 @@ function loadCfg(p) {
     for (const k of Object.keys(DEFAULT_CFG)) if (k in d) cfg[k] = d[k];
     for (const k of Object.keys(d)) if (!(k in cfg)) cfg[k] = d[k];     // chaves extras (do app antigo) ficam
   } catch (_) { /* config quebrada: padrao */ }
-  return cfg;
+  return Object.assign(cfg, CFG_FIXA);
 }
 
 const eventsDir = (cfg) => cfg.pasta_eventos || defaultEventsDir();
