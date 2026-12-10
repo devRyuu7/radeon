@@ -1157,3 +1157,40 @@ input[type=text], input[type=number], input[type=password], input[type=date], se
 
 /* botao "Ver tela ao vivo" dos amigos: mais quadrado */
 .btn.am-tela { border-radius: 4px; }
+
+/* ---------------- menuzinho de status (clicar na foto no pe do menu) */
+.st-menu { position: fixed; z-index: 90; width: 236px; padding: 6px; border-radius: 14px; background: #161618;
+  border: 1px solid var(--borda); box-shadow: 0 18px 40px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .02) inset;
+  animation: st-abre .16s var(--ease) both; transform-origin: bottom left; }
+@keyframes st-abre { from { opacity: 0; transform: translateY(6px) scale(.97); } }
+.st-atual { padding: 8px 10px 9px; margin-bottom: 4px; border-bottom: 1px solid var(--borda); }
+.st-atual small { display: block; font: 700 9px var(--f-tit); letter-spacing: 1.5px; text-transform: uppercase; color: var(--apagado); }
+.st-atual b { display: flex; align-items: center; gap: 7px; margin-top: 4px; font: 700 13px var(--f-tit); letter-spacing: .4px; }
+.st-atual b svg { width: 13px; height: 13px; }
+.st-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 9px; border: 1px solid transparent;
+  border-radius: 9px; background: none; color: var(--txt); text-align: left; cursor: pointer; transition: background .12s, border-color .12s; }
+.st-menu button:hover { background: rgba(255, 255, 255, .05); }
+.st-menu button.on { background: color-mix(in srgb, var(--c) 12%, transparent); border-color: color-mix(in srgb, var(--c) 40%, transparent); }
+.st-menu button i { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 8px; color: var(--c);
+  background: color-mix(in srgb, var(--c) 14%, transparent); }
+.st-menu button i svg { width: 13px; height: 13px; }
+.st-menu button span { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.st-menu button span b { font: 700 12px var(--f-tit); letter-spacing: .4px; }
+.st-menu button span small { font-size: 10.5px; color: var(--mudo); }
+.st-menu .st-perfil { justify-content: center; margin-top: 4px; padding: 7px; border-top: 1px solid var(--borda); border-radius: 0 0 9px 9px;
+  font: 700 10px var(--f-tit); letter-spacing: 1.2px; text-transform: uppercase; color: var(--mudo); }
+.st-menu .st-perfil:hover { color: var(--acc-claro); }
+[data-tema="dia"] .st-menu { background: #fff; }
+
+/* ---------------- tag de dono: coroa em svg, ouro com brilho passando */
+.tag-dono { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 7px; margin-left: 6px;
+  border-radius: 999px; vertical-align: middle; font: 800 9.5px var(--f-tit); letter-spacing: 1.6px; text-transform: uppercase;
+  color: #ffd76a; background: linear-gradient(180deg, #2a2108, #191304); border: 1px solid #c9971a;
+  box-shadow: 0 0 0 1px rgba(255, 215, 106, .12) inset, 0 0 14px rgba(255, 179, 0, .28); }
+.tag-dono svg { width: 12px; height: 12px; fill: #ffc93a; filter: drop-shadow(0 0 4px rgba(255, 201, 58, .7)); }
+.tag-dono em { font-style: normal; background: linear-gradient(180deg, #fff1bf, #ffc23a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tag-dono::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%;
+  background: linear-gradient(100deg, transparent, rgba(255, 240, 190, .45), transparent); animation: dono-brilho 3.2s ease-in-out infinite; }
+@keyframes dono-brilho { 0%, 55% { left: -60%; } 100% { left: 130%; } }
+.tag-dono.so-ic { padding: 3px 5px; margin-left: 5px; }
+.tag-dono.so-ic svg { width: 11px; height: 11px; }

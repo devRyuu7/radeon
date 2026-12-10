@@ -6,7 +6,7 @@
   const MEDALHA = { 1: '#ffcc33', 2: '#c9d1dc', 3: '#d08a4a' };
   const STATUS = { online: ['Online', 'var(--verde)'], ausente: ['Ausente', 'var(--laranja)'], ocupado: ['Ocupado', '#ff4d5e'],
     offline: ['Offline', 'var(--apagado)'], invisivel: ['Invisível', 'var(--apagado)'] };
-  const MODOS = [['auto', 'Automático'], ['online', 'Online'], ['ausente', 'Ausente'], ['ocupado', 'Ocupado'], ['invisivel', 'Invisível']];
+  const COROA = '<svg viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>';
 
   R.url = (p) => (p ? (/^https?:/.test(p) ? p : R.conta.servidor + p) : '');
   /** Avatar com foto do servidor (ou a letra na cor da pessoa). */
@@ -172,8 +172,7 @@
   // ======================================================== AMIGOS
   const pgA = R.$('#pg-amigos');
   pgA.innerHTML = `
-    <div class="cab entra"><h1><small>02 · Social</small>Amigos</h1>
-      <div class="dir"><span class="kick">Eu apareço como</span><div class="segm" id="am-modo">${MODOS.map(([v, t]) => `<button data-v="${v}">${t}</button>`).join('')}</div></div></div>
+    <div class="cab entra"><h1><small>02 · Social</small>Amigos</h1></div>
     <div class="am-add cartao hud entra"><i class="risco-acc"></i>
       <span class="kick">Adicionar amigo</span>
       <div class="rapido"><input type="text" id="am-novo" placeholder="@usuario" spellcheck="false"><button class="btn primario" id="am-add">Mandar pedido</button></div></div>
@@ -193,7 +192,6 @@
   let amigosUlt = null;
   function pintarAmigos(d) {
     amigosUlt = d;
-    marcar('am-modo', (R.dados && R.dados.cfg.presenca_modo) || 'auto');
     const n = (d.recebidos || []).length;
     const badge = R.$('#n-amigos');
     if (badge) badge.textContent = n || '';
@@ -211,7 +209,7 @@
         const visto = x.status === 'offline' && x.visto_ha_seg != null ? ` · visto há ${R.fmtDur(x.visto_ha_seg)}` : '';
         return `<div class="am-card cartao ${x.status}" data-u="${R.esc(x.usuario)}" style="--i:${i}">
           <div class="am-topo">${R.avatarDe(x)}${ponto(x.status)}
-            <div class="am-nome"><b>${R.esc(x.nome)}${x.dono ? ' <span class=\"tag-dono\">👑</span>' : ''}</b><span>@${R.esc(x.usuario)}</span></div>
+            <div class="am-nome"><b>${R.esc(x.nome)}${x.dono ? ` <span class="tag-dono so-ic" title="Dono do Vertex">${COROA}</span>` : ''}</b><span>@${R.esc(x.usuario)}</span></div>
             <button class="btn peq am-x" data-a="remover" title="Desfazer amizade">✕</button></div>
           <div class="am-ativ ${x.atividade && x.atividade.estado === 'trabalhando' ? 'trab' : ''}">${R.esc(x.atividade_txt || st + visto)}</div>
           ${x.tela && Number(x.tela_v) >= 2 ? '<button class="btn peq primario am-tela" data-a="assistir">● Ver tela ao vivo</button>'
@@ -241,9 +239,6 @@
   };
   R.$('#am-add').onclick = adicionar;
   R.$('#am-novo').addEventListener('keydown', (e) => { if (e.key === 'Enter') adicionar(); });
-  R.$$('#am-modo button').forEach((b) => {
-    b.onclick = async () => { marcar('am-modo', b.dataset.v); try { await R.acao('setPresenca', b.dataset.v); } catch (e) { R.erro(e); } };
-  });
 
   const pintarSc = (cfg) => R.$$('[data-sc]', pgA).forEach((t) => t.classList.toggle('on', !!cfg[t.dataset.sc]));
   R.$$('[data-sc]', pgA).forEach((t) => {
@@ -325,7 +320,7 @@
     return `<div class="pf-card cartao hud" style="--cor:${R.esc(p.cor || R.corDe(p.usuario))}"><i class="risco-acc"></i>
       <div class="pf-capa" style="${capa}"></div>
       <div class="pf-topo">${R.avatarDe(p, 'grande')}
-        <div class="pf-nome"><b>${R.esc(p.nome)}${p.dono ? ' <span class=\"tag-dono\">👑 OWNER</span>' : ''}</b><span>@${R.esc(p.usuario)}${p.desde ? ` · desde ${R.fmtData(p.desde)}` : ''}</span></div>${extra}</div>
+        <div class="pf-nome"><b>${R.esc(p.nome)}${p.dono ? ` <span class="tag-dono" title="Dono do Vertex">${COROA}<em>Owner</em></span>` : ''}</b><span>@${R.esc(p.usuario)}${p.desde ? ` · desde ${R.fmtData(p.desde)}` : ''}</span></div>${extra}</div>
       ${p.bio ? `<p class="pf-bio">${R.esc(p.bio)}</p>` : ''}
       <div class="pf-chips">${st}${chipPos('foco', 'foco')}${chipPos('entregas', 'entregas')}${chipPos('faturamento', 'faturamento')}${chipPos('blender', 'blender')}${p.competitivo ? (() => { const e = R.eloDe(p.competitivo.rr); return `<span class="chip chip-elo" style="color:${e.clara};border-color:${e.cor}">${R.emblema(e, 18)} ${R.esc(R.nomeElo(e))} · ${p.competitivo.rr} RR</span>`; })() : ''}${p.roblox ? `<span class="chip">roblox · ${R.esc(p.roblox.usuario || p.roblox.nome || '')}</span>` : ''}${p.blender_steam ? `<span class="chip acc" title="Horas no Blender pela Steam">blender · ${Math.round((p.blender_steam.minutos || 0) / 60).toLocaleString('pt-BR')}h na steam</span>` : ''}${p.visualizacoes ? `<span class="chip" title="${p.visualizacoes.pessoas} ${p.visualizacoes.pessoas === 1 ? 'pessoa diferente' : 'pessoas diferentes'} (a mesma pessoa conta 1 vez a cada 10 min)">👁 ${p.visualizacoes.total.toLocaleString('pt-BR')} ${p.visualizacoes.total === 1 ? 'visualização' : 'visualizações'}</span>` : ''}</div>
       <div class="grade g3 mt pf-tiles">
@@ -359,7 +354,7 @@
     R.acao('amigos').then(pintarAmigos).catch(() => {});
     if (!rotasMedidas) { rotasMedidas = true; carregarRotas(); }
   } };
-  R.paginas.amigos.dados = (d) => { if (amigosUlt) marcar('am-modo', d.cfg.presenca_modo || 'auto'); pintarSc(d.cfg); pintarTela(d.cfg); };
+  R.paginas.amigos.dados = (d) => { pintarSc(d.cfg); pintarTela(d.cfg); };
 
   R.contaMudou = (c) => {
     const antes = R.conta;

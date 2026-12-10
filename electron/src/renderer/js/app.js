@@ -87,19 +87,76 @@
   R.$('#eu-admin').innerHTML = R.ic('escudo');
   R.$('#eu-sair').innerHTML = R.ic('sair');
   R.$('#eu-sair').onclick = () => R.sairConta && R.sairConta();
-  R.$('#eu-quem').onclick = () => (R.conta && R.conta.logado ? irPara('perfil') : R.mostrarLogin('entrar'));
   R.$('#eu-ajustes').onclick = () => irPara('ajustes');
   R.$('#eu-admin').onclick = () => irPara('admin');
   const COR_ESTADO = { ativo: 'var(--verde)', ocioso: 'var(--laranja)', distraido: 'var(--acc)', pausa: 'var(--laranja)' };
   const COR_MODO = { online: ['var(--verde)', 'Online'], ausente: ['var(--laranja)', 'Ausente'], ocupado: ['#ff4d5e', 'Ocupado'],
     invisivel: ['var(--apagado)', 'Invisível'] };
+
+  // ---------------- status: clicar na foto abre um menuzinho em cima (troca na hora, o servidor e avisado por tras)
+  const IC_ST = {
+    auto: '<svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.6h-2.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    online: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="currentColor"/></svg>',
+    ausente: '<svg viewBox="0 0 16 16"><path d="M10.5 2.2A6 6 0 1 0 13.8 10 5 5 0 0 1 10.5 2.2z" fill="currentColor"/></svg>',
+    ocupado: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="currentColor"/><rect x="4.5" y="7" width="7" height="2" rx="1" fill="#141416"/></svg>',
+    invisivel: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.6" fill="none" stroke="currentColor" stroke-width="2.8"/></svg>',
+  };
+  const OPC_ST = [['online', 'Online', 'var(--verde)', 'amigos veem você'], ['ausente', 'Ausente', 'var(--laranja)', 'aparece como fora'],
+    ['ocupado', 'Ocupado', '#ff4d5e', 'não perturbe'], ['invisivel', 'Invisível', 'var(--apagado)', 'aparece offline pra todos'],
+    ['auto', 'Automático', 'var(--acc)', 'muda sozinho com o foco']];
+  const stMenu = document.createElement('div');
+  stMenu.className = 'st-menu escondido';
+  stMenu.id = 'st-menu';
+  document.body.appendChild(stMenu);                     // fora do menu (que corta o que passa da borda quando fechado)
+  const modoAtual = () => (R.dados && R.dados.cfg.presenca_modo) || 'auto';
+  function pintarStMenu() {
+    const m = modoAtual();
+    const at = OPC_ST.find((o) => o[0] === m) || OPC_ST[4];
+    stMenu.innerHTML = `<div class="st-atual"><small>Status atual</small><b style="color:${at[2]}">${IC_ST[at[0]]}${at[1]}</b></div>
+      ${OPC_ST.map(([v, t, cor, d]) => `<button type="button" data-st="${v}" class="${v === m ? 'on' : ''}" style="--c:${cor}">
+        <i>${IC_ST[v]}</i><span><b>${t}</b><small>${d}</small></span></button>`).join('')}
+      <button type="button" class="st-perfil" data-st="perfil">Ver meu perfil</button>`;
+  }
+  const fecharSt = () => stMenu.classList.add('escondido');
+  R.$('#eu-quem').onclick = (ev) => {
+    ev.stopPropagation();
+    if (!(R.conta && R.conta.logado)) { R.mostrarLogin('entrar'); return; }
+    if (!stMenu.classList.contains('escondido')) { fecharSt(); return; }
+    pintarStMenu();
+    const r = R.$('#eu-quem').getBoundingClientRect();
+    stMenu.style.left = `${Math.round(r.left)}px`;
+    stMenu.style.bottom = `${Math.round(window.innerHeight - r.top + 8)}px`;
+    stMenu.classList.remove('escondido');
+  };
+  stMenu.onclick = (ev) => {
+    ev.stopPropagation();
+    const b = ev.target.closest('[data-st]');
+    if (!b) return;
+    const v = b.dataset.st;
+    fecharSt();
+    if (v === 'perfil') { irPara('perfil'); return; }
+    if (R.dados) R.dados.cfg.presenca_modo = v;          // pinta na hora, sem esperar o servidor
+    pintarPonto();
+    R.acao('setPresenca', v).catch(R.erro);
+  };
+  document.addEventListener('click', (ev) => { if (!stMenu.contains(ev.target)) fecharSt(); });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fecharSt(); });
+
+  // bolinha da foto: com um status escolhido mostra ele; no automatico, o estado do foco (verde trabalhando, laranja parado...)
+  function pintarPonto() {
+    const e = R.estado || {};
+    const fixo = COR_MODO[modoAtual()];
+    const txt = R.$('#ao-vivo').lastElementChild.textContent;
+    R.$('#eu-pe').style.setProperty('--estado', fixo ? fixo[0] : (COR_ESTADO[e.estado] || 'var(--verde)'));
+    R.$('#eu-pe').title = fixo ? `${fixo[1]} · ${txt}` : txt;
+  }
   function pintarEuPe() {
     const c = R.conta || {};
     const nome = c.logado ? (c.nome || c.usuario) : 'Sem conta';
     R.$('#eu-av').innerHTML = R.avatarDe && c.logado ? R.avatarDe({ usuario: c.usuario, nome, avatar: c.avatar, cor: c.cor }, 'mini') : R.avatar(nome, 'mini');
     R.$('#eu-nome').textContent = nome;
     R.$('#eu-user').textContent = c.logado ? `@${c.usuario}` : 'clique para entrar';
-    R.$('#eu-quem').title = c.logado ? `@${c.usuario} · meu perfil` : 'Entrar na conta';
+    R.$('#eu-quem').title = c.logado ? `@${c.usuario} · trocar status` : 'Entrar na conta';
     R.$('#eu-admin').classList.toggle('escondido', !c.admin);
     R.$('#eu-sair').classList.toggle('escondido', !c.logado);
     if (!c.admin && R.aba === 'admin') irPara('foco');
@@ -179,12 +236,7 @@
     const v = R.$('#ao-vivo');
     v.className = `ao-vivo ${cls}`;
     v.lastElementChild.textContent = txt;
-    // bolinha da foto no pe do menu: verde trabalhando, laranja parado, vermelho distraido
-    // com um status escolhido no Social (online/ausente/ocupado/invisivel) a bolinha mostra ele; no automatico, o estado do foco
-    const modo = (R.dados && R.dados.cfg.presenca_modo) || 'auto';
-    const fixo = COR_MODO[modo];
-    R.$('#eu-pe').style.setProperty('--estado', fixo ? fixo[0] : (COR_ESTADO[e.estado] || 'var(--verde)'));
-    R.$('#eu-pe').title = fixo ? `${fixo[1]} · ${txt}` : txt;
+    pintarPonto();
     R.$('#sb-blender').textContent = e.blender ? `BLENDER ${e.blender.blender || ''} · ${e.blender.objetos} OBJ` : 'ADD-ON —';
     const p = R.paginas[R.aba];
     if (p && p.estado) p.estado(e);

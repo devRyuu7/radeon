@@ -250,7 +250,7 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
     adicionarAmigo: async (u) => { const r = await guard(api().adicionarAmigo(String(u).replace(/^@/, '').trim())); await carregarAmigos(); return r; },
     aceitarAmigo: async (u) => { const r = await guard(api().aceitarAmigo(u)); await carregarAmigos(); return r; },
     removerAmigo: async (u) => { const r = await guard(api().removerAmigo(u)); await carregarAmigos(); return r; },
-    setPresenca: async (modo) => { motor.setCfg('presenca_modo', modo); await presenca(); return modo; },
+    setPresenca: async (modo) => { motor.setCfg('presenca_modo', modo); presenca().catch(() => {}); return modo; },   // avisa o servidor sem travar o clique
     setSocialCfg: async (k, v) => {
       if (!['mostrar_atividade', 'compartilhar_tela', 'avisar_amigo_online'].includes(k)) throw new Error('ajuste desconhecido');
       motor.setCfg(k, !!v);
