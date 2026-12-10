@@ -331,3 +331,47 @@ def r_site_arquivo(s, h, m, u):
 def r_pagina(s, h, m, u):
     with open(os.path.join(PASTA_SITE, "ranking.html"), "rb") as f:
         return ("raw", f.read(), "text/html; charset=utf-8")
+
+
+# ---------------------------------------------------------------- Comunidade (chat geral, anuncios e salas da galera)
+SALA = r"(geral|anuncios|s\d{1,9})"
+
+
+@rota("GET", "/api/v1/comunidade", auth="sessao", muda_conta=False)
+def r_comunidade(s, h, m, u):
+    return s.comunidade(u)
+
+
+@rota("GET", "/api/v1/comunidade/gifs", auth="sessao", muda_conta=False)
+def r_com_gifs(s, h, m, u):
+    return s.buscar_gifs(h.query().get("q"))
+
+
+@rota("GET", "/api/v1/comunidade/" + SALA + "/msgs", auth="sessao", muda_conta=False)
+def r_com_msgs(s, h, m, u):
+    return s.mensagens(u, m.group(1), h.query().get("depois"))
+
+
+@rota("POST", "/api/v1/comunidade/" + SALA + "/msgs", auth="sessao", muda_conta=False)
+def r_com_enviar(s, h, m, u):
+    return 201, s.enviar_msg(u, m.group(1), h.json())
+
+
+@rota("DELETE", r"/api/v1/comunidade/msgs/(\d{1,12})", auth="sessao", muda_conta=False)
+def r_com_apagar_msg(s, h, m, u):
+    return s.apagar_msg(u, m.group(1))
+
+
+@rota("POST", "/api/v1/comunidade/salas", auth="sessao", muda_conta=False)
+def r_com_criar(s, h, m, u):
+    return 201, s.criar_sala(u, h.json())
+
+
+@rota("PATCH", r"/api/v1/comunidade/salas/(s\d{1,9})", auth="sessao", muda_conta=False)
+def r_com_mudar(s, h, m, u):
+    return s.mudar_sala(u, m.group(1), h.json())
+
+
+@rota("DELETE", r"/api/v1/comunidade/salas/(s\d{1,9})", auth="sessao", muda_conta=False)
+def r_com_apagar(s, h, m, u):
+    return s.apagar_sala(u, m.group(1))

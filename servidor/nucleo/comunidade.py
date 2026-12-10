@@ -1,0 +1,278 @@
+import os
+import re
+import threading
+import time
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+from html import unescape
+
+from nucleo.constantes import ADMIN_USUARIO
+from nucleo.erros import ApiErro
+from nucleo.utilitarios import agora
+
+# GIF so de onde o GIPHY/Tenor servem (nada de link qualquer: evita rastreador e conteudo de fora)
+RE_GIF = re.compile(r"^https://(media\d*\.giphy\.com|i\.giphy\.com|media\d*\.tenor\.com)/[^\s\"'<>]{1,300}$")
+SALAS_FIXAS = (
+    {"id": "geral", "nome": "Geral 3D", "descricao": "O chat principal: modelagem, render, Roblox, tudo de 3D.", "fixa": True},
+    {"id": "anuncios", "nome": "Anúncios", "descricao": "Novidades do Blender, do Roblox e do Vertex, postadas pelo bot.", "fixa": True,
+     "so_leitura": True},
+)
+QUEM = ("todos", "amigos", "convidados")
+MAX_MSGS_SALA = 500
+
+
+def _texto_limpo(s, n):
+    s = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", str(s or "")).strip()
+    return s[:n]
+
+
+class ComunidadeMixin:
+    """Aba Comunidade: chat geral, anuncios (bot de noticias) e salas que a galera cria e controla."""
+
+    # o "bot" de anuncios: le os feeds publicos dessas fontes e reposta no canal (cache de 20 min)
+    FONTES_NOTICIAS = (
+        ("Blender", "https://www.blender.org/feed/"),
+        ("Blender Dev", "https://code.blender.org/feed/"),
+        ("Roblox", "https://devforum.roblox.com/c/updates/announcements/36.rss"),
+    )
+
+    # ---------------------------------------------------------------- salas
+    def _sala(self, sala_id):
+        if sala_id in ("geral", "anuncios"):
+            return {"id": sala_id, "fixa": True}
+        m = re.fullmatch(r"s(\d{1,9})", str(sala_id or ""))
+        r = self._q("SELECT * FROM com_salas WHERE id=?", (int(m.group(1)),), um=True) if m else None
+        if not r:
+            raise ApiErro(404, "Essa sala não existe mais.")
+        return r
+
+    def _sao_amigos(self, a, b):
+        return bool(self._q("SELECT 1 FROM amizades WHERE estado='aceita' AND ((de_id=? AND para_id=?) OR (de_id=? AND para_id=?))",
+                            (a, b, b, a), um=True))
+
+    def _pode_ver(self, sala, u):
+        if isinstance(sala, dict) and sala.get("fixa"):
+            return True
+        if sala["dono_id"] == u["id"] or self._eh_dono_vertex(u):
+            return True
+        if sala["oculta"]:
+            return False
+        if sala["quem"] == "amigos":
+            return self._sao_amigos(sala["dono_id"], u["id"])
+        if sala["quem"] == "convidados":
+            return str(u["usuario"]).lower() in {x for x in sala["convidados"].split(",") if x}
+        return True
+
+    @staticmethod
+    def _eh_dono_vertex(u):
+        return str(u["usuario"]).strip().lower() == ADMIN_USUARIO
+
+    def _sala_json(self, r, u):
+        dono = self._q("SELECT usuario FROM usuarios WHERE id=?", (r["dono_id"],), um=True)
+        meu = r["dono_id"] == u["id"]
+        d = {"id": f"s{r['id']}", "nome": r["nome"], "descricao": r["descricao"], "quem": r["quem"],
+             "oculta": bool(r["oculta"]), "dono": dono["usuario"] if dono else "?", "minha": meu, "criado": r["criado"][:10]}
+        if meu:
+            d["convidados"] = [x for x in r["convidados"].split(",") if x]
+        return d
+
+    def comunidade(self, u):
+        salas = [dict(x) for x in SALAS_FIXAS]
+        for r in self._q("SELECT * FROM com_salas ORDER BY id"):
+            if self._pode_ver(r, u):
+                salas.append(self._sala_json(r, u))
+        self.noticias()          # ja comeca a buscar as noticias em segundo plano
+        return {"salas": salas, "admin": self._eh_dono_vertex(u), "gifs": bool(os.environ.get("GIPHY_KEY"))}
+
+    def _ler_config_sala(self, body, sala=None):
+        campos = {}
+        if sala is None or "nome" in body:
+            nome = _texto_limpo(body.get("nome"), 40)
+            if len(nome) < 2:
+                raise ApiErro(400, "Dê um nome para a sala (2 a 40 letras).")
+            campos["nome"] = nome
+        if "descricao" in body:
+            campos["descricao"] = _texto_limpo(body.get("descricao"), 140)
+        if "quem" in body:
+            if body["quem"] not in QUEM:
+                raise ApiErro(400, "Quem vê: todos, amigos ou convidados.")
+            campos["quem"] = body["quem"]
+        if "convidados" in body:
+            lst = body["convidados"] if isinstance(body["convidados"], list) else str(body["convidados"] or "").split(",")
+            nomes = []
+            for x in lst[:100]:
+                x = str(x or "").strip().lstrip("@").lower()
+                if not x:
+                    continue
+                if not self._usuario_por_nome(x):
+                    raise ApiErro(404, f"Não achei @{x}.")
+                nomes.append(x)
+            campos["convidados"] = ",".join(dict.fromkeys(nomes))
+        if "oculta" in body:
+            campos["oculta"] = 1 if body["oculta"] else 0
+        return campos
+
+    def criar_sala(self, u, body):
+        if (self._q("SELECT COUNT(*) n FROM com_salas WHERE dono_id=?", (u["id"],), um=True)["n"] or 0) >= 10:
+            raise ApiErro(400, "Você já tem 10 salas. Apague uma para criar outra.")
+        c = {"descricao": "", "quem": "todos", "convidados": "", "oculta": 0, **self._ler_config_sala(body)}
+        r = self._q("INSERT INTO com_salas(dono_id, nome, descricao, quem, convidados, oculta, criado) VALUES(?,?,?,?,?,?,?) RETURNING id",
+                    (u["id"], c["nome"], c["descricao"], c["quem"], c["convidados"], c["oculta"], agora()), um=True)
+        return self._sala_json(self._sala(f"s{r['id']}"), u)
+
+    def _minha_sala(self, u, sala_id):
+        s = self._sala(sala_id)
+        if isinstance(s, dict) and s.get("fixa"):
+            raise ApiErro(403, "Essa sala é do Vertex.")
+        if s["dono_id"] != u["id"] and not self._eh_dono_vertex(u):
+            raise ApiErro(403, "Só quem criou a sala pode mudar ela.")
+        return s
+
+    def mudar_sala(self, u, sala_id, body):
+        s = self._minha_sala(u, sala_id)
+        c = self._ler_config_sala(body, s)
+        if c:
+            self._q(f"UPDATE com_salas SET {', '.join(k + '=?' for k in c)} WHERE id=?", (*c.values(), s["id"]))
+        return self._sala_json(self._sala(sala_id), u)
+
+    def apagar_sala(self, u, sala_id):
+        s = self._minha_sala(u, sala_id)
+        self._q("DELETE FROM com_msgs WHERE sala=?", (f"s{s['id']}",))
+        self._q("DELETE FROM com_salas WHERE id=?", (s["id"],))
+        return {"ok": True}
+
+    # ---------------------------------------------------------------- mensagens
+    def _msg_json(self, r, u):
+        autor = {"usuario": r["usuario"], "nome": r["nome"] or r["usuario"], "cor": r["cor"], "id": r["usuario_id"]}
+        return {"id": r["id"], "usuario": r["usuario"], "nome": autor["nome"], "cor": r["cor"],
+                "avatar": self.avatar_url(r), "verificado": self.verificado(autor), "dono": self._eh_dono_vertex(r),
+                "texto": r["texto"], "gif": r["gif"], "em": r["em"],
+                "pode_apagar": r["usuario_id"] == u["id"] or self._eh_dono_vertex(u)}
+
+    def mensagens(self, u, sala_id, depois=0):
+        s = self._sala(sala_id)
+        if not self._pode_ver(s, u):
+            raise ApiErro(403, "Você não tem acesso a essa sala.")
+        try:
+            depois = max(0, int(depois or 0))
+        except ValueError:
+            depois = 0
+        rows = self._q(
+            "SELECT m.id, m.usuario_id, m.texto, m.gif, m.em, x.usuario, x.nome, x.cor, x.foto IS NOT NULL tem_foto, x.foto_ver, x.roblox_id "
+            "FROM com_msgs m JOIN usuarios x ON x.id=m.usuario_id WHERE m.sala=? AND m.id>? ORDER BY m.id DESC LIMIT 80",
+            (sala_id, depois))
+        d = {"sala": sala_id, "msgs": [self._msg_json(r, u) for r in reversed(rows)]}
+        if sala_id == "anuncios":
+            d["noticias"] = self.noticias()
+        return d
+
+    def enviar_msg(self, u, sala_id, body):
+        s = self._sala(sala_id)
+        if not self._pode_ver(s, u):
+            raise ApiErro(403, "Você não tem acesso a essa sala.")
+        if sala_id == "anuncios" and not self._eh_dono_vertex(u):
+            raise ApiErro(403, "Só o Vertex posta nos anúncios.")
+        texto = _texto_limpo(body.get("texto"), 500)
+        gif = str(body.get("gif") or "").strip() or None
+        if gif and not RE_GIF.match(gif):
+            raise ApiErro(400, "Esse GIF não é do GIPHY/Tenor.")
+        if not texto and not gif:
+            raise ApiErro(400, "Mensagem vazia.")
+        if "arquivo" in body or "anexo" in body:
+            raise ApiErro(400, "Aqui não dá para mandar arquivo.")
+        ult = getattr(self, "_com_ultima", None)
+        if ult is None:
+            ult = self._com_ultima = {}
+        t = time.time()
+        if t - ult.get(u["id"], 0) < 0.8:
+            raise ApiErro(429, "Calma: uma mensagem por vez.")
+        ult[u["id"]] = t
+        r = self._q("INSERT INTO com_msgs(sala, usuario_id, texto, gif, em) VALUES(?,?,?,?,?) RETURNING id",
+                    (sala_id, u["id"], texto, gif, t), um=True)
+        if r["id"] % 50 == 0:     # guarda so as ultimas 500 de cada sala
+            self._q("DELETE FROM com_msgs WHERE sala=? AND id <= (SELECT id FROM com_msgs WHERE sala=? ORDER BY id DESC LIMIT 1 OFFSET ?)",
+                    (sala_id, sala_id, MAX_MSGS_SALA))
+        return {"ok": True, "id": r["id"]}
+
+    def apagar_msg(self, u, msg_id):
+        r = self._q("SELECT m.usuario_id, m.sala, s.dono_id FROM com_msgs m LEFT JOIN com_salas s ON 's' || s.id = m.sala WHERE m.id=?",
+                    (int(msg_id),), um=True)
+        if not r:
+            raise ApiErro(404, "Mensagem não existe mais.")
+        if r["usuario_id"] != u["id"] and r["dono_id"] != u["id"] and not self._eh_dono_vertex(u):
+            raise ApiErro(403, "Você só apaga as suas mensagens (ou as da sua sala).")
+        self._q("DELETE FROM com_msgs WHERE id=?", (int(msg_id),))
+        return {"ok": True}
+
+    # ---------------------------------------------------------------- GIFs (GIPHY, com a chave so no servidor)
+    def buscar_gifs(self, q):
+        chave = os.environ.get("GIPHY_KEY")
+        if not chave:
+            return {"ligado": False, "gifs": []}
+        q = _texto_limpo(q, 50)
+        base = "https://api.giphy.com/v1/gifs/" + ("search" if q else "trending")
+        url = base + "?" + urllib.parse.urlencode({"api_key": chave, "q": q, "limit": 24, "rating": "pg-13", "lang": "pt"})
+        try:
+            import json
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Vertex"}), timeout=6) as r:
+                dados = json.loads(r.read().decode("utf-8"))
+        except Exception:
+            raise ApiErro(502, "O GIPHY não respondeu. Tenta de novo.")
+        gifs = []
+        for g in dados.get("data", []):
+            im = g.get("images") or {}
+            peq = (im.get("fixed_width") or {}).get("url") or ""
+            grande = (im.get("downsized") or im.get("original") or {}).get("url") or peq
+            peq, grande = peq.split("?")[0], grande.split("?")[0]
+            if RE_GIF.match(peq) and RE_GIF.match(grande):
+                gifs.append({"mini": peq, "url": grande, "titulo": str(g.get("title") or "")[:80]})
+        return {"ligado": True, "gifs": gifs}
+
+    # ---------------------------------------------------------------- noticias (o bot dos anuncios)
+    def noticias(self):
+        """Devolve o cache na hora; se tiver velho (20 min), busca de novo em segundo plano."""
+        c = getattr(self, "_noticias", None)
+        if c is None:
+            c = self._noticias = {"em": 0, "itens": [], "buscando": False}
+        if time.time() - c["em"] > 1200 and not c["buscando"] and self.FONTES_NOTICIAS:
+            c["buscando"] = True
+            threading.Thread(target=self._buscar_noticias, daemon=True).start()
+        return c["itens"]
+
+    def _buscar_noticias(self):
+        c = self._noticias
+        itens = []
+        try:
+            for fonte, url in self.FONTES_NOTICIAS:
+                try:
+                    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Vertex/2 (noticias)"}), timeout=8) as r:
+                        raiz = ET.fromstring(r.read())
+                except Exception:
+                    continue
+                for it in raiz.iter("item"):
+                    titulo = unescape((it.findtext("title") or "").strip())
+                    link = (it.findtext("link") or "").strip()
+                    if not titulo or not link.startswith("https://"):
+                        continue
+                    resumo = re.sub(r"<[^>]+>", " ", unescape(it.findtext("description") or ""))
+                    resumo = re.sub(r"\s+", " ", resumo).strip()[:220]
+                    itens.append({"fonte": fonte, "titulo": titulo[:160], "link": link, "resumo": resumo,
+                                  "data": (it.findtext("pubDate") or "").strip()})
+                    if sum(1 for x in itens if x["fonte"] == fonte) >= 8:
+                        break
+            if itens:
+                from email.utils import parsedate_to_datetime
+
+                def quando(x):
+                    try:
+                        return parsedate_to_datetime(x["data"]).timestamp()
+                    except Exception:
+                        return 0
+                for x in itens:
+                    x["ts"] = quando(x)
+                itens.sort(key=lambda x: -x["ts"])
+                c["itens"] = itens[:20]
+        finally:
+            c["em"] = time.time()
+            c["buscando"] = False

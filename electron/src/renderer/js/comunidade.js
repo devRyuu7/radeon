@@ -1,0 +1,245 @@
+// Aba COMUNIDADE: chat geral de 3D, Anuncios (o bot posta as novidades do Blender/Roblox) e salas que a galera cria.
+// Quem cria a sala manda nela: escolhe quem ve (todos, amigos, convidados), oculta e apaga. Sem envio de arquivo.
+'use strict';
+
+(() => {
+  const pg = R.$('#pg-comunidade');
+  const EMOJIS = ('😀 😂 🤣 😅 😊 😍 😎 🤩 🥳 😴 🤔 🙄 😬 😭 😡 🤯 🥶 🫡 👀 👍 👎 👏 🙌 🙏 💪 🤝 ✌️ 👌 🔥 ✨ 💯 ❤️ 💀 ☠️ 🎉 🚀 ⭐ '
+    + '🎨 🖌️ 🧊 🧱 🗿 🛠️ ⚙️ 💻 🖥️ 🎮 🕹️ 💸 💰 ⏰ ☕ 🍕 ✅ ❌ ⚠️ 📦 🧠 🫠').split(' ');
+  const st = { salas: [], sala: 'geral', msgs: [], ult: 0, admin: false, gifs: false, carregando: false, noticias: [], timer: null };
+
+  pg.innerHTML = `
+    <div class="cab entra"><h1><small>02 · Social</small>Comunidade</h1>
+      <div class="dir"><button class="btn primario" id="cm-nova">+ Criar sala</button></div></div>
+    <div class="cm-corpo entra">
+      <aside class="cartao cm-salas" id="cm-salas"></aside>
+      <section class="cartao cm-chat">
+        <header class="cm-topo"><div><b id="cm-nome">—</b><small id="cm-desc"></small></div>
+          <button class="btn peq" id="cm-cfg" style="display:none">Configurar sala</button></header>
+        <div class="cm-msgs" id="cm-msgs"></div>
+        <form class="cm-escrever" id="cm-form" autocomplete="off">
+          <div class="cm-barra">
+            <button type="button" class="cm-ic" id="cm-emoji" title="Emoji">😊</button>
+            <button type="button" class="cm-ic cm-gif-bt" id="cm-gif" title="GIF">GIF</button>
+            <input type="text" id="cm-txt" maxlength="500" placeholder="Mensagem para a galera…">
+            <span class="cm-conta" id="cm-conta"></span>
+            <button class="cm-env" id="cm-env" title="Enviar (Enter)"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z"/><path d="M11.5 13.5L20 4"/></svg></button>
+          </div>
+          <div class="cm-pop" id="cm-pop" hidden></div>
+        </form>
+      </section>
+    </div>`;
+
+  const quemTxt = { todos: 'todo mundo', amigos: 'só amigos do dono', convidados: 'só convidados' };
+  const horaDe = (t) => { const d = new Date(t * 1000); const hoje = new Date().toDateString() === d.toDateString();
+    return (hoje ? '' : `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} `) + d.toTimeString().slice(0, 5); };
+
+  // ---------------------------------------------------------------- lista de salas
+  function pintarSalas() {
+    const fixas = st.salas.filter((s) => s.fixa), galera = st.salas.filter((s) => !s.fixa);
+    const item = (s) => `<button class="cm-sala${s.id === st.sala ? ' on' : ''}" data-s="${R.esc(s.id)}">
+        <i class="cm-ic-sala">${s.id === 'geral' ? '#' : s.id === 'anuncios' ? '📣' : s.oculta ? '🙈' : s.quem === 'todos' ? '#' : '🔒'}</i>
+        <span><b>${R.esc(s.nome)}</b><small>${s.fixa ? R.esc(s.descricao) : `de @${R.esc(s.dono)} · ${s.oculta ? 'oculta' : quemTxt[s.quem]}`}</small></span></button>`;
+    R.$('#cm-salas').innerHTML = `<div class="kick">Do Vertex</div>${fixas.map(item).join('')}
+      <div class="kick mt">Salas da galera</div>${galera.map(item).join('') || '<p class="mudo peq-txt">Ninguém criou sala ainda. Crie a primeira!</p>'}`;
+  }
+  R.$('#cm-salas').addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (b) abrirSala(b.dataset.s); });
+
+  async function carregarSalas() {
+    try {
+      const d = await R.acao('comunidade');
+      st.salas = d.salas || []; st.admin = !!d.admin; st.gifs = !!d.gifs;
+      if (!st.salas.some((s) => s.id === st.sala)) st.sala = 'geral';
+      pintarSalas(); pintarTopo();
+    } catch (e) { R.$('#cm-salas').innerHTML = `<p class="mudo peq-txt">${R.esc(e.message)}</p>`; }
+  }
+
+  // ---------------------------------------------------------------- mensagens
+  function pintarTopo() {
+    const s = st.salas.find((x) => x.id === st.sala) || {};
+    R.$('#cm-nome').textContent = s.nome || '—';
+    R.$('#cm-desc').textContent = s.descricao || (s.dono ? `sala de @${s.dono}` : '');
+    R.$('#cm-cfg').style.display = (s.minha || (st.admin && !s.fixa)) ? '' : 'none';
+    const leitura = st.sala === 'anuncios' && !st.admin;
+    R.$('#cm-form').classList.toggle('so-leitura', leitura);
+    R.$('#cm-txt').disabled = leitura;
+    R.$('#cm-txt').placeholder = leitura ? 'Aqui só o bot e o Vertex postam. Comente no Geral 3D!' : `Mensagem em ${s.nome || 'sala'}…`;
+  }
+  const msgHtml = (m, ant) => {
+    const junto = ant && ant.usuario === m.usuario && m.em - ant.em < 300;
+    return `<div class="cm-msg${junto ? ' junto' : ''}" data-id="${m.id}">
+      ${junto ? '<span class="cm-av-vazio"></span>' : R.avatarDe(m, 'mini')}
+      <div class="cm-bolha">${junto ? '' : `<div class="cm-quem"><b style="color:${R.esc(m.cor || '#ddd')}">${R.esc(m.nome)}</b>${R.selo(m)}${m.dono ? ' <span class="tag-dono so-ic">👑</span>' : ''}<small>@${R.esc(m.usuario)} · ${horaDe(m.em)}</small></div>`}
+        ${m.texto ? `<p>${R.esc(m.texto)}</p>` : ''}${m.gif ? `<img class="cm-gifimg" src="${R.esc(m.gif)}" alt="GIF" loading="lazy">` : ''}
+      </div>${m.pode_apagar ? '<button class="cm-apagar" title="Apagar mensagem">🗑</button>' : ''}</div>`;
+  };
+  const noticiaHtml = (n) => `<div class="cm-noticia"><span class="cm-fonte f-${R.esc(n.fonte.toLowerCase().replace(/\W+/g, ''))}">${R.esc(n.fonte)}</span>
+      <div><b>${R.esc(n.titulo)}</b>${n.resumo ? `<p>${R.esc(n.resumo)}</p>` : ''}<small>${n.ts ? new Date(n.ts * 1000).toLocaleDateString('pt-BR') : ''} · <a data-link="${R.esc(n.link)}">abrir ↗</a></small></div></div>`;
+
+  function pintarMsgs(rolar) {
+    const box = R.$('#cm-msgs');
+    const noFim = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    let html = '';
+    if (st.sala === 'anuncios') {
+      html += `<div class="cm-bot"><span>🤖</span><div><b>Bot de anúncios</b><small>repassa o que sai no blog do Blender, no blog dos devs do Blender e nos anúncios do Roblox</small></div></div>`;
+      html += st.noticias.length ? st.noticias.map(noticiaHtml).join('') : '<p class="mudo peq-txt cm-vazio">buscando as novidades…</p>';
+    }
+    html += st.msgs.map((m, i) => msgHtml(m, st.msgs[i - 1])).join('');
+    if (!html) html = '<p class="mudo cm-vazio">Ninguém falou nada ainda. Manda a primeira! 👋</p>';
+    box.innerHTML = html;
+    if (rolar || noFim) box.scrollTop = box.scrollHeight;
+  }
+  R.$('#cm-msgs').addEventListener('click', async (e) => {
+    const a = e.target.closest('[data-link]');
+    if (a) { R.acao('abrirLink', a.dataset.link); return; }
+    const b = e.target.closest('.cm-apagar');
+    if (!b) return;
+    const id = Number(b.closest('[data-id]').dataset.id);
+    try { await R.acao('comApagarMsg', id); st.msgs = st.msgs.filter((m) => m.id !== id); pintarMsgs(); } catch (er) { R.erro(er); }
+  });
+
+  async function buscar(rolar = false) {
+    if (st.carregando) return;
+    st.carregando = true;
+    const sala = st.sala;
+    try {
+      const d = await R.acao('comMsgs', sala, st.ult);
+      if (sala !== st.sala) return;
+      if (d.noticias) st.noticias = d.noticias;
+      const novas = (d.msgs || []).filter((m) => m.id > st.ult);
+      if (novas.length || rolar || d.noticias) {
+        st.msgs = st.msgs.concat(novas).slice(-200);
+        st.ult = st.msgs.length ? st.msgs[st.msgs.length - 1].id : st.ult;
+        pintarMsgs(rolar);
+      }
+    } catch (e) {
+      if (e.status === 403 || e.status === 404) { R.aviso('Sala', e.message, 'mau'); st.sala = 'geral'; carregarSalas(); }
+    } finally { st.carregando = false; }
+  }
+  function abrirSala(id) {
+    st.sala = id; st.msgs = []; st.ult = 0; st.noticias = [];
+    pintarSalas(); pintarTopo(); pintarMsgs(true);
+    buscar(true);
+    R.$('#cm-txt').focus();
+  }
+
+  // ---------------------------------------------------------------- enviar (texto, emoji, GIF)
+  async function enviar(texto, gif) {
+    try {
+      await R.acao('comEnviar', st.sala, texto, gif);
+      await buscar(true);
+    } catch (e) { R.erro(e); }
+  }
+  R.$('#cm-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const inp = R.$('#cm-txt');
+    const t = inp.value.trim();
+    if (!t) return;
+    inp.value = '';
+    R.$('#cm-conta').textContent = '';
+    R.$('#cm-form').classList.remove('tem-txt');
+    fecharPop();
+    enviar(t, null);
+  });
+
+  // contador so quando esta chegando no limite
+  R.$('#cm-txt').addEventListener('input', (e) => {
+    const n = e.target.value.length;
+    R.$('#cm-conta').textContent = n > 400 ? `${500 - n}` : '';
+    R.$('#cm-form').classList.toggle('tem-txt', n > 0);
+  });
+  const pop = R.$('#cm-pop');
+  const fecharPop = () => { pop.hidden = true; pop.innerHTML = ''; };
+  R.$('#cm-emoji').addEventListener('click', () => {
+    if (!pop.hidden && pop.dataset.t === 'emoji') return fecharPop();
+    pop.dataset.t = 'emoji';
+    pop.innerHTML = `<div class="cm-emojis">${EMOJIS.map((x) => `<button type="button" data-e="${x}">${x}</button>`).join('')}</div>`;
+    pop.hidden = false;
+  });
+  R.$('#cm-gif').addEventListener('click', () => {
+    if (!pop.hidden && pop.dataset.t === 'gif') return fecharPop();
+    pop.dataset.t = 'gif';
+    pop.innerHTML = st.gifs
+      ? '<input class="cm-gif-q" placeholder="Procurar GIF… (vazio = em alta)"><div class="cm-gifs"><p class="mudo peq-txt">carregando…</p></div><small class="mudo">via GIPHY</small>'
+      : '<p class="peq-txt">Cole o link de um GIF do <b>GIPHY</b> ou do <b>Tenor</b> (o link que termina em .gif):</p><input class="cm-gif-link" placeholder="https://media.giphy.com/…/giphy.gif"><button type="button" class="btn peq primario mt" data-gif-link>Mandar GIF</button>';
+    pop.hidden = false;
+    if (st.gifs) { procurarGifs(''); pop.querySelector('input').focus(); }
+  });
+  let tGif = null;
+  async function procurarGifs(q) {
+    try {
+      const d = await R.acao('comGifs', q);
+      const box = pop.querySelector('.cm-gifs');
+      if (box) box.innerHTML = (d.gifs || []).map((g) => `<img src="${R.esc(g.mini)}" data-gif="${R.esc(g.url)}" title="${R.esc(g.titulo)}" loading="lazy">`).join('') || '<p class="mudo peq-txt">nada achado</p>';
+    } catch (e) { const box = pop.querySelector('.cm-gifs'); if (box) box.innerHTML = `<p class="mudo peq-txt">${R.esc(e.message)}</p>`; }
+  }
+  pop.addEventListener('input', (e) => {
+    if (e.target.classList.contains('cm-gif-q')) { clearTimeout(tGif); tGif = setTimeout(() => procurarGifs(e.target.value), 400); }
+  });
+  pop.addEventListener('click', (e) => {
+    const em = e.target.closest('[data-e]');
+    if (em) { const inp = R.$('#cm-txt'); const p = inp.selectionStart ?? inp.value.length;
+      inp.value = inp.value.slice(0, p) + em.dataset.e + inp.value.slice(p); inp.focus(); inp.selectionStart = inp.selectionEnd = p + em.dataset.e.length; return; }
+    const g = e.target.closest('[data-gif]');
+    if (g) { fecharPop(); enviar('', g.dataset.gif); return; }
+    if (e.target.closest('[data-gif-link]')) {
+      const v = pop.querySelector('.cm-gif-link').value.trim();
+      if (v) { fecharPop(); enviar('', v); }
+    }
+  });
+  document.addEventListener('click', (e) => { if (!pop.hidden && !e.target.closest('#cm-form')) fecharPop(); });
+
+  // ---------------------------------------------------------------- criar / configurar sala (so o dono)
+  function formSala(s) {
+    const novo = !s;
+    s = s || { nome: '', descricao: '', quem: 'todos', convidados: [], oculta: false };
+    const fechar = R.modal(`<h3>${novo ? 'Criar sala' : 'Configurar sala'}</h3>
+      <label class="campo">Nome<input id="fs-nome" maxlength="40" value="${R.esc(s.nome)}" placeholder="ex.: Blender BR, Render Lab"></label>
+      <label class="campo">Descrição<input id="fs-desc" maxlength="140" value="${R.esc(s.descricao)}" placeholder="do que a sala fala (opcional)"></label>
+      <div class="campo">Quem vê a sala<div class="segm" id="fs-quem">${['todos', 'amigos', 'convidados'].map((q) => `<button type="button" data-q="${q}" class="${s.quem === q ? 'on' : ''}">${{ todos: 'Todo mundo', amigos: 'Meus amigos', convidados: 'Só convidados' }[q]}</button>`).join('')}</div></div>
+      <label class="campo" id="fs-conv-l" ${s.quem === 'convidados' ? '' : 'hidden'}>Convidados (@ separados por vírgula)<input id="fs-conv" value="${R.esc((s.convidados || []).join(', '))}" placeholder="@fulano, @ciclano"></label>
+      ${novo ? '' : `<label class="aj-tog"><input type="checkbox" id="fs-oculta" ${s.oculta ? 'checked' : ''}> <span>Ocultar a sala (só você vê; dá pra mostrar de novo depois)</span></label>`}
+      <div class="botoes mt">${novo ? '' : '<button class="btn perigo" id="fs-apagar">Apagar sala</button>'}<span class="dir"></span>
+        <button class="btn" id="fs-cancelar">Cancelar</button><button class="btn primario" id="fs-salvar">${novo ? 'Criar' : 'Salvar'}</button></div>`, (cx, f) => {
+      let quem = s.quem;
+      cx.querySelector('#fs-quem').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-q]'); if (!b) return;
+        quem = b.dataset.q;
+        cx.querySelectorAll('#fs-quem button').forEach((x) => x.classList.toggle('on', x === b));
+        cx.querySelector('#fs-conv-l').hidden = quem !== 'convidados';
+      });
+      cx.querySelector('#fs-cancelar').onclick = f;
+      cx.querySelector('#fs-salvar').onclick = async () => {
+        const cfg = { nome: cx.querySelector('#fs-nome').value, descricao: cx.querySelector('#fs-desc').value, quem,
+          convidados: cx.querySelector('#fs-conv').value.split(/[,\s]+/).map((x) => x.replace(/^@/, '')).filter(Boolean) };
+        if (!novo) cfg.oculta = cx.querySelector('#fs-oculta').checked;
+        try {
+          const r = novo ? await R.acao('comCriarSala', cfg) : await R.acao('comMudarSala', s.id, cfg);
+          f(); await carregarSalas(); abrirSala(r.id);
+        } catch (e) { R.erro(e); }
+      };
+      const ap = cx.querySelector('#fs-apagar');
+      if (ap) ap.onclick = async () => {
+        if (!(await R.confirmar('Apagar sala', `Apagar "${s.nome}" e todas as mensagens dela? Não tem volta.`, 'Apagar'))) return;
+        try { await R.acao('comApagarSala', s.id); f(); st.sala = 'geral'; await carregarSalas(); abrirSala('geral'); } catch (e) { R.erro(e); }
+      };
+      setTimeout(() => cx.querySelector('#fs-nome').focus(), 30);
+    });
+    return fechar;
+  }
+  R.$('#cm-nova').addEventListener('click', () => formSala(null));
+  R.$('#cm-cfg').addEventListener('click', () => formSala(st.salas.find((x) => x.id === st.sala)));
+
+  // ---------------------------------------------------------------- ao vivo: busca a cada 3 s com a aba aberta
+  let tick = 0;
+  setInterval(() => {
+    if (R.aba !== 'comunidade' || document.hidden) return;
+    tick += 1;
+    buscar(false);
+    if (tick % 10 === 0) carregarSalas();
+  }, 3000);
+
+  R.paginas.comunidade = {
+    abrir() { carregarSalas().then(() => abrirSala(st.sala)); },
+  };
+})();

@@ -49,6 +49,7 @@
     radio: '<circle cx="12" cy="12" r="2"/><path d="M8 8a5.5 5.5 0 0 0 0 8M16 8a5.5 5.5 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/>',
     dinheiro: '<rect x="2.5" y="6" width="19" height="12" rx="1"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/>',
     grafico: '<path d="M3 20h18M6 16l4-5 4 3 6-8"/>',
+    chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>',
     fogo: '<path d="M12 21c4 0 7-2.7 7-6.5 0-3.5-2.5-5.5-3.5-8.5-1.5 1.5-2 3-2 4.5C12 8 10.5 5 8.5 3c0 4-3.5 6-3.5 11 0 4 3 7 7 7z"/>',
     calendario: '<rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     voltar: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
@@ -66,7 +67,7 @@
     ? `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[nome]}</svg>` : '');
 
   // pagina -> icone (menu e titulos)
-  const ABA = { foco: 'foco', fila: 'fila', hoje: 'alvo', analise: 'grafico', hist: 'historico', rank: 'trofeu', amigos: 'amigos', perfil: 'usuario', ajustes: 'ajustes' };
+  const ABA = { foco: 'foco', fila: 'fila', hoje: 'alvo', analise: 'grafico', hist: 'historico', rank: 'trofeu', amigos: 'amigos', comunidade: 'chat', perfil: 'usuario', ajustes: 'ajustes' };
 
   // texto -> icone (o primeiro que bater vale). Ordem importa: o mais especifico primeiro.
   const REGRAS = [

@@ -2,7 +2,7 @@
 'use strict';
 
 (() => {
-  const ABAS = ['foco', 'fila', 'hoje', 'analise', 'hist', 'rank', 'amigos', 'perfil', 'ajustes', 'admin'];
+  const ABAS = ['foco', 'fila', 'hoje', 'analise', 'hist', 'rank', 'amigos', 'comunidade', 'perfil', 'ajustes', 'admin'];
   const VIVO = {
     ativo: (e) => [`AO VIVO · ${e.verbo.toUpperCase()}`, 'ativo'],
     ocioso: () => ['PAUSADO · ÓCIO', 'ocioso'],

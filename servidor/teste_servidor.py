@@ -463,6 +463,48 @@ class Servidor(unittest.TestCase):
         self.assertEqual(self.req("PATCH", "/api/v1/eu", {"nome": "M\u0435stre do Blender"}, token=a)[0], 200)
         self.assertFalse(self.req("GET", "/api/v1/usuarios/dono_a3d")[1]["verificado"])
 
+    def test_22_comunidade(self):
+        self.serv.FONTES_NOTICIAS = ()          # sem internet no teste
+        a, b, c = self.conta("com_a3d"), self.conta("com_b3d"), self.conta("com_c3d")
+        st, d = self.req("GET", "/api/v1/comunidade", token=a)
+        self.assertEqual(st, 200, d)
+        self.assertEqual([x["id"] for x in d["salas"]][:2], ["geral", "anuncios"])
+        # chat geral: texto e GIF (so do GIPHY/Tenor), sem arquivo, so a galera logada
+        self.assertEqual(self.req("POST", "/api/v1/comunidade/geral/msgs", {"texto": "salve galera 🔥"}, token=a)[0], 201)
+        time.sleep(0.9)
+        self.assertEqual(self.req("POST", "/api/v1/comunidade/geral/msgs", {"gif": "https://media.giphy.com/media/abc/giphy.gif"}, token=a)[0], 201)
+        self.assertEqual(self.req("POST", "/api/v1/comunidade/geral/msgs", {"gif": "https://evil.com/x.gif"}, token=b)[0], 400)
+        self.assertEqual(self.req("POST", "/api/v1/comunidade/geral/msgs", {"texto": "x", "arquivo": "AAAA"}, token=b)[0], 400)
+        self.assertEqual(self.req("POST", "/api/v1/comunidade/anuncios/msgs", {"texto": "fake"}, token=b)[0], 403)
+        self.assertEqual(self.req("GET", "/api/v1/comunidade/geral/msgs")[0], 401)
+        st, d = self.req("GET", "/api/v1/comunidade/geral/msgs", token=b)
+        self.assertEqual([x["texto"] for x in d["msgs"]][-2:], ["salve galera 🔥", ""])
+        ult = d["msgs"][-1]
+        self.assertFalse(ult["pode_apagar"])
+        self.assertEqual(len(self.req("GET", f"/api/v1/comunidade/geral/msgs?depois={ult['id']}", token=b)[1]["msgs"]), 0)
+        self.assertEqual(self.req("DELETE", f"/api/v1/comunidade/msgs/{ult['id']}", token=b)[0], 403)
+        self.assertEqual(self.req("DELETE", f"/api/v1/comunidade/msgs/{ult['id']}", token=a)[0], 200)
+        # sala criada: o dono escolhe quem ve, oculta e apaga
+        st, sala = self.req("POST", "/api/v1/comunidade/salas", {"nome": "Blender BR", "quem": "convidados", "convidados": ["com_b3d"]}, token=a)
+        self.assertEqual(st, 201, sala)
+        sid = sala["id"]
+        ids = lambda tok: [x["id"] for x in self.req("GET", "/api/v1/comunidade", token=tok)[1]["salas"]]
+        self.assertIn(sid, ids(b))
+        self.assertNotIn(sid, ids(c))
+        self.assertEqual(self.req("GET", f"/api/v1/comunidade/{sid}/msgs", token=c)[0], 403)
+        self.assertEqual(self.req("PATCH", f"/api/v1/comunidade/salas/{sid}", {"quem": "todos"}, token=b)[0], 403)
+        self.assertEqual(self.req("PATCH", f"/api/v1/comunidade/salas/{sid}", {"quem": "amigos"}, token=a)[0], 200)
+        self.assertNotIn(sid, ids(c))
+        self.req("POST", "/api/v1/eu/amigos", {"usuario": "com_a3d"}, token=c)
+        self.req("POST", "/api/v1/eu/amigos/com_c3d/aceitar", token=a)
+        self.assertIn(sid, ids(c))
+        self.assertEqual(self.req("PATCH", f"/api/v1/comunidade/salas/{sid}", {"oculta": True}, token=a)[0], 200)
+        self.assertNotIn(sid, ids(c))
+        self.assertIn(sid, ids(a))
+        self.assertEqual(self.req("DELETE", f"/api/v1/comunidade/salas/{sid}", token=b)[0], 403)
+        self.assertEqual(self.req("DELETE", f"/api/v1/comunidade/salas/{sid}", token=a)[0], 200)
+        self.assertNotIn(sid, ids(a))
+
     def test_21_admin_trocar_senha(self):
         admin = self.conta(rs.ADMIN_USUARIO)
         normal = self.conta("ivo_3d")
