@@ -49,9 +49,9 @@ function registrar() {
   const ses = session.fromPartition(PARTICAO);
   const algumTx = (wc) => [...instancias].some((i) => i.ehTx(wc));
   ses.setPermissionRequestHandler((wc, perm, cb, det) => {
-    // so a janela que transmite captura, e so video (nada de microfone/camera)
-    const tipos = (det && det.mediaTypes) || [];
-    cb(CAPTURA.includes(perm) && algumTx(wc) && !tipos.includes('audio'));
+    // so a janela que transmite captura: tela e o SOM DO PC (loopback 'desktop'). Microfone/camera nunca sao pedidos
+    // por ela (transmissor.js so usa chromeMediaSource 'desktop').
+    cb(CAPTURA.includes(perm) && algumTx(wc));
   });
   ses.setPermissionCheckHandler((wc, perm) => CAPTURA.includes(perm) && algumTx(wc));
   const dono = (ev) => {
@@ -394,7 +394,7 @@ function criarTela(d) {
     if (q.papel === 'chat') return { papel: 'chat', hist: chat.hist, espectadores: [...new Set(transmitindo.values())], aoVivo: vivo(tx.janela) };
     if (q.papel === 'transmissor') {
       return { papel: 'transmissor', iceServers: ice.iceServers, monitores: tx.monitores || [], compor: !!d.compor,
-        teto: L.nomeQualidade(d.cfg().tela_qualidade) };
+        teto: L.nomeQualidade(d.cfg().tela_qualidade), som: d.cfg().tela_som !== false };
     }
     const r = ice.escolhida;
     return { papel: 'espectador', para: q.e.para, nome: q.e.nome, qualidade: q.e.qualidade, iceServers: ice.iceServers,
@@ -508,6 +508,13 @@ function criarTela(d) {
       d.avisarChat(`💬 @${msg.de} na sua tela ao vivo`, msg.texto.slice(0, 200), () => abrirChat(), `@${msg.de}`, msg.de);
     }
   }
+  /** Botao "Chat": abre se esta fechado/minimizado; minimiza se ja esta aberto na tela. */
+  function alternarChat() {
+    if (vivo(chat.janela) && chat.janela.isVisible() && !chat.janela.isMinimized()) { chat.janela.minimize(); return false; }
+    if (vivo(chat.janela) && chat.janela.isMinimized()) chat.janela.restore();
+    return abrirChat();
+  }
+  const chatAberto = () => !!(vivo(chat.janela) && chat.janela.isVisible() && !chat.janela.isMinimized());
   /** Janelinha de chat de quem transmite (responder quem esta vendo). */
   function abrirChat() {
     if (vivo(chat.janela)) { chat.janela.show(); chat.janela.focus(); return true; }
@@ -525,6 +532,7 @@ function criarTela(d) {
 
   // ---------------------------------------------------------------- loop (1 s)
   let infoTeto = null;
+  let infoSom;
   function tick() {
     if (parado) return;
     if (d.loopback) return;
@@ -537,6 +545,8 @@ function criarTela(d) {
     // mudou a qualidade nos ajustes com gente assistindo: a janela que transmite reajusta
     const teto = L.nomeQualidade(d.cfg().tela_qualidade);
     if (teto !== infoTeto) { infoTeto = teto; if (vivo(tx.janela) && tx.pronto) tx.janela.webContents.send('tela:teto', teto); }
+    const som = d.cfg().tela_som !== false;
+    if (som !== infoSom) { const antes = infoSom; infoSom = som; if (antes !== undefined && vivo(tx.janela) && tx.pronto) tx.janela.webContents.send('tela:som', som); }
     for (const k of [...telaDe.keys()]) if (!transmitindo.has(k) && !pendentes.has(k)) telaDe.delete(k);
     if (precisaBomba() && !bomba.rodando) rodarBomba();
     // rotas/ICE sempre quentes: assistir ou aceitar nao espera medir ping (3 amostras por rota)
@@ -577,7 +587,7 @@ function criarTela(d) {
   };
 
   return {
-    acoes, assistir, parar, pararTransmissao, tick, iceInfo, abrirChat,
+    acoes, assistir, parar, pararTransmissao, tick, iceInfo, abrirChat, alternarChat, chatAberto,
     /** Quem esta me assistindo agora (para o botao do topo e a bandeja). */
     espectadoresAgora: () => [...transmitindo.values()],
     /** Telas que estao saindo agora (as escolhidas por quem assiste; "todas" = todos os monitores), para a previa. */

@@ -182,6 +182,7 @@
         <div class="segm" id="am-tpd"><button data-v="perguntar">Perguntar</button><button data-v="aprovar">Aprovar sempre</button><button data-v="negar">Negar sempre</button></div></div>
       <div class="aj-linha"><div class="txt"><b>Qualidade da transmissão</b><small>o máximo que você manda · mais qualidade gasta mais internet</small></div>
         <div class="segm" id="am-tq"><button data-v="720p60">720p60</button><button data-v="1080p60">1080p60</button><button data-v="1080p30">1080p30</button></div></div>
+      <div class="aj-linha"><div class="txt"><b>Mandar o som do PC</b><small>quem assiste ouve o que toca no seu PC (música, vídeo, jogo) · o microfone NÃO vai</small></div><div class="toggle" data-sc="tela_som"></div></div>
       <div class="aj-linha"><div class="txt"><b>Rota de retransmissão</b><small id="am-rota-info">só é usada quando a conexão direta não passa</small></div>
         <select id="am-rota"><option value="auto">Automático (menor ping)</option></select></div>
       <div class="aj-linha"><div class="txt"><b>Avisar quando amigo entrar</b><small>pop-up no canto da tela</small></div><div class="toggle" data-sc="avisar_amigo_online"></div></div>

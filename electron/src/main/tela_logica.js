@@ -107,6 +107,18 @@ function ordenarCodecs(codecs = []) {
  * Taxa inicial do estimador de banda do Chromium (x-google-start-bitrate) nas linhas fmtp dos codecs de video:
  * sem isso a transmissao comeca em ~300 kbps e leva varios segundos borrada ate subir. Aplicar na resposta (lado que envia).
  */
+/** Som do PC em qualidade de musica: Opus estereo, 128 kbps (o padrao e mono/voz). Mexe so nas linhas fmtp do opus. */
+function sdpSomMusica(sdp) {
+  const s = String(sdp || '');
+  const m = s.match(/a=rtpmap:(\d+) opus\/48000/i);
+  if (!m) return s;
+  const re = new RegExp(`(a=fmtp:${m[1]} )([^\r\n]*)`);
+  return s.replace(re, (_t, cab, ps) => {
+    const lista = ps.split(';').filter((x) => x && !/^(stereo|sprop-stereo|maxaveragebitrate)=/i.test(x.trim()));
+    return cab + [...lista, 'stereo=1', 'sprop-stereo=1', 'maxaveragebitrate=128000'].join(';');
+  });
+}
+
 function sdpTaxaInicial(sdp, kbps) {
   kbps = Math.max(300, Math.round(Number(kbps) || 0));
   const linhas = String(sdp || '').split('\r\n');
@@ -393,7 +405,7 @@ return {
   CHAT_MAX, CHAT_HIST, limparChat, chatPode,
   QUALIDADES, QUALIDADE_PADRAO, MAX_ESPECTADORES, TIPOS, SESSAO_RE, MOTIVOS, DE_ESPECTADOR, DE_TRANSMISSOR,
   qualidade, nomeQualidade, restricoesCaptura, restricoesAplicar, qualidadeCaptura, parametrosEnvio, aplicarParametros,
-  ordenarCodecs, sdpTaxaInicial, mediana, escolherRota, montarIce, validarSinal, rotearSinal, decidirPedido, hwndDaFonte, acharFonte,
+  ordenarCodecs, sdpTaxaInicial, sdpSomMusica, mediana, escolherRota, montarIce, validarSinal, rotearSinal, decidirPedido, hwndDaFonte, acharFonte,
   listaStats, resumirStats, ordenarMonitores, layoutComposto, fracoesLayout, validarLayout, viewBoxMonitor, proporcaoVisivel, tamanhoJanela,
 };
 }));

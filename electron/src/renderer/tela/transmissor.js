@@ -150,6 +150,7 @@
     for (const [k, x] of [...cortes]) if (!usadas.has(k)) { cortes.delete(k); x.p.then((c) => c.parar()).catch(() => {}); }
     const ids = new Set([...cortes.values()].flatMap((x) => x.ids));
     for (const [id, p] of [...fontes]) if (!ids.has(id)) { fontes.delete(id); p.then((t) => t.stop()).catch(() => {}); }
+    if (!peers.size) fecharSom();
   }
 
   /** Chegou um pedido e a pessoa ainda vai decidir: abre a captura de cada monitor ja (o Aceitar fica instantaneo). */
@@ -161,10 +162,36 @@
     setTimeout(limpar, 35500);
   }
 
+  // ---------------- som do PC (loopback do Windows: o que sai nas caixas/fone; o microfone NAO entra)
+  // Uma captura so, dividida por todos que assistem. O Electron so entrega o loopback junto com um video 'desktop':
+  // pede os dois e para o video na hora.
+  let somP = null;
+  function somPC() {
+    if (!info.som) return Promise.resolve(null);
+    if (somP) return somP;
+    const m = (info.monitores || [])[0];
+    const p = (async () => {
+      const st = await navigator.mediaDevices.getUserMedia({
+        audio: { mandatory: { chromeMediaSource: 'desktop' } },
+        video: { mandatory: { chromeMediaSource: 'desktop', ...(m ? { chromeMediaSourceId: String(m.id) } : {}), maxWidth: 320, maxHeight: 180, maxFrameRate: 1 } },
+      });
+      st.getVideoTracks().forEach((t) => t.stop());
+      const a = st.getAudioTracks()[0];
+      if (!a) return null;
+      a.contentHint = 'music';
+      a.addEventListener('ended', () => { if (somP === p) somP = null; });
+      return a;
+    })().catch((e) => { console.warn('som do PC', e); if (somP === p) somP = null; return null; });
+    somP = p;
+    return p;
+  }
+  function fecharSom() { const p = somP; somP = null; if (p) p.then((a) => a && a.stop()).catch(() => {}); }
+
   function fecharTudo() {
     for (const x of cortes.values()) x.p.then((c) => c.parar()).catch(() => {});
     for (const p of fontes.values()) p.then((t) => t.stop()).catch(() => {});
     cortes.clear(); fontes.clear();
+    fecharSom();
   }
 
   const real = (c) => {
@@ -237,9 +264,9 @@
     const p = { pc: null, sender: null, cap: null, chave, livre: !(dados && dados.livre === false), v: Number(dados && dados.v) || 0,
       qualidade: L.nomeQualidade(dados && dados.qualidade), de, ice: [], timer: null, ofertou: false, saindo: [], flush: null };
     peers.set(sessao, p);
-    let c;
+    let c, som = null;
     try {
-      c = await corte(chave);
+      [c, som] = await Promise.all([corte(chave), somPC()]);
     } catch (e) {
       peers.delete(sessao);
       T.enviar(sessao, 'recusa', { motivo: 'erro' });
@@ -252,7 +279,9 @@
     setTimeout(limpar, 50);                               // fecha os monitores que essa pessoa nao vai ver
     const pc = new RTCPeerConnection({ iceServers: info.iceServers || [], bundlePolicy: 'max-bundle' });
     p.pc = pc;
-    const tr = pc.addTransceiver(c.out, { direction: 'sendonly', streams: [c.stream] });
+    const fluxo = som ? new MediaStream([c.out, som]) : c.stream;   // video + som do PC no mesmo fluxo (toca junto)
+    const tr = pc.addTransceiver(c.out, { direction: 'sendonly', streams: [fluxo] });
+    if (som) pc.addTransceiver(som, { direction: 'sendonly', streams: [fluxo] });
     p.sender = tr.sender;
     try {
       const caps = RTCRtpSender.getCapabilities('video');
@@ -307,7 +336,7 @@
     if (!p || !p.pc) return;
     if (tipo === 'resposta' && dados && dados.sdp) {
       const inicio = Math.round(L.qualidade(p.qualidade).kbps * 0.6);      // comeca perto da taxa boa, nao em 300 kbps
-      await p.pc.setRemoteDescription({ type: 'answer', sdp: L.sdpTaxaInicial(String(dados.sdp), inicio) });
+      await p.pc.setRemoteDescription({ type: 'answer', sdp: L.sdpSomMusica(L.sdpTaxaInicial(String(dados.sdp), inicio)) });
       for (const c of p.ice.splice(0)) await p.pc.addIceCandidate(c).catch(() => {});
     } else if (tipo === 'ice' && dados) {
       const lista = Array.isArray(dados.candidates) ? dados.candidates.slice(0, 40) : dados.candidate ? [dados.candidate] : [];
@@ -340,6 +369,7 @@
   (async () => {
     info = await T.info();
     T.onSinal((m) => { aoSinal(m).catch((e) => console.warn('sinal', m.tipo, e)); });
+    if (T.onSom) T.onSom((on) => { info.som = !!on; remontar().catch((e) => console.warn('som', e)); });
     T.onTeto((teto) => { info.teto = L.nomeQualidade(teto); remontar().catch((e) => console.warn('teto', e)); });
     T.onMonitores((ms) => { info.monitores = Array.isArray(ms) ? ms : []; remontar().catch((e) => console.warn('monitores', e)); });
     T.evento('pronto');

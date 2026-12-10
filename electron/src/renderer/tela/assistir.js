@@ -29,7 +29,30 @@
     if (pc) { try { pc.close(); } catch (_) { /* ok */ } }
     pc = null; iceFila = []; ant = null;
     $('#video').srcObject = null;
+    $('#som').hidden = true;
   }
+
+  // ---------------- som do PC de quem transmite (so o que toca no PC dele; microfone nao vem). Lembra a escolha.
+  let somOn = localStorage.getItem('tela-som') !== '0';
+  let somVol = Math.min(100, Math.max(0, Number(localStorage.getItem('tela-som-vol') || 80)));
+  function pintarSom() {
+    const v = $('#video');
+    v.muted = !somOn; v.volume = somVol / 100;
+    $('#bt-som').textContent = !somOn || somVol === 0 ? '🔇' : somVol < 40 ? '🔉' : '🔊';
+    $('#bt-som').classList.toggle('on', somOn);
+    $('#som-vol').value = String(somVol);
+    $('#som').classList.toggle('mudo', !somOn);
+  }
+  function trocarSom() { somOn = !somOn; localStorage.setItem('tela-som', somOn ? '1' : '0'); pintarSom(); }
+  $('#bt-som').onclick = trocarSom;
+  $('#som-vol').oninput = (e) => {
+    somVol = Number(e.target.value) || 0; localStorage.setItem('tela-som-vol', String(somVol));
+    if (somVol > 0 && !somOn) { somOn = true; localStorage.setItem('tela-som', '1'); }
+    pintarSom();
+  };
+  document.addEventListener('keydown', (e) => {
+    if ((e.key === 'm' || e.key === 'M') && !/^(INPUT|TEXTAREA)$/.test(document.activeElement && document.activeElement.tagName) && !$('#som').hidden) trocarSom();
+  });
 
   function pedir() {
     fecharPc();
@@ -53,7 +76,12 @@
     pc.ontrack = (ev) => {
       try { ev.receiver.jitterBufferTarget = 0; } catch (_) { /* nem todo Chromium tem */ }
       try { ev.receiver.playoutDelayHint = 0; } catch (_) { /* idem: mostra o quadro assim que chega */ }
-      $('#video').srcObject = ev.streams && ev.streams[0] ? ev.streams[0] : new MediaStream([ev.track]);
+      const v = $('#video');
+      const st = ev.streams && ev.streams[0] ? ev.streams[0] : null;
+      if (st) { if (v.srcObject !== st) v.srcObject = st; }
+      else if (v.srcObject instanceof MediaStream) v.srcObject.addTrack(ev.track);
+      else v.srcObject = new MediaStream([ev.track]);
+      if (ev.track.kind === 'audio') { $('#som').hidden = false; pintarSom(); }
     };
     // candidatos depois da resposta: juntos a cada 80 ms (quem transmite v3 entende a lista); antes: vao dentro da resposta
     const v3 = Number(dados.v) >= 3;

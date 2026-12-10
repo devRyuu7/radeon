@@ -37,6 +37,23 @@
     const mons = Array.isArray(t.previa) ? t.previa : [];
     $('#ps-quem').textContent = quem.length === 1 ? `@${quem[0]} está vendo` : `${quem.length} pessoas vendo`;
     $('#ps-quem').title = quem.map((u) => '@' + u).join(', ');
+    // fotos de quem esta vendo (DOM na mao: sem innerHTML com dado de fora)
+    const fotos = t.fotos || {};
+    const olhos = $('#ps-olhos');
+    const kf = quem.map((u) => u + ':' + (fotos[u] ? fotos[u].length : 0)).join('|');
+    if (olhos.dataset.k !== kf) {
+      olhos.dataset.k = kf;
+      olhos.textContent = '';
+      for (const u of quem.slice(0, 6)) {
+        const s = document.createElement('span'); s.className = 'ps-olho'; s.title = `@${u} está vendo`;
+        const b = document.createElement('b'); b.textContent = String(u)[0].toUpperCase(); s.appendChild(b);
+        if (fotos[u] && /^data:image\//.test(fotos[u])) { const im = document.createElement('img'); im.src = fotos[u]; im.alt = ''; s.appendChild(im); }
+        olhos.appendChild(s);
+      }
+      if (quem.length > 6) { const s = document.createElement('span'); s.className = 'ps-olho mais'; s.textContent = `+${quem.length - 6}`; olhos.appendChild(s); }
+    }
+    $('#ps-chat').classList.toggle('on', !!t.chatAberto);
+    $('#ps-chat').lastElementChild.textContent = t.chatAberto ? 'Minimizar' : 'Chat';
     if (idx >= mons.length) idx = 0;
     const box = $('#ps-mons');
     const chave = mons.map((m) => m.id).join('|') + '#' + idx;
@@ -55,6 +72,7 @@
     if (mons[idx]) abrir(mons[idx].id); else fecharStream();
   });
 
+  $('#ps-chat').onclick = () => window.radeon.acao('alternarChatTela');
   $('#ps-fixar').onclick = () => window.radeon.acao('previaSolta', false);
   $('#ps-fechar').onclick = () => window.radeon.acao('previaSolta', false);
   addEventListener('beforeunload', fecharStream);

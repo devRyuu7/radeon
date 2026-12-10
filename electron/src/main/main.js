@@ -126,6 +126,12 @@ function abrirPerfilDe(usuario) {
 
 /** Foto de um amigo como data: URL (para os cartoes, que nao carregam nada de fora). Cache de 10 min; '' se nao tiver. */
 const fotos = new Map();         // usuario -> {em, url}
+/** Foto que ja esta no cache (sincrono, pro estado de 1 s); se nao tem, busca em segundo plano e devolve ''. */
+function fotoJa(usuario) {
+  const c = fotos.get(String(usuario || '').replace(/^@/, ''));
+  if (!c) fotoDe(usuario).catch(() => {});
+  return c ? c.url : '';
+}
 async function fotoDe(usuario) {
   usuario = String(usuario || '').replace(/^@/, '');
   const c = fotos.get(usuario);
@@ -198,7 +204,9 @@ function criarJanela() {
 function estadoTela() {
   const logado = !!(social && social.conta.logado);
   return { logado, ligado: true, modo: motor.cfg.tela_pedidos || 'perguntar', disponivel: !!(social && social.podeTransmitir()),
-    espectadores: tela ? tela.espectadoresAgora() : [], previa: tela ? tela.telasSaindo() : [] };
+    espectadores: tela ? tela.espectadoresAgora() : [], previa: tela ? tela.telasSaindo() : [],
+    chatAberto: !!(tela && tela.chatAberto()),
+    fotos: Object.fromEntries((tela ? tela.espectadoresAgora() : []).map((u) => [u, fotoJa(u)])) };
 }
 /** Para na hora quem estiver vendo a tela (botao AO VIVO do topo e bandeja). */
 async function alternarTela() {
@@ -639,6 +647,7 @@ app.whenReady().then(() => {
   Object.assign(ACOES, tela.acoes);
   ACOES.alternarTela = () => alternarTela();
   ACOES.abrirChatTela = () => tela.abrirChat();
+  ACOES.alternarChatTela = () => tela.alternarChat();
   // previa da live numa janelinha propria (fica com o Vertex minimizado; arrasta e redimensiona)
   previaSolta = criarPreviaSolta({ motor, icone: ICONE, aoMudar: () => { if (ultimoEstado) enviar('estado', { ...ultimoEstado, previaSolta: previaSolta.aberta }); } });
   ACOES.cotacoes = (forcar) => cotacoes(!!forcar);

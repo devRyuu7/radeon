@@ -139,6 +139,10 @@ async function rodar(pasta, icone) {
       resultado.janelaAssistir = esp.janela.getContentBounds();     // deve estar na proporcao do video (sem preto sobrando)
       resultado.botoesMonitoresVisiveis = await esp.janela.webContents.executeJavaScript("!document.getElementById('mons').hidden");
       resultado.videoFit = await esp.janela.webContents.executeJavaScript("getComputedStyle(document.getElementById('video')).objectFit");
+      // som do PC: chegou uma trilha de audio e o botao de som apareceu
+      resultado.som = await esp.janela.webContents.executeJavaScript(`(() => { const v = document.getElementById('video');
+        const a = v.srcObject ? v.srcObject.getAudioTracks() : [];
+        return { trilhas: a.length, estado: a.map((t) => t.readyState), botao: !document.getElementById('som').hidden, mudo: v.muted, volume: v.volume }; })()`);
       const img = await esp.janela.webContents.capturePage();
       fs.writeFileSync(path.join(saida, 'tela_teste.png'), img.toPNG());
       if (process.env.RADEON_TELA_PEQUENA) {           // janela encolhida (responsivo)

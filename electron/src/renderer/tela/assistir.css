@@ -109,3 +109,9 @@ body.ocioso .barra { opacity: 0; }
 .esc-mon b { font: 800 30px var(--f-tit); color: var(--acc); }
 .esc-mon small { font: 700 10px var(--f-tit); letter-spacing: 1.5px; text-transform: uppercase; color: var(--mudo); }
 .esc-mon:hover { border-color: var(--acc); background: var(--acc-fundo); transform: translateY(-2px); }
+
+/* som do PC de quem transmite */
+.som { display: flex; align-items: center; gap: 6px; }
+.som[hidden] { display: none; }
+.som input[type=range] { width: 80px; accent-color: var(--acc); cursor: pointer; }
+.som.mudo input[type=range] { opacity: .4; }

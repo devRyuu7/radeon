@@ -18,10 +18,11 @@
     <div class="pv-topo" title="Arraste para mover">
       <span class="pv-vivo"><i></i>AO VIVO</span><span class="pv-quem"></span>
       <span class="pv-mons"></span>
+      <button class="pv-bt pv-chat" data-chat title="Abrir / minimizar o chat da transmissão"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Chat</span></button>
       <button class="pv-bt" data-soltar title="Desafixar: janelinha própria por cima de tudo (fica com o Vertex minimizado)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-8 8M10 5H5v14h14v-5"/></svg></button>
       <button class="pv-bt" data-ocultar title="Ocultar a prévia"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
     </div>
-    <div class="pv-video"><video muted playsinline autoplay></video><span class="pv-aviso">abrindo a prévia…</span></div>`;
+    <div class="pv-video"><video muted playsinline autoplay></video><span class="pv-aviso">abrindo a prévia…</span><div class="pv-olhos"></div></div>`;
   const pilula = document.createElement('button');
   pilula.className = 'previa-pilula';
   pilula.hidden = true;
@@ -70,6 +71,19 @@
     caixa.querySelector('.pv-quem').textContent = `· ${txtQuem} ${quem.length === 1 ? 'está' : 'estão'} vendo`;
     caixa.querySelector('.pv-quem').title = quem.map((u) => '@' + u).join(', ');
     pilula.querySelector('b').textContent = String(quem.length);
+    // fotos de quem esta vendo, por cima da previa
+    const olhos = caixa.querySelector('.pv-olhos');
+    const fotos = d.fotos || {};
+    const kf = quem.map((u) => u + ':' + (fotos[u] ? fotos[u].length : 0)).join('|');
+    if (olhos.dataset.k !== kf) {
+      olhos.dataset.k = kf;
+      olhos.innerHTML = quem.slice(0, 6).map((u) => `<span class="pv-olho" title="@${R.esc(u)} está vendo" style="background:${R.corDe(u)}"><b>${R.esc(u[0].toUpperCase())}</b>${
+        fotos[u] && /^data:image\//.test(fotos[u]) ? `<img src="${R.esc(fotos[u])}" alt="">` : ''}</span>`).join('')
+        + (quem.length > 6 ? `<span class="pv-olho mais">+${quem.length - 6}</span>` : '');
+    }
+    const bc = caixa.querySelector('[data-chat]');
+    bc.classList.toggle('on', !!d.chatAberto);
+    bc.querySelector('span').textContent = d.chatAberto ? 'Minimizar' : 'Chat';
     // botoes 1/2/... quando sai mais de uma tela
     if (st.idx >= mons.length) st.idx = 0;
     const box = caixa.querySelector('.pv-mons');
@@ -88,6 +102,7 @@
     const b = ev.target.closest('[data-i]');
     if (b) { st.idx = Number(b.dataset.i) || 0; pintar(); }
   });
+  caixa.querySelector('[data-chat]').addEventListener('click', () => { R.acao('alternarChatTela').catch(R.erro); });
   caixa.querySelector('[data-ocultar]').addEventListener('click', () => { st.oculta = true; guardar(); pintar(); });
   caixa.querySelector('[data-soltar]').addEventListener('click', () => { st.solta = true; pintar(); R.acao('previaSolta', true).catch(R.erro); });
   pilula.addEventListener('click', () => { st.oculta = false; guardar(); pintar(); });
