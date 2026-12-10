@@ -26,7 +26,9 @@ const steam = require('./steam');
 const competitivo = require('./competitivo');
 
 const RAIZ = path.join(__dirname, '..', '..');
-const ICONE = path.join(RAIZ, 'assets', 'vertex.ico');
+// o icone fica dentro de src/ porque o update automatico so troca src/ (assets/ so muda com o instalador)
+const ICONE = [path.join(__dirname, '..', 'icones', 'vertex.ico'), path.join(RAIZ, 'assets', 'vertex.ico'), path.join(RAIZ, 'assets', 'radeon.ico')]
+  .find((p) => fs.existsSync(p));
 const ATALHO = 'Control+Alt+Shift+C';
 const PASTA_EVENTOS_BASE = path.dirname(core.defaultEventsDir());
 const SINAL_MOSTRAR = path.join(PASTA_EVENTOS_BASE, 'mostrar.sinal');
