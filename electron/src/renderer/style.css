@@ -1007,3 +1007,88 @@ html, body, .cartao, .status { transition: background-color .3s, border-color .3
 .pers-desc { font-size: 12px; color: var(--mudo); line-height: 1.4; }
 .pers-ex { font-size: 12px; font-style: italic; color: var(--txt); opacity: .85; line-height: 1.4; margin-top: 2px; }
 @media (max-width: 620px) { .pers-ops { grid-template-columns: 1fr; } }
+
+/* ================= VERTEX INC. — arredondado e compacto (como a demo do site) =================
+   So visual: cantos redondos, menu como painel, sem as cruzinhas, tamanhos menores. */
+:root { --r: 14px; --r-p: 9px; }
+
+/* menu lateral vira um painel arredondado solto da borda */
+.titulo::before { background: transparent; border-right: 0; }
+.titulo::after { left: calc(var(--menu-l) + 10px); }
+.menu { margin: 0 0 10px 10px; border: 1px solid var(--borda); border-radius: var(--r); background: var(--menu-bg); padding-top: 10px; }
+.menu a { padding: 6px 14px 6px 34px; font-size: 12px; margin: 0 8px; border-radius: var(--r-p); }
+.menu a:hover { padding-left: 37px; background: rgba(255, 255, 255, .035); }
+.menu a.ativa { background: var(--acc-fundo); }
+.menu a::before, .menu-mira { display: none; }
+.menu-ind { border-radius: 3px; }
+.cat { padding: 8px 0 4px; }
+.cat-nome { font-size: 10px; padding: 0 16px 5px; }
+.menu-pe { padding: 8px; }
+.menu-recolhe, .eu-bt, .eu-quem { border-radius: var(--r-p); }
+.eu-bt { width: 28px; height: 28px; }
+.menu-fechado .menu a, .menu-fechado .menu a:hover { margin: 0 6px; }
+
+/* paginas e cartoes */
+.pagina { padding: 14px 18px 22px; }
+.cab { margin-bottom: 12px; }
+.cab h1 { font-size: 22px; }
+.cartao { border-radius: var(--r); padding: 14px 16px; }
+.cartao.hud::before, .cartao.hud::after { display: none; }
+.cartao .risco-acc { left: 18px; border-radius: 0 0 3px 3px; }
+.kick::before { display: none; }
+.grade { gap: 12px; }
+.mt { margin-top: 12px; }
+
+/* botoes, campos, chips */
+.btn { border-radius: var(--r-p); padding: 7px 13px; font-size: 11px; }
+.btn.peq { padding: 4px 9px; }
+.btn.grande { padding: 11px 20px; font-size: 14px; }
+.chip, .tag-dono { border-radius: 6px; }
+input[type=text], input[type=number], input[type=password], input[type=date], select, textarea { border-radius: var(--r-p); padding: 8px 10px; }
+.toggle, .toggle::after { border-radius: 999px; }
+.segm button:first-child { border-radius: var(--r-p) 0 0 var(--r-p); }
+.segm button:last-child { border-radius: 0 var(--r-p) var(--r-p) 0; }
+.dias button { border-radius: 7px; }
+.ao-vivo, .tela-topo { border-radius: 8px; padding: 3px 10px; }
+.ao-vivo i { border-radius: 50%; }
+.alerta { border-radius: var(--r-p); padding: 10px 14px; font-size: 12px; }
+.vazio { border-radius: var(--r); }
+
+/* FOCO mais compacto */
+.hero { padding: 16px 20px 18px; }
+.hero-grade { grid-template-columns: 1fr 200px; gap: 18px; }
+.hero-topo { margin-bottom: 10px; }
+.avatar { width: 42px; height: 42px; font-size: 18px; }
+.cliente h2 { font-size: 22px; }
+.relogio { font-size: 58px; margin: 12px 0 2px; }
+.relogio .seg { font-size: 38px; }
+.barra-prog { height: 6px; border-radius: 99px; }
+.barra-prog i { border-radius: 99px; }
+.numeros { gap: 28px; margin: 12px 0 14px; }
+.numeros div b { font-size: 18px; }
+.acoes { gap: 8px; }
+.anel { width: 180px; height: 180px; }
+.anel .prog { stroke-linecap: round; }
+.anel-centro b { font-size: 32px; }
+.semana { height: 38px; gap: 6px; }
+.semana i { width: 12px; border-radius: 3px 3px 0 0; }
+
+/* listas e itens */
+.prox, .item { border-radius: var(--r-p); }
+.prox { padding: 8px 10px; }
+.prox .avatar, .item .avatar { width: 30px; height: 30px; font-size: 13px; }
+.prox:hover { transform: translateX(2px); }
+.item.atual::before { border-radius: var(--r-p) 0 0 var(--r-p); }
+.item .mini, .item .mini i, .prazo-linha .barrinha, .prazo-linha .barrinha i, .fases { border-radius: 99px; }
+.grafico .bar { border-radius: 4px 4px 0 0; }
+.tile b { font-size: 24px; }
+.grande-num { font-size: 38px; }
+
+/* janelas por cima: modal, avisos, conversa */
+.modal .caixa { border-radius: var(--r); }
+.aviso { border-radius: var(--r-p); }
+.cv-msg { border-radius: 10px; }
+.cv-sug button { border-radius: 99px; }
+.titulo .cruz, .menu-marca .cruz { visibility: hidden; }
+.aj-linha { padding: 8px 0; }
+.aj-grade { gap: 12px; }
