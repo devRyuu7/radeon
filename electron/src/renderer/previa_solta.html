@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; media-src 'self' blob: mediastream:">
+  <title>Prévia ao vivo — Vertex</title>
+  <link rel="stylesheet" href="previa_solta.css">
+</head>
+<body>
+  <header class="ps-topo">
+    <span class="ps-vivo"><i></i>AO VIVO</span><span class="ps-quem" id="ps-quem"></span>
+    <span class="ps-mons" id="ps-mons"></span>
+    <button class="ps-bt" id="ps-fixar" title="Fixar de volta dentro do Vertex">
+      <svg viewBox="0 0 24 24"><path d="M10 14l-6 6M4 14v6h6M14 4h6v6"/></svg></button>
+    <button class="ps-bt fechar" id="ps-fechar" title="Fechar a prévia (volta pra dentro do Vertex)">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </header>
+  <main class="ps-video"><video muted playsinline autoplay></video><span class="ps-aviso" id="ps-aviso">abrindo a prévia…</span></main>
+  <i class="ps-canto" title="Arraste a borda para aumentar ou diminuir"></i>
+  <script src="js/previa_solta.js"></script>
+</body>
+</html>

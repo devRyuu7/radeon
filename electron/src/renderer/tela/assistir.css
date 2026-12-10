@@ -87,3 +87,25 @@ body.chat-aberto .chat { display: flex; }
   .estado b { font-size: 15px; } .estado span { font-size: 12px; } .giro { width: 24px; height: 24px; }
 }
 @media (max-height: 200px) { .estado span, .estado .giro { display: none; } }
+
+/* ---------------- uma barra so: os botoes do Windows (min, max, X) ficam dentro dela, a esquerda deles e area de arrastar */
+.barra { height: 40px; padding-top: 0; padding-bottom: 0; padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 10px);
+  -webkit-app-region: drag; background: linear-gradient(180deg, rgba(12, 12, 14, .96), rgba(12, 12, 14, .7) 75%, rgba(12, 12, 14, 0)); }
+.barra button, .barra .segm, .barra select, .barra input { -webkit-app-region: no-drag; }
+body.chat-aberto .barra { right: 0; }
+body.chat-aberto .chat { top: 40px; }
+body.ocioso .barra { opacity: 0; }
+
+/* ---------------- "qual tela voce quer ver?" (quem transmite tem 2+ monitores) */
+.escolha { position: absolute; inset: 40px 0 0 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  background: rgba(8, 8, 10, .82); backdrop-filter: blur(6px); text-align: center; padding: 50px 20px 20px; }
+.escolha[hidden] { display: none; }
+.escolha > b { font: 700 20px var(--f-tit); letter-spacing: .5px; }
+.escolha > span { color: var(--mudo); font-size: 12.5px; }
+.esc-mapa { position: relative; width: min(640px, 80vw); aspect-ratio: 32 / 10; margin: 10px 0 6px; }
+.esc-mon { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border: 2px solid var(--linha); border-radius: 10px; background: #141417; color: var(--txt); cursor: pointer; padding: 0;
+  margin: 0 4px; box-sizing: border-box; transition: border-color .15s, background .15s, transform .15s; }
+.esc-mon b { font: 800 30px var(--f-tit); color: var(--acc); }
+.esc-mon small { font: 700 10px var(--f-tit); letter-spacing: 1.5px; text-transform: uppercase; color: var(--mudo); }
+.esc-mon:hover { border-color: var(--acc); background: var(--acc-fundo); transform: translateY(-2px); }

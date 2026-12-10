@@ -66,7 +66,7 @@
     ? `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[nome]}</svg>` : '');
 
   // pagina -> icone (menu e titulos)
-  const ABA = { foco: 'foco', fila: 'fila', hoje: 'alvo', hist: 'historico', rank: 'trofeu', amigos: 'amigos', perfil: 'usuario', ajustes: 'ajustes' };
+  const ABA = { foco: 'foco', fila: 'fila', hoje: 'alvo', analise: 'grafico', hist: 'historico', rank: 'trofeu', amigos: 'amigos', perfil: 'usuario', ajustes: 'ajustes' };
 
   // texto -> icone (o primeiro que bater vale). Ordem importa: o mais especifico primeiro.
   const REGRAS = [

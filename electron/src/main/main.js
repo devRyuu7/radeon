@@ -11,6 +11,8 @@ const { criarAcoes } = require('./acoes');
 const { Motor } = require('./motor');
 const { criarSocial } = require('./social');
 const { criarTela } = require('./tela');
+const { criarPreviaSolta } = require('./previa_solta');
+const { cotacoes } = require('./cotacoes');
 const { criarSegundoPlano } = require('./segundo_plano');
 const { criarTemaJanelas } = require('./tema_janelas');
 const { criarMini, janelinha, mudarBounds } = require('./mini');
@@ -79,6 +81,7 @@ let comp = null;
 let atualizador = null;
 let segPlano = null;             // aberto com o Windows (segundo_plano.js)
 let ultimoEstado = null;
+let previaSolta = null;            // previa da live desafixada (janelinha propria)
 // placar de foco: % do tempo trabalhando (vs procrastinando/parado) nos ultimos 20 min
 const FOCO_JANELA = 20 * 60, FOCO_BOM = 80;
 const focoAmostras = [];
@@ -546,6 +549,7 @@ function iniciarLoops() {
     st.semConta = !social.conta.logado;
     st.foco = placarFoco(st);
     st.tela = estadoTela();
+    if (previaSolta) { previaSolta.estado(st); st.previaSolta = previaSolta.aberta; }
     ultimoEstado = st;
     enviar('estado', st);
     mini.enviarEstado(st);
@@ -634,6 +638,10 @@ app.whenReady().then(() => {
   Object.assign(ACOES, tela.acoes);
   ACOES.alternarTela = () => alternarTela();
   ACOES.abrirChatTela = () => tela.abrirChat();
+  // previa da live numa janelinha propria (fica com o Vertex minimizado; arrasta e redimensiona)
+  previaSolta = criarPreviaSolta({ motor, icone: ICONE, aoMudar: () => { if (ultimoEstado) enviar('estado', { ...ultimoEstado, previaSolta: previaSolta.aberta }); } });
+  ACOES.cotacoes = (forcar) => cotacoes(!!forcar);
+  ACOES.previaSolta = (on) => (on ? previaSolta.abrir() : previaSolta.fechar());
   // ping ate o servidor do RADEON (rodape): 1 amostra, ms ou null se nao respondeu
   ACOES.ping = async () => {
     const s = social && social.info().servidor;

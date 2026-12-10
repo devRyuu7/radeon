@@ -230,6 +230,7 @@ class Motor extends EventEmitter {
         sem_prazo: m.sem_prazo.map((c) => c.id) },
       historico: core.resumoHistorico(this.store, this.cfg.taxas_brl),
       dias: ult, streak: this.streak, cfg: this.cfg, logs: this.logs.slice(-60),
+      focoMes: Object.entries(dias).filter(([k]) => k.startsWith(core.dayKey(core.today()).slice(0, 7))).reduce((s, [, r]) => s + (r.total || 0), 0),
     };
   }
 

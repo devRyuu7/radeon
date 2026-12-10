@@ -7,7 +7,7 @@
   const R = window.R;
   const CHAVE = 'radeon.previa';
   const salvo = (() => { try { return JSON.parse(localStorage.getItem(CHAVE)) || {}; } catch (_) { return {}; } })();
-  const st = { oculta: !!salvo.oculta, pos: salvo.pos || null, idx: 0, fonte: '', stream: null, abrindo: null, dados: null };
+  const st = { solta: false, oculta: !!salvo.oculta, pos: salvo.pos || null, idx: 0, fonte: '', stream: null, abrindo: null, dados: null };
   const guardar = () => { try { localStorage.setItem(CHAVE, JSON.stringify({ oculta: st.oculta, pos: st.pos })); } catch (_) { /* ok */ } };
 
   const caixa = document.createElement('div');
@@ -18,6 +18,7 @@
     <div class="pv-topo" title="Arraste para mover">
       <span class="pv-vivo"><i></i>AO VIVO</span><span class="pv-quem"></span>
       <span class="pv-mons"></span>
+      <button class="pv-bt" data-soltar title="Desafixar: janelinha própria por cima de tudo (fica com o Vertex minimizado)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-8 8M10 5H5v14h14v-5"/></svg></button>
       <button class="pv-bt" data-ocultar title="Ocultar a prévia"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
     </div>
     <div class="pv-video"><video muted playsinline autoplay></video><span class="pv-aviso">abrindo a prévia…</span></div>`;
@@ -60,7 +61,7 @@
     const d = st.dados || {};
     const quem = d.espectadores || [];
     const mons = d.previa || [];
-    const ligado = ativo();
+    const ligado = ativo() && !st.solta;            // desafixada: quem mostra e a janelinha propria
     const visivel = ligado && !st.oculta && !document.hidden;
     caixa.hidden = !ligado || st.oculta;
     pilula.hidden = !ligado || !st.oculta;
@@ -80,7 +81,7 @@
     if (visivel && mons[st.idx]) abrir(mons[st.idx].id);
     else fecharStream();
   }
-  R.pintarPrevia = (tela) => { st.dados = tela || null; pintar(); };
+  R.pintarPrevia = (tela, solta) => { st.dados = tela || null; st.solta = !!solta; pintar(); };
   document.addEventListener('visibilitychange', pintar);
 
   caixa.querySelector('.pv-mons').addEventListener('click', (ev) => {
@@ -88,6 +89,7 @@
     if (b) { st.idx = Number(b.dataset.i) || 0; pintar(); }
   });
   caixa.querySelector('[data-ocultar]').addEventListener('click', () => { st.oculta = true; guardar(); pintar(); });
+  caixa.querySelector('[data-soltar]').addEventListener('click', () => { st.solta = true; pintar(); R.acao('previaSolta', true).catch(R.erro); });
   pilula.addEventListener('click', () => { st.oculta = false; guardar(); pintar(); });
   caixa.querySelector('.pv-video').addEventListener('dblclick', () => { st.oculta = true; guardar(); pintar(); });
 

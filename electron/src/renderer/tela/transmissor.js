@@ -191,7 +191,7 @@
   async function remontar() {
     fecharTudo();
     for (const [sessao, p] of [...peers]) {
-      aoPedido(sessao, p.de, { qualidade: p.qualidade, monitor: p.chave === 'todas' ? null : p.chave, v: p.v })
+      aoPedido(sessao, p.de, { qualidade: p.qualidade, monitor: p.chave === 'todas' ? null : p.chave, livre: p.livre, v: p.v })
         .catch((e) => console.warn('renegociar', e));
     }
   }
@@ -234,7 +234,7 @@
   async function aoPedido(sessao, de, dados) {
     if (peers.has(sessao)) fecharPeer(sessao, false);
     const chave = dados && typeof dados.monitor === 'string' && dados.monitor ? dados.monitor : 'todas';
-    const p = { pc: null, sender: null, cap: null, chave, v: Number(dados && dados.v) || 0,
+    const p = { pc: null, sender: null, cap: null, chave, livre: !(dados && dados.livre === false), v: Number(dados && dados.v) || 0,
       qualidade: L.nomeQualidade(dados && dados.qualidade), de, ice: [], timer: null, ofertou: false, saindo: [], flush: null };
     peers.set(sessao, p);
     let c;
@@ -291,7 +291,12 @@
     if (peers.get(sessao) !== p) return;
     p.ofertou = true;
     // layout = retangulos de cada monitor no quadro (fracoes), para quem assiste poder dar zoom num monitor
-    T.enviar(sessao, 'oferta', { type: 'offer', sdp: pc.localDescription.sdp, teto: info.teto, layout: L.fracoesLayout(c.lay), v: 3 });
+    // telas = todos os monitores (mapinho pra quem assiste escolher); atual = o que vai nesta conexao; livre = pode trocar
+    const todas = L.layoutComposto(info.monitores || [], L.qualidadeCaptura(info.teto));
+    const mapa = L.fracoesLayout(todas);
+    const telas = todas ? todas.monitores.map((m, i) => ({ id: m.id, ...mapa[i] })) : [];
+    T.enviar(sessao, 'oferta', { type: 'offer', sdp: pc.localDescription.sdp, teto: info.teto, layout: L.fracoesLayout(c.lay), v: 3,
+      telas, atual: c.chave, livre: p.livre !== false });
   }
 
   async function aoSinal(m) {

@@ -228,7 +228,14 @@ function criarTela(d) {
     try { amigo = (await d.amigos()).some((x) => x.usuario === s.de); } catch (_) { amigo = false; }
     const qualidade = L.nomeQualidade(s.dados && s.dados.qualidade);
     const v = Number(s.dados && s.dados.v) || 0;
-    const dadosTx = (sessao) => { const k = telaDe.get(sessao) || 'todas'; return { qualidade, v, monitor: k === 'todas' ? null : k }; };
+    // quem transmite liberou "todas": quem assiste escolhe qual tela ver (pedido.monitor); senao fica a que foi liberada
+    const pediu = s.dados && typeof s.dados.monitor === 'string' && s.dados.monitor.length <= 200 ? s.dados.monitor : '';
+    const dadosTx = (sessao) => {
+      const k = telaDe.get(sessao) || 'todas';
+      const ms = tx.monitores || [];
+      const escolha = k === 'todas' && pediu && ms.some((m) => m.id === pediu) ? pediu : null;
+      return { qualidade, v, monitor: k === 'todas' ? escolha : k, livre: k === 'todas' };
+    };
     if (!novo && transmitindo.get(s.sessao) === s.de) {      // pediu de novo (reconectar): reinicia so essa conexao (mesma tela)
       paraTx({ sessao: s.sessao, de: s.de, tipo: 'pedido', dados: dadosTx(s.sessao) });
       return;
@@ -338,8 +345,10 @@ function criarTela(d) {
     if (ja && vivo(ja.janela)) { ja.janela.show(); ja.janela.focus(); return true; }
     const sessao = novaSessao();
     const nome = amigo.nome || usuario;
+    // sem a barra preta do Windows: minimizar/maximizar/fechar ficam dentro da barra da propria tela (uma barra so)
     const w = janelaTela('assistir.html', { width: 1280, height: 780, minWidth: 480, minHeight: 160, show: false, focusable: focar,
-      title: `Tela de ${nome} — Vertex` });
+      title: `Tela de ${nome} — Vertex`, titleBarStyle: 'hidden', backgroundColor: '#000000',
+      titleBarOverlay: { color: '#00000000', symbolColor: '#dcdcdc', height: 40 } });
     const e = { janela: w, sessao, para: usuario, nome, qualidade: L.nomeQualidade(d.cfg().tela_qualidade), stats: null, fim: false, trocas: 0 };
     const id = w.webContents.id;
     espectadores.set(id, e);

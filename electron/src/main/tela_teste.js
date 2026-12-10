@@ -150,14 +150,16 @@ async function rodar(pasta, icone) {
         await espera(300);
         fs.writeFileSync(path.join(saida, 'tela_pequena.png'), (await esp.janela.webContents.capturePage()).toPNG());
       }
-      if (monitores.length > 1) {                       // zoom no monitor 2 (tecla "2") e print de novo
+      if (monitores.length > 1) {                       // quem assiste escolhe a tela 2 (tecla "2"): pede de novo so ela
         resultado.botoesMonitores = await esp.janela.webContents.executeJavaScript(
           "[...document.querySelectorAll('#mons button')].map((b) => b.textContent)");
+        resultado.painelQualTela = await esp.janela.webContents.executeJavaScript("!document.getElementById('escolha').hidden");
+        fs.writeFileSync(path.join(saida, 'tela_qual_tela.png'), (await esp.janela.webContents.capturePage()).toPNG());
         esp.janela.webContents.sendInputEvent({ type: 'keyDown', keyCode: '2' });
         esp.janela.webContents.sendInputEvent({ type: 'char', keyCode: '2' });
         esp.janela.webContents.sendInputEvent({ type: 'keyUp', keyCode: '2' });
-        await espera(400);
-        await espera(300);
+        await espera(4500);                             // reconecta so com a tela 2
+        resultado.resolucaoMonitor2 = esp.stats ? `${esp.stats.largura}x${esp.stats.altura}` : '';
         resultado.janelaMonitor2 = esp.janela.getContentBounds();
         resultado.viewBoxMonitor2 = await esp.janela.webContents.executeJavaScript("document.getElementById('video').style.objectViewBox");
         fs.writeFileSync(path.join(saida, 'tela_teste_monitor2.png'), (await esp.janela.webContents.capturePage()).toPNG());

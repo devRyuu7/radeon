@@ -2,7 +2,7 @@
 'use strict';
 
 (() => {
-  const ABAS = ['foco', 'fila', 'hoje', 'hist', 'rank', 'amigos', 'perfil', 'ajustes', 'admin'];
+  const ABAS = ['foco', 'fila', 'hoje', 'analise', 'hist', 'rank', 'amigos', 'perfil', 'ajustes', 'admin'];
   const VIVO = {
     ativo: (e) => [`AO VIVO · ${e.verbo.toUpperCase()}`, 'ativo'],
     ocioso: () => ['PAUSADO · ÓCIO', 'ocioso'],
@@ -231,7 +231,7 @@
   window.radeon.on('estado', (e) => {
     R.estado = e;
     R.pintarTelaTopo(e.tela);
-    if (R.pintarPrevia) R.pintarPrevia(e.tela);
+    if (R.pintarPrevia) R.pintarPrevia(e.tela, e.previaSolta);
     const [txt, cls] = e.antigoAberto ? ['RADEON ANTIGO ABERTO · PAUSADO', 'antigo'] : (VIVO[e.estado] || VIVO.fora)(e);
     const v = R.$('#ao-vivo');
     v.className = `ao-vivo ${cls}`;

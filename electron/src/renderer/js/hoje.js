@@ -9,10 +9,10 @@
   pg.innerHTML = `
     <div class="cab entra"><h1><small>01 · Trabalho</small>Hoje e metas</h1></div>
     <div class="grade g4 entra">
-      <div class="cartao hud tile"><small>Foco hoje</small><b id="h-hoje">0h00</b><span id="h-hoje-sub"></span></div>
       <div class="cartao hud tile"><small>Meta de hoje</small><b id="h-meta">—</b><span id="h-meta-sub"></span></div>
       <div class="cartao hud tile"><small>Sequência</small><b id="h-seq">0</b><span>dias batendo a meta</span></div>
-      <div class="cartao hud tile"><small>Procrastinação hoje</small><b id="h-proc">0min</b><span>fora do trabalho no meio da sessão</span></div>
+      <div class="cartao hud tile"><small>Ganho no mês</small><b id="h-mes">R$ 0,00</b><span id="h-mes-sub"></span></div>
+      <div class="cartao hud tile"><small>Ganho por hora</small><b id="h-hora">—</b><span>no mês, pelo foco contado</span></div>
     </div>
     <div class="cartao mt entra"><div class="kick">Últimos 14 dias <span class="dir">listrado = procrastinação · tracejado = meta</span></div>
       <div class="grafico" id="h-graf"></div></div>
@@ -21,14 +21,14 @@
       <div class="cartao"><div class="kick">Onde foi o tempo hoje</div><div class="fases" id="h-fases"></div><div class="legenda" id="h-leg"></div></div>
     </div>`;
 
+  const TAXAS = { BRL: 1, USD: 5.4, ROBUX: 0.0189 };
+  const hojeKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
   R.paginas.hoje = {
     estado(e) {
-      R.contar(R.$('#h-hoje'), e.hoje, R.fmtHm);
-      R.$('#h-hoje-sub').textContent = e.meta ? `${Math.min(100, Math.round((e.hoje / e.meta) * 100))}% da meta` : '';
       R.$('#h-meta').textContent = e.folga ? 'folga' : e.meta ? R.fmtHm(e.meta) : '—';
       R.$('#h-meta-sub').textContent = e.meta && e.hoje < e.meta ? `faltam ${R.fmtHm(e.meta - e.hoje)}` : e.meta ? 'batida ✔' : 'sem prazos na fila';
       R.contar(R.$('#h-seq'), e.streak);
-      R.$('#h-proc').textContent = R.fmtDur(e.procrastinacaoHoje);
       const tot = Object.values(e.hojeFases).reduce((a, b) => a + b, 0);
       const chave = JSON.stringify(Object.entries(e.hojeFases).map(([k, v]) => [k, Math.round(v / 60)]));
       const fz = R.$('#h-fases');
@@ -43,6 +43,15 @@
       }
     },
     dados(d) {
+      // ganho do mes (convertido pra R$) e quanto rendeu cada hora de foco
+      const taxas = { ...TAXAS, ...(d.cfg.taxas_brl || {}) };
+      const mes = hojeKey().slice(0, 7);
+      const doMes = (d.feitas || []).filter((c) => String(c.concluido || '').slice(0, 7) === mes);
+      const brl = doMes.reduce((s, c) => s + Number(c.valor || 0) * (taxas[c.moeda] ?? 1), 0);
+      const focoMes = d.focoMes || 0;
+      R.$('#h-mes').textContent = R.fmtMoney(brl);
+      R.$('#h-mes-sub').textContent = `${doMes.length} entrega${doMes.length === 1 ? '' : 's'} no mês`;
+      R.$('#h-hora').textContent = focoMes >= 600 ? `${R.fmtMoney(brl / (focoMes / 3600))}/h` : '—';
       const max = Math.max(3600, ...d.dias.map((x) => Math.max(x.total, x.meta)));
       const g = R.$('#h-graf');
       g.innerHTML = d.dias.map((x, i) => {

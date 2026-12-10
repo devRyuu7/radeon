@@ -7,7 +7,8 @@
   const $ = (s) => document.querySelector(s);
   const ROTULO = { '720p60': '720p60', '1080p60': '1080p60', '1080p30': '1080p30' };
   let info = null, pc = null, iceFila = [], qualidade = '720p60', timerResp = null, ant = null, acabou = false, teto = '';
-  let monitores = [], monitorVer = -1;        // retangulos de cada monitor no quadro (fracoes); -1 = todos
+  let monitores = [], monitorVer = -1;        // (antigo recorte no video: nao usa mais, a tela vem inteira de la)
+  let telas = [], telaAtual = 'todas', telaLivre = false, jaEscolheu = false;   // telas de quem transmite; quem assiste escolhe
   let preencher = true;                        // Preencher (cover: sem borda, corta as pontas) x Ajustar (contain)
   let dc = null, chatAberto = true, eu = '';   // chat (canal de dados que quem transmite abre na conexao)
 
@@ -34,7 +35,7 @@
     fecharPc();
     acabou = false;
     estado('Esperando aceitar…', `Pedimos para ver a tela de ${info.nome}. Assim que aceitar, a tela aparece.`, { giro: true });
-    T.enviar('pedido', { qualidade, v: 3 });
+    T.enviar('pedido', { qualidade, v: 3, monitor: telaAtual === 'todas' ? null : telaAtual });
     clearTimeout(timerResp);
     timerResp = setTimeout(() => {
       if (!pc) estado('Sem resposta', `${info.nome} não respondeu ao pedido. O Vertex dele pode estar fechado ou sem internet.`, { botao: true });
@@ -45,8 +46,7 @@
     clearTimeout(timerResp);
     fecharPc();
     if (dados.teto && L.QUALIDADES[dados.teto] && dados.teto !== teto) { teto = dados.teto; pintarQualidades(); }
-    const novos = L.validarLayout(dados.layout);
-    if (JSON.stringify(novos) !== JSON.stringify(monitores)) { monitores = novos; if (monitorVer >= monitores.length) monitorVer = -1; pintarMonitores(); }
+    lerTelas(dados);
     estado('Conectando…', 'Abrindo a conexão direta.', { giro: true });
     pc = new RTCPeerConnection({ iceServers: info.iceServers || [], bundlePolicy: 'max-bundle' });
     const este = pc;
@@ -206,25 +206,55 @@
       $('#qual').appendChild(b);
     }
   }
-  // varios monitores: "Todos | 1 | 2 | 3" recorta o video num monitor (object-view-box, sem canvas)
+  // varios monitores: quem assiste escolhe qual tela ver. A troca pede de novo pra quem transmite, que manda SO
+  // aquela tela na resolucao cheia (melhor que recortar o quadro com todas juntas, que ficava pequeno e torto).
+  const idOk = (x) => typeof x === 'string' && x.length <= 200 && /^[\w:.-]+$/.test(x);
+  function lerTelas(dados) {
+    const mapa = L.validarLayout(Array.isArray(dados.telas) ? dados.telas : []);
+    const ids = Array.isArray(dados.telas) ? dados.telas.map((t) => t && t.id) : [];
+    telas = mapa.length === ids.length && ids.every(idOk) ? mapa.map((m, i) => ({ ...m, id: ids[i] })) : [];
+    telaAtual = idOk(dados.atual) && (dados.atual === 'todas' || telas.some((t) => t.id === dados.atual)) ? dados.atual : 'todas';
+    telaLivre = dados.livre !== false && telas.length > 1;
+    pintarMonitores();
+    if (telaLivre && !jaEscolheu) abrirEscolha();
+  }
   function pintarMonitores() {
     const el = $('#mons');
     el.innerHTML = '';
-    el.hidden = monitores.length < 2;
-    if (el.hidden) { monitorVer = -1; }
-    else {
-      [-1, ...monitores.map((_, i) => i)].forEach((i) => {
+    el.hidden = !telaLivre;
+    if (telaLivre) {
+      [{ id: 'todas' }, ...telas].forEach((t, i) => {
         const b = document.createElement('button');
-        b.textContent = i < 0 ? 'Todos' : String(i + 1);
-        b.title = i < 0 ? 'Todos os monitores lado a lado (tecla 0)' : `Só o monitor ${i + 1} (tecla ${i + 1})`;
-        b.classList.toggle('on', i === monitorVer);
-        b.onclick = () => verMonitor(i);
+        b.textContent = i ? `Tela ${i}` : 'Todas';
+        b.title = i ? `Ver só a tela ${i} (tecla ${i})` : 'Todas as telas lado a lado (tecla 0)';
+        b.classList.toggle('on', t.id === telaAtual);
+        b.onclick = () => verMonitor(t.id);
         el.appendChild(b);
       });
     }
-    $('#video').style.objectViewBox = L.viewBoxMonitor(monitorVer >= 0 ? monitores[monitorVer] : null);
+    $('#video').style.objectViewBox = 'none';
     avisarProporcao();
   }
+  // painel "qual tela voce quer ver?" na primeira vez: mapinho com os monitores na posicao real
+  function abrirEscolha() {
+    const cx = $('#escolha');
+    const mapa = $('#esc-mapa');
+    mapa.innerHTML = '';
+    telas.forEach((t, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'esc-mon';
+      b.style.cssText = `left:${t.x * 100}%;top:${t.y * 100}%;width:${t.l * 100}%;height:${t.a * 100}%`;
+      b.innerHTML = `<b>${i + 1}</b><small>Tela ${i + 1}</small>`;
+      b.onclick = () => { fecharEscolha(); verMonitor(t.id); };
+      mapa.appendChild(b);
+    });
+    const v = $('#video');
+    mapa.style.aspectRatio = v.videoWidth && v.videoHeight ? `${v.videoWidth} / ${v.videoHeight}` : '32 / 10';
+    cx.hidden = false;
+  }
+  function fecharEscolha() { jaEscolheu = true; $('#escolha').hidden = true; }
+  $('#esc-todas').onclick = () => { fecharEscolha(); verMonitor('todas'); };
   // a janela acompanha a proporcao do video (ou do monitor do zoom): sem faixa preta sobrando
   function avisarProporcao() {
     const v = $('#video');
@@ -248,10 +278,13 @@
   }
   function trocarPreencher() { preencher = !preencher; pintarPreencher(); T.evento('preencher', { on: preencher }); }
   $('#preencher').onclick = trocarPreencher;
-  function verMonitor(i) {
-    if (i >= monitores.length || i === monitorVer) return;
-    monitorVer = i;
+  function verMonitor(id) {
+    if (!$('#escolha').hidden && id) fecharEscolha();
+    if (!telaLivre || id === telaAtual || (id !== 'todas' && !telas.some((t) => t.id === id))) return;
+    telaAtual = id;
     pintarMonitores();
+    estado('Trocando de tela…', id === 'todas' ? 'Pedindo todas as telas.' : `Pedindo a tela ${telas.findIndex((t) => t.id === id) + 1}.`, { giro: true });
+    T.enviar('pedido', { qualidade, v: 3, monitor: id === 'todas' ? null : id });
   }
   $('#cheia').onclick = () => T.evento('telaCheia');
   $('#palco').addEventListener('dblclick', () => T.evento('telaCheia'));
@@ -259,7 +292,8 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') T.evento('sairTelaCheia');
     if (e.key === 'F11') { e.preventDefault(); T.evento('telaCheia'); }
-    if (/^[0-9]$/.test(e.key) && monitores.length > 1) verMonitor(Number(e.key) - 1);
+    if (/^[0-9]$/.test(e.key) && telaLivre) { const n = Number(e.key); verMonitor(n === 0 ? 'todas' : (telas[n - 1] || {}).id); }
+    if (e.key === 'Escape' && !$('#escolha').hidden) fecharEscolha();
     if (e.key === 'f' || e.key === 'F') trocarPreencher();
     if (e.key === 'c' || e.key === 'C') $('#bt-chat').click();
   });
