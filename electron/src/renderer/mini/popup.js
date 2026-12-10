@@ -6,6 +6,11 @@
   const TIPOS = { ok: ['#22dd55', '✔', 'ENTREGA'], pergunta: ['var(--acc)', '?', 'CONFIRMAR'], rank: ['#ffcc33', '▲', 'RANKING'],
     aviso: ['#ff9f1a', '!', 'AVISO'], info: ['var(--acc)', 'i', 'VERTEX'], voz: ['var(--acc-claro)', '◉', 'FALANDO'] };
   const pilha = document.getElementById('pilha');
+  // coroa (icone do "falando") e enfeite de fundo: grafite de coroa com pingos de spray + reticula
+  const COROA = '<svg class="pp-coroa" viewBox="0 0 24 24"><path class="f" d="M3 8l4.5 4L12 4.5l4.5 7.5L21 8l-2 11H5z"/><path d="M3 8l4.5 4L12 4.5l4.5 7.5L21 8l-2 11H5z"/><circle cx="12" cy="15" r="1.3"/></svg>';
+  const DECO = '<i class="pp-neon"></i><i class="pp-ht"></i>'
+    + '<svg class="pp-graf" viewBox="0 0 80 60"><path d="M8 40 L6 12 L22 28 L38 4 L52 26 L72 10 L66 40 Z"/><path d="M10 50 C30 46 50 54 70 47"/>'
+    + '<path class="pg" d="M22 40 L22 54 M52 40 L52 50 M66 40 L66 56"/><circle cx="22" cy="57" r="2"/><circle cx="66" cy="59" r="2"/></svg>';
   const acao = (n, ...a) => window.radeon.acao(n, ...a);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -25,7 +30,7 @@
     card.className = `pp-card ${p.tipo}`;
     card.style.setProperty('--c', cor);
     if (p.tag) card.dataset.tag = p.tag;
-    card.innerHTML = `<div class="pp-ic">${ic}</div><button class="pp-x" title="Fechar">✕</button>
+    card.innerHTML = `${DECO}<div class="pp-ic">${p.tipo === 'voz' || p.tipo === 'rank' ? COROA : ic}</div><button class="pp-x" title="Fechar">✕</button>
       <div class="pp-rot">${esc(p.rotulo || rot)}</div><div class="pp-tit">${esc(p.titulo)}</div>
       ${p.texto ? `<div class="pp-txt">${esc(p.texto)}</div>` : ''}<div class="bts"></div>
       ${p.seg ? `<i class="pp-tempo" style="animation:ppTempo ${p.seg}s linear forwards"></i>` : ''}`;

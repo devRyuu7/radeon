@@ -145,3 +145,42 @@ html, body { margin: 0; background: transparent; color: var(--txt); font: 13px v
 @keyframes ppPulsa { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--c) 0%, transparent), 0 0 12px var(--c); } }
 @keyframes ppBrilho { 0%, 40% { background-position: 130% 0; } 100% { background-position: -30% 0; } }
 @keyframes ppOnda { from { transform: scaleY(.4); } to { transform: scaleY(1); } }
+
+/* ================= VERTEX 2: neon rodando na borda, coroa animada, grafite e reticula; cantos quase retos ================= */
+@property --pp-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.pp-card { border-radius: 6px; isolation: isolate; padding: 13px 30px 14px 58px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c) 12%, #111113) 0%, rgba(14, 14, 16, .98) 60%); }
+.pp-card > .pp-rot, .pp-card > .pp-tit, .pp-card > .pp-txt, .pp-card > .bts { position: relative; z-index: 2; }
+.pp-card > .pp-ic { z-index: 2; }
+.pp-card > .pp-ic { position: absolute; }
+/* ponto neon dando volta na borda */
+.pp-neon { position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; z-index: 3;
+  background: conic-gradient(from var(--pp-a), transparent 0deg, transparent 300deg, color-mix(in srgb, var(--c) 40%, transparent) 330deg, var(--c) 352deg, #fff 357deg, transparent 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  filter: drop-shadow(0 0 4px var(--c)) drop-shadow(0 0 8px var(--c)); animation: ppGira 2.6s linear infinite; }
+@keyframes ppGira { to { --pp-a: 360deg; } }
+/* reticula no canto e grafite de coroa ao fundo */
+.pp-ht { position: absolute; right: -10px; top: -10px; width: 150px; height: 90px; pointer-events: none; z-index: 0; opacity: .5;
+  background-image: radial-gradient(circle, var(--c) 1px, transparent 1.5px); background-size: 7px 7px;
+  -webkit-mask: radial-gradient(ellipse at 100% 0%, #000, transparent 70%); }
+.pp-graf { position: absolute; right: 34px; bottom: 4px; width: 74px; pointer-events: none; z-index: 0; opacity: .13; transform: rotate(-8deg);
+  fill: none; stroke: #f1f1f3; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.pp-graf .pg { stroke-width: 2.5; } .pp-graf circle { fill: #f1f1f3; stroke: none; }
+/* icone: quadradinho com brilho */
+.pp-ic { left: 14px; top: 13px; width: 32px; height: 32px; border-radius: 5px; }
+.pp-card.voz .pp-ic, .pp-card.rank .pp-ic { border-radius: 5px; background: color-mix(in srgb, var(--c) 14%, #0c0c0e); }
+.pp-card.voz .pp-ic::after { border-radius: 6px; }
+/* coroa animada: balança, brilha e tem retícula por dentro */
+.pp-coroa { width: 20px; height: 20px; overflow: visible; fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px var(--c)); transform-origin: 50% 90%; animation: ppCoroa 1.6s ease-in-out infinite; }
+.pp-coroa .f { fill: color-mix(in srgb, var(--c) 30%, transparent); stroke: none; }
+.pp-coroa circle { fill: #fff; stroke: none; }
+@keyframes ppCoroa { 0%, 100% { transform: rotate(-8deg) translateY(0); } 50% { transform: rotate(8deg) translateY(-2px); filter: drop-shadow(0 0 8px var(--c)); } }
+.pp-card.rank .pp-coroa { stroke: #ffcc33; filter: drop-shadow(0 0 5px #ffcc33); }
+/* texto e botoes */
+.pp-rot { letter-spacing: 2.4px; }
+.pp-tit { font-size: 14.5px; }
+.pp .btn { border-radius: 3px; }
+.pp-x { z-index: 4; right: 8px; top: 6px; }
+.pp-tempo { border-radius: 0; height: 2px; z-index: 2; box-shadow: 0 0 6px var(--c); }
+@media (prefers-reduced-motion: reduce) { .pp-neon, .pp-coroa { animation: none; } }
