@@ -26,7 +26,7 @@ const steam = require('./steam');
 const competitivo = require('./competitivo');
 
 const RAIZ = path.join(__dirname, '..', '..');
-const ICONE = path.join(RAIZ, 'assets', 'radeon.ico');
+const ICONE = path.join(RAIZ, 'assets', 'vertex.ico');
 const ATALHO = 'Control+Alt+Shift+C';
 const PASTA_EVENTOS_BASE = path.dirname(core.defaultEventsDir());
 const SINAL_MOSTRAR = path.join(PASTA_EVENTOS_BASE, 'mostrar.sinal');
@@ -44,7 +44,8 @@ function cfgAtualizacao() {
 }
 const ATT = cfgAtualizacao();
 
-app.setAppUserModelId('RADEON.App');
+app.setAppUserModelId('RADEON.App');   // id antigo de proposito: nao quebra atalho fixado nem as notificacoes de quem ja instalou
+app.setName('Vertex');
 // cache do Chromium separado dos dados do RADEON (que ficam em %APPDATA%\RADEON)
 if (!process.env.C3D_DATA_DIR) app.setPath('userData', path.join(app.getPath('appData'), 'RADEON', '_electron'));
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }

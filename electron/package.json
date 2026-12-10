@@ -50,7 +50,7 @@
     ],
     "win": {
       "executableName": "RADEON",
-      "icon": "assets/radeon.ico",
+      "icon": "assets/vertex.ico",
       "target": [
         "dir",
         "nsis"
@@ -59,13 +59,13 @@
     "nsis": {
       "oneClick": true,
       "perMachine": false,
-      "shortcutName": "RADEON",
+      "shortcutName": "Vertex",
       "createDesktopShortcut": "always",
       "createStartMenuShortcut": true,
       "deleteAppDataOnUninstall": false,
       "artifactName": "RADEON-Instalador.${ext}",
-      "installerIcon": "assets/radeon.ico",
-      "uninstallerIcon": "assets/radeon.ico",
+      "installerIcon": "assets/vertex.ico",
+      "uninstallerIcon": "assets/vertex.ico",
       "runAfterFinish": true
     }
   }

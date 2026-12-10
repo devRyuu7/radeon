@@ -1378,3 +1378,21 @@ input[type=text], input[type=number], input[type=password], input[type=date], se
 .cm-fonte { flex: none; align-self: start; padding: 3px 8px; border-radius: 6px; font: 800 9.5px var(--f-tit); letter-spacing: 1px; text-transform: uppercase;
   background: #ea7600; color: #fff; }
 .cm-fonte.f-blenderdev { background: #265787; } .cm-fonte.f-roblox { background: #e8e8e8; color: #111; }
+/* menções (@) e "?" de não lida */
+.cm-ping, .com-ping:not(:empty) { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; font: 800 11px var(--f-tit);
+  font-style: normal; background: var(--acc); color: #fff; box-shadow: 0 0 0 0 var(--acc); animation: cm-pulsa 1.8s ease-out infinite; }
+.cm-sala { position: relative; }
+.cm-sala .cm-ping { position: absolute; left: 30px; top: 4px; }
+.cm-ponto { position: absolute; left: 34px; top: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--txt); font-style: normal; }
+@keyframes cm-pulsa { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--acc) 70%, transparent); } 70%, 100% { box-shadow: 0 0 0 7px transparent; } }
+.cm-at { color: var(--acc); font-weight: 700; background: color-mix(in srgb, var(--acc) 12%, transparent); padding: 0 3px; border-radius: 4px; }
+.cm-at.eu { color: #fff; background: color-mix(in srgb, var(--acc) 55%, transparent); }
+.cm-msg.me-marca { background: color-mix(in srgb, var(--acc) 9%, transparent); box-shadow: inset 3px 0 0 var(--acc); }
+.cm-sug { position: absolute; left: 60px; bottom: 64px; width: 300px; padding: 6px; border-radius: 12px; background: var(--card);
+  border: 1px solid var(--borda); box-shadow: 0 18px 40px rgba(0, 0, 0, .5); z-index: 21; display: flex; flex-direction: column; gap: 2px; }
+.cm-sug[hidden] { display: none; }
+.cm-sug > small { padding: 3px 8px; font: 700 9px var(--f-tit); letter-spacing: 1.4px; text-transform: uppercase; color: var(--apagado); }
+.cm-sug button { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--txt); cursor: pointer; text-align: left; }
+.cm-sug button.on, .cm-sug button:hover { background: color-mix(in srgb, var(--acc) 16%, transparent); }
+.cm-sug .avatar.mini { width: 24px; height: 24px; font-size: 11px; }
+.cm-sug b { font-size: 13px; } .cm-sug span { color: var(--apagado); font-size: 11px; margin-left: auto; }

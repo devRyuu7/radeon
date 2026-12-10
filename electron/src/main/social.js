@@ -179,7 +179,27 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
 
   // ---------------- loops
   const loops = [];
+  // Comunidade: a cada 30 s ve se alguem te marcou (@voce) e avisa no Windows; o app pinta o "?" de nao lida
+  let mencaoVista = 0;
+  async function avisosComunidade() {
+    if (!conta.logado) return;
+    try {
+      const d = await api().req('GET', `/api/v1/comunidade/avisos?depois=${mencaoVista}`);
+      const novas = (d.mencoes || []).filter((m) => m.em > mencaoVista);
+      if (mencaoVista && novas.length) {
+        const m = novas[0];
+        notificar(novas.length > 1 ? `${novas.length} menções na Comunidade` : `@${m.de} marcou você em ${m.sala_nome}`,
+          String(m.texto || '').slice(0, 120));
+      }
+      for (const m of d.mencoes || []) mencaoVista = Math.max(mencaoVista, m.em);
+      if (!mencaoVista) mencaoVista = Date.now() / 1000;       // primeira vez: nao notifica o que ja tinha
+      enviar('comAvisos', d);
+    } catch (_) { /* sem internet: tenta de novo depois */ }
+  }
+
   function iniciar() {
+    loops.push(setTimeout(avisosComunidade, 6000));
+    loops.push(setInterval(avisosComunidade, 30000));
     loops.push(setTimeout(() => { enviarStats(); presenca(); }, 1500));
     loops.push(setInterval(enviarStats, STATS_MS));
     loops.push(setInterval(presenca, PRESENCA_MS));
@@ -218,6 +238,7 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
     comCriarSala: (cfg) => guard(api().req('POST', '/api/v1/comunidade/salas', { body: cfg || {} })),
     comMudarSala: (sala, cfg) => guard(api().req('PATCH', `/api/v1/comunidade/salas/${salaOk(sala)}`, { body: cfg || {} })),
     comApagarSala: (sala) => guard(api().req('DELETE', `/api/v1/comunidade/salas/${salaOk(sala)}`)),
+    comAvisos: () => guard(api().req('GET', '/api/v1/comunidade/avisos')),
     comGifs: (q) => guard(api().req('GET', `/api/v1/comunidade/gifs?q=${encodeURIComponent(String(q || '').slice(0, 50))}`)),
   };
 

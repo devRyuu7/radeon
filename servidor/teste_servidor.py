@@ -504,6 +504,18 @@ class Servidor(unittest.TestCase):
         self.assertEqual(self.req("DELETE", f"/api/v1/comunidade/salas/{sid}", token=b)[0], 403)
         self.assertEqual(self.req("DELETE", f"/api/v1/comunidade/salas/{sid}", token=a)[0], 200)
         self.assertNotIn(sid, ids(a))
+        # marcar com @: a pessoa recebe o aviso; abrir a sala marca como visto
+        time.sleep(0.9)
+        st, r = self.req("POST", "/api/v1/comunidade/geral/msgs", {"texto": "@com_b3d olha isso, e @naoexiste"}, token=a)
+        self.assertEqual(r["marcados"], ["com_b3d"])
+        av = self.req("GET", "/api/v1/comunidade/avisos", token=b)[1]
+        self.assertEqual((av["total"], av["mencoes"][0]["de"], av["mencoes"][0]["sala"]), (1, "com_a3d", "geral"))
+        geral = lambda tok: next(x for x in self.req("GET", "/api/v1/comunidade", token=tok)[1]["salas"] if x["id"] == "geral")
+        self.assertTrue(geral(b)["nao_lida"])
+        self.assertEqual(geral(b)["mencoes"], 1)
+        self.req("GET", "/api/v1/comunidade/geral/msgs", token=b)
+        self.assertEqual(self.req("GET", "/api/v1/comunidade/avisos", token=b)[1]["total"], 0)
+        self.assertFalse(geral(b)["nao_lida"])
 
     def test_21_admin_trocar_senha(self):
         admin = self.conta(rs.ADMIN_USUARIO)

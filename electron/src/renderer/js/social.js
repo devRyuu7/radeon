@@ -190,6 +190,7 @@
     <div class="am-grade entra" id="am-lista"></div>`;
 
   let amigosUlt = null;
+  R.amigosLista = () => (amigosUlt && amigosUlt.amigos) || [];
   function pintarAmigos(d) {
     amigosUlt = d;
     const n = (d.recebidos || []).length;

@@ -375,3 +375,8 @@ def r_com_mudar(s, h, m, u):
 @rota("DELETE", r"/api/v1/comunidade/salas/(s\d{1,9})", auth="sessao", muda_conta=False)
 def r_com_apagar(s, h, m, u):
     return s.apagar_sala(u, m.group(1))
+
+
+@rota("GET", "/api/v1/comunidade/avisos", auth="sessao", muda_conta=False)
+def r_com_avisos(s, h, m, u):
+    return s.avisos_comunidade(u, h.query().get("depois"))

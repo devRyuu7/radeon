@@ -19,6 +19,7 @@ SALAS_FIXAS = (
      "so_leitura": True},
 )
 QUEM = ("todos", "amigos", "convidados")
+RE_MENCAO = re.compile(r"(?<![\w@])@([A-Za-z0-9_.]{3,20})")
 MAX_MSGS_SALA = 500
 
 
@@ -82,6 +83,12 @@ class ComunidadeMixin:
         for r in self._q("SELECT * FROM com_salas ORDER BY id"):
             if self._pode_ver(r, u):
                 salas.append(self._sala_json(r, u))
+        lidas = {x["sala"]: x["ult_id"] for x in self._q("SELECT sala, ult_id FROM com_lidas WHERE usuario_id=?", (u["id"],))}
+        ult = {x["sala"]: x["m"] for x in self._q("SELECT sala, MAX(id) m FROM com_msgs WHERE usuario_id<>? GROUP BY sala", (u["id"],))}
+        menc = {x["sala"]: x["n"] for x in self._q("SELECT sala, COUNT(*) n FROM com_mencoes WHERE usuario_id=? AND lida=0 GROUP BY sala", (u["id"],))}
+        for s in salas:
+            s["nao_lida"] = (ult.get(s["id"]) or 0) > (lidas.get(s["id"]) or 0)
+            s["mencoes"] = menc.get(s["id"], 0)
         self.noticias()          # ja comeca a buscar as noticias em segundo plano
         return {"salas": salas, "admin": self._eh_dono_vertex(u), "gifs": bool(os.environ.get("GIPHY_KEY"))}
 
@@ -163,6 +170,10 @@ class ComunidadeMixin:
             "FROM com_msgs m JOIN usuarios x ON x.id=m.usuario_id WHERE m.sala=? AND m.id>? ORDER BY m.id DESC LIMIT 80",
             (sala_id, depois))
         d = {"sala": sala_id, "msgs": [self._msg_json(r, u) for r in reversed(rows)]}
+        if rows:
+            self._q("INSERT INTO com_lidas(usuario_id, sala, ult_id) VALUES(?,?,?) ON CONFLICT(usuario_id, sala) "
+                    "DO UPDATE SET ult_id=MAX(ult_id, excluded.ult_id)", (u["id"], sala_id, rows[0]["id"]))
+        self._q("UPDATE com_mencoes SET lida=1 WHERE usuario_id=? AND sala=? AND lida=0", (u["id"], sala_id))
         if sala_id == "anuncios":
             d["noticias"] = self.noticias()
         return d
@@ -190,10 +201,20 @@ class ComunidadeMixin:
         ult[u["id"]] = t
         r = self._q("INSERT INTO com_msgs(sala, usuario_id, texto, gif, em) VALUES(?,?,?,?,?) RETURNING id",
                     (sala_id, u["id"], texto, gif, t), um=True)
+        marcados = []
+        for nome in dict.fromkeys(x.lower() for x in RE_MENCAO.findall(texto)):
+            alvo = self._usuario_por_nome(nome)
+            if not alvo or alvo["id"] == u["id"] or len(marcados) >= 10:
+                continue
+            if sala_id != "geral" and sala_id != "anuncios" and not self._pode_ver(s, alvo):
+                continue
+            self._q("INSERT OR IGNORE INTO com_mencoes(usuario_id, msg_id, sala, de_id, em) VALUES(?,?,?,?,?)",
+                    (alvo["id"], r["id"], sala_id, u["id"], t))
+            marcados.append(alvo["usuario"])
         if r["id"] % 50 == 0:     # guarda so as ultimas 500 de cada sala
             self._q("DELETE FROM com_msgs WHERE sala=? AND id <= (SELECT id FROM com_msgs WHERE sala=? ORDER BY id DESC LIMIT 1 OFFSET ?)",
                     (sala_id, sala_id, MAX_MSGS_SALA))
-        return {"ok": True, "id": r["id"]}
+        return {"ok": True, "id": r["id"], "marcados": marcados}
 
     def apagar_msg(self, u, msg_id):
         r = self._q("SELECT m.usuario_id, m.sala, s.dono_id FROM com_msgs m LEFT JOIN com_salas s ON 's' || s.id = m.sala WHERE m.id=?",
@@ -204,6 +225,26 @@ class ComunidadeMixin:
             raise ApiErro(403, "Você só apaga as suas mensagens (ou as da sua sala).")
         self._q("DELETE FROM com_msgs WHERE id=?", (int(msg_id),))
         return {"ok": True}
+
+    def avisos_comunidade(self, u, depois=0):
+        """Pro app (a cada ~30 s): mencoes nao vistas (com o texto, pra notificacao) e se tem sala com coisa nova."""
+        try:
+            depois = float(depois or 0)
+        except ValueError:
+            depois = 0
+        rows = self._q("SELECT m.msg_id, m.sala, m.em, x.usuario de, c.texto FROM com_mencoes m JOIN usuarios x ON x.id=m.de_id "
+                       "LEFT JOIN com_msgs c ON c.id=m.msg_id WHERE m.usuario_id=? AND m.lida=0 ORDER BY m.msg_id DESC LIMIT 20", (u["id"],))
+        nomes = {s["id"]: s["nome"] for s in SALAS_FIXAS}
+        mencoes = []
+        for r in rows:
+            if r["sala"] not in nomes:
+                try:
+                    nomes[r["sala"]] = self._sala(r["sala"])["nome"]
+                except ApiErro:
+                    continue
+            mencoes.append({"id": r["msg_id"], "sala": r["sala"], "sala_nome": nomes[r["sala"]], "de": r["de"],
+                            "texto": (r["texto"] or "GIF")[:140], "em": r["em"], "nova": r["em"] > depois})
+        return {"mencoes": mencoes, "total": len(mencoes)}
 
     # ---------------------------------------------------------------- GIFs (GIPHY, com a chave so no servidor)
     def buscar_gifs(self, q):

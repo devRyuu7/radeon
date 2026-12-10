@@ -21,7 +21,7 @@
           <div class="cm-barra">
             <button type="button" class="cm-ic" id="cm-emoji" title="Emoji">😊</button>
             <button type="button" class="cm-ic cm-gif-bt" id="cm-gif" title="GIF">GIF</button>
-            <input type="text" id="cm-txt" maxlength="500" placeholder="Mensagem para a galera…">
+            <input type="text" id="cm-txt" maxlength="500" placeholder="Mensagem… use @ para marcar alguém">
             <span class="cm-conta" id="cm-conta"></span>
             <button class="cm-env" id="cm-env" title="Enviar (Enter)"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z"/><path d="M11.5 13.5L20 4"/></svg></button>
           </div>
@@ -39,6 +39,7 @@
     const fixas = st.salas.filter((s) => s.fixa), galera = st.salas.filter((s) => !s.fixa);
     const item = (s) => `<button class="cm-sala${s.id === st.sala ? ' on' : ''}" data-s="${R.esc(s.id)}">
         <i class="cm-ic-sala">${s.id === 'geral' ? '#' : s.id === 'anuncios' ? '📣' : s.oculta ? '🙈' : s.quem === 'todos' ? '#' : '🔒'}</i>
+        ${s.id !== st.sala && s.mencoes ? `<em class="cm-ping" title="${s.mencoes} ${s.mencoes > 1 ? 'mensagens marcando' : 'mensagem marcando'} você">?</em>` : s.id !== st.sala && s.nao_lida ? '<em class="cm-ponto" title="Mensagem nova"></em>' : ''}
         <span><b>${R.esc(s.nome)}</b><small>${s.fixa ? R.esc(s.descricao) : `de @${R.esc(s.dono)} · ${s.oculta ? 'oculta' : quemTxt[s.quem]}`}</small></span></button>`;
     R.$('#cm-salas').innerHTML = `<div class="kick">Do Vertex</div>${fixas.map(item).join('')}
       <div class="kick mt">Salas da galera</div>${galera.map(item).join('') || '<p class="mudo peq-txt">Ninguém criou sala ainda. Crie a primeira!</p>'}`;
@@ -50,7 +51,7 @@
       const d = await R.acao('comunidade');
       st.salas = d.salas || []; st.admin = !!d.admin; st.gifs = !!d.gifs;
       if (!st.salas.some((s) => s.id === st.sala)) st.sala = 'geral';
-      pintarSalas(); pintarTopo();
+      pintarSalas(); pintarTopo(); pintarPing();
     } catch (e) { R.$('#cm-salas').innerHTML = `<p class="mudo peq-txt">${R.esc(e.message)}</p>`; }
   }
 
@@ -63,14 +64,19 @@
     const leitura = st.sala === 'anuncios' && !st.admin;
     R.$('#cm-form').classList.toggle('so-leitura', leitura);
     R.$('#cm-txt').disabled = leitura;
-    R.$('#cm-txt').placeholder = leitura ? 'Aqui só o bot e o Vertex postam. Comente no Geral 3D!' : `Mensagem em ${s.nome || 'sala'}…`;
+    R.$('#cm-txt').placeholder = leitura ? 'Aqui só o bot e o Vertex postam. Comente no Geral 3D!' : `Mensagem em ${s.nome || 'sala'}… (@ marca alguém)`;
   }
+  const eu = () => String((R.conta && R.conta.usuario) || '').toLowerCase();
+  const RE_AT = /(^|[^\w@])@([A-Za-z0-9_.]{3,20})/g;
+  const meMarca = (t) => { const e = eu(); if (!e || !t) return false; for (const x of t.matchAll(RE_AT)) if (x[2].toLowerCase() === e) return true; return false; };
+  const textoHtml = (t) => R.esc(t).replace(/(^|[^\w@])@([A-Za-z0-9_.]{3,20})/g,
+    (_, a, u) => `${a}<span class="cm-at${u.toLowerCase() === eu() ? ' eu' : ''}">@${u}</span>`);
   const msgHtml = (m, ant) => {
     const junto = ant && ant.usuario === m.usuario && m.em - ant.em < 300;
-    return `<div class="cm-msg${junto ? ' junto' : ''}" data-id="${m.id}">
+    return `<div class="cm-msg${junto ? ' junto' : ''}${meMarca(m.texto) ? ' me-marca' : ''}" data-id="${m.id}">
       ${junto ? '<span class="cm-av-vazio"></span>' : R.avatarDe(m, 'mini')}
       <div class="cm-bolha">${junto ? '' : `<div class="cm-quem"><b style="color:${R.esc(m.cor || '#ddd')}">${R.esc(m.nome)}</b>${R.selo(m)}${m.dono ? ' <span class="tag-dono so-ic">👑</span>' : ''}<small>@${R.esc(m.usuario)} · ${horaDe(m.em)}</small></div>`}
-        ${m.texto ? `<p>${R.esc(m.texto)}</p>` : ''}${m.gif ? `<img class="cm-gifimg" src="${R.esc(m.gif)}" alt="GIF" loading="lazy">` : ''}
+        ${m.texto ? `<p>${textoHtml(m.texto)}</p>` : ''}${m.gif ? `<img class="cm-gifimg" src="${R.esc(m.gif)}" alt="GIF" loading="lazy">` : ''}
       </div>${m.pode_apagar ? '<button class="cm-apagar" title="Apagar mensagem">🗑</button>' : ''}</div>`;
   };
   const noticiaHtml = (n) => `<div class="cm-noticia"><span class="cm-fonte f-${R.esc(n.fonte.toLowerCase().replace(/\W+/g, ''))}">${R.esc(n.fonte)}</span>
@@ -118,6 +124,9 @@
   }
   function abrirSala(id) {
     st.sala = id; st.msgs = []; st.ult = 0; st.noticias = [];
+    const s = st.salas.find((x) => x.id === id);
+    if (s) { s.mencoes = 0; s.nao_lida = false; }
+    pintarPing();
     pintarSalas(); pintarTopo(); pintarMsgs(true);
     buscar(true);
     R.$('#cm-txt').focus();
@@ -238,6 +247,67 @@
     buscar(false);
     if (tick % 10 === 0) carregarSalas();
   }, 3000);
+
+  // "?" no menu: alguem te marcou e voce ainda nao viu
+  let mencoesFora = 0;
+  function pintarPing() {
+    const n = st.salas.length ? st.salas.reduce((a, s) => a + (s.mencoes || 0), 0) : mencoesFora;
+    const b = R.$('#n-com');
+    if (b) { b.textContent = n ? '?' : ''; b.title = n ? `${n} ${n > 1 ? 'mensagens' : 'mensagem'} marcando você que você não viu` : ''; }
+  }
+  window.radeon.on('comAvisos', (d) => {
+    mencoesFora = (d && d.total) || 0;
+    if (R.aba === 'comunidade') { carregarSalas(); return; }
+    st.salas = [];               // fora da aba: vale o numero do servidor
+    pintarPing();
+  });
+
+  // ---------------------------------------------------------------- @ marcar alguem: lista enquanto digita
+  const sug = document.createElement('div');
+  sug.className = 'cm-sug';
+  sug.hidden = true;
+  R.$('#cm-form').appendChild(sug);
+  let sugIdx = 0, sugLista = [];
+  function candidatos(q) {
+    const mapa = new Map();
+    const por = (x) => { if (x && x.usuario && x.usuario.toLowerCase() !== eu() && !mapa.has(x.usuario)) mapa.set(x.usuario, x); };
+    st.msgs.slice().reverse().forEach(por);
+    (R.amigosLista ? R.amigosLista() : []).forEach(por);
+    q = q.toLowerCase();
+    return [...mapa.values()].filter((x) => x.usuario.toLowerCase().includes(q) || String(x.nome || '').toLowerCase().includes(q)).slice(0, 6);
+  }
+  function atAtual() {
+    const inp = R.$('#cm-txt');
+    const antes = inp.value.slice(0, inp.selectionStart ?? inp.value.length);
+    const m = /(^|\s)@([A-Za-z0-9_.]{0,20})$/.exec(antes);
+    return m ? { q: m[2], ini: antes.length - m[2].length - 1 } : null;
+  }
+  function pintarSug() {
+    const a = atAtual();
+    sugLista = a ? candidatos(a.q) : [];
+    sug.hidden = !sugLista.length;
+    if (sugIdx >= sugLista.length) sugIdx = 0;
+    sug.innerHTML = `<small>marcar alguém</small>${sugLista.map((x, i) => `<button type="button" class="${i === sugIdx ? 'on' : ''}" data-u="${R.esc(x.usuario)}">${R.avatarDe(x, 'mini')}<b>${R.esc(x.nome || x.usuario)}</b>${R.selo(x)}<span>@${R.esc(x.usuario)}</span></button>`).join('')}`;
+  }
+  function escolher(u) {
+    const a = atAtual(); if (!a) return;
+    const inp = R.$('#cm-txt');
+    const fim = inp.selectionStart ?? inp.value.length;
+    inp.value = inp.value.slice(0, a.ini) + '@' + u + ' ' + inp.value.slice(fim);
+    const p = a.ini + u.length + 2;
+    inp.focus(); inp.selectionStart = inp.selectionEnd = p;
+    sug.hidden = true;
+    R.$('#cm-form').classList.add('tem-txt');
+  }
+  R.$('#cm-txt').addEventListener('input', pintarSug);
+  R.$('#cm-txt').addEventListener('keydown', (e) => {
+    if (sug.hidden) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { sugIdx = (sugIdx + (e.key === 'ArrowDown' ? 1 : sugLista.length - 1)) % sugLista.length; pintarSug(); e.preventDefault(); }
+    else if (e.key === 'Enter' || e.key === 'Tab') { escolher(sugLista[sugIdx].usuario); e.preventDefault(); }
+    else if (e.key === 'Escape') { sug.hidden = true; e.preventDefault(); }
+  });
+  sug.addEventListener('mousedown', (e) => { const b = e.target.closest('[data-u]'); if (b) { e.preventDefault(); escolher(b.dataset.u); } });
+  R.$('#cm-txt').addEventListener('blur', () => setTimeout(() => { sug.hidden = true; }, 120));
 
   R.paginas.comunidade = {
     abrir() { carregarSalas().then(() => abrirSala(st.sala)); },
