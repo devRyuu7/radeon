@@ -17,7 +17,8 @@ contextBridge.exposeInMainWorld('radeonTela', {
   evento: (nome, dados) => ipcRenderer.invoke('tela:evento', String(nome), dados === undefined ? null : dados),
   onSinal: (fn) => ouvir('tela:sinal', fn),
   onTeto: (fn) => ouvir('tela:teto', fn),
-  onSom: (fn) => ouvir('tela:som', fn),                    // quem transmite ligou/desligou o som do PC nos ajustes
+  onSom: (fn) => ouvir('tela:som', fn),
+  onPcm: (fn) => ouvir('tela:pcm', fn),                    // so quem transmite: som do PC sem a call (PCM 16 bits 48 kHz estereo)                    // quem transmite ligou/desligou o som do PC nos ajustes
   onMonitores: (fn) => ouvir('tela:monitores', fn),        // so a janela que transmite recebe (monitor entrou/saiu)
   onChat: (fn) => ouvir('tela:chat', fn),                  // chat da tela ao vivo (quem transmite e a janela de chat dele)
 });

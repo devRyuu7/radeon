@@ -208,7 +208,7 @@
     if (!R.$('#gate').classList.contains('escondido')) return;     // tela de entrada aberta
     const digitando = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
     if (e.ctrlKey && /^[1-9]$/.test(e.key)) { irPara(ABAS[Number(e.key) - 1]); e.preventDefault(); }
-    else if (e.ctrlKey && e.key.toLowerCase() === 'n') { irPara('foco'); setTimeout(R.focarRapido, 60); e.preventDefault(); }
+    else if (e.ctrlKey && e.key.toLowerCase() === 'n') { irPara('fila'); setTimeout(R.focarRapido, 60); e.preventDefault(); }
     else if (e.ctrlKey && e.key === 'Enter' && !R.$('#modal').innerHTML) { R.entregarAtual(); e.preventDefault(); }
     else if (e.ctrlKey && e.key.toLowerCase() === 'b' && !digitando) { recolher(!document.body.classList.contains('menu-fechado')); e.preventDefault(); }
     else if (e.key === 'Escape' && digitando) document.activeElement.blur();

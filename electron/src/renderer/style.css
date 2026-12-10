@@ -1581,3 +1581,53 @@ input[type=text], input[type=number], input[type=password], input[type=date], se
 .heat i.n4 { box-shadow: 0 0 8px color-mix(in srgb, var(--acc) 70%, transparent); }
 .heat-leg { gap: 4px; margin-top: 10px; font-size: 11px; }
 .heat-leg i { width: 14px; height: 14px; border-radius: 3px; }
+
+/* ---------------- widgets do Foco (a pessoa escolhe; guardado neste PC) */
+.wg-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.wg-cab .kick .mudo { font-weight: 500; letter-spacing: .04em; text-transform: none; margin-left: 6px; }
+.wg-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin-top: 10px; align-items: start; }
+.wg { position: relative; overflow: hidden; }
+.wg::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .35;
+  background: radial-gradient(circle, rgba(255,122,26,.18) 1px, transparent 1.4px) 0 0 / 7px 7px;
+  -webkit-mask: linear-gradient(225deg, #000, transparent 45%); mask: linear-gradient(225deg, #000, transparent 45%); }
+.wg > .kick { display: flex; align-items: center; gap: 8px; }
+.wg-tipo { font: 600 9px var(--f-mono, monospace); letter-spacing: .12em; text-transform: uppercase; color: var(--acc);
+  border: 1px solid color-mix(in srgb, var(--acc) 45%, transparent); padding: 1px 5px; border-radius: 3px; }
+.wg-x { margin-left: auto; background: none; border: 1px solid transparent; color: var(--mudo); cursor: pointer; width: 22px; height: 22px;
+  border-radius: 3px; opacity: 0; transition: opacity .15s, border-color .15s, color .15s; }
+.wg:hover .wg-x { opacity: 1; }
+.wg-x:hover { color: var(--txt, #fff); border-color: var(--linha); }
+.wg-corpo { position: relative; margin-top: 10px; }
+.wg-corpo .heat { margin-top: 0; }
+.wg-corpo .heat { gap: 4px; }
+.wg-corpo .heat > div { flex: 0 0 22px; max-width: 22px; gap: 4px; }
+.wg-rodape { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; font-size: 12px; color: var(--mudo); }
+.wg-barras { display: flex; align-items: flex-end; gap: 5px; height: 96px; }
+.wg-barras > div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.wg-barras i { width: 100%; background: color-mix(in srgb, var(--acc) 55%, transparent); border-radius: 2px 2px 0 0; transition: height .5s; }
+.wg-barras i.ok { background: var(--acc); box-shadow: 0 0 10px color-mix(in srgb, var(--acc) 50%, transparent); }
+.wg-barras span { font: 600 9px var(--f-mono, monospace); color: var(--mudo); }
+.wg-barras .hoje span { color: var(--acc); }
+.wg-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.wg-nums > div { background: var(--sup); border: 1px solid var(--linha); border-radius: 4px; padding: 8px 10px; }
+.wg-nums small { display: block; font: 600 9px var(--f-mono, monospace); letter-spacing: .1em; color: var(--mudo); }
+.wg-nums b { font: 700 18px var(--f-tit); }
+.wg-elo { display: flex; align-items: center; gap: 14px; }
+.wg-elo > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.wg-elo b { font: 700 18px var(--f-tit); color: var(--el); }
+.wg-elo small { color: var(--mudo); font-size: 12px; }
+.wg-elo .cp-barra { height: 6px; border-radius: 2px; }
+.wg-vazio { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center; padding: 26px; color: var(--mudo); border-style: dashed; }
+.wg-vazio b { color: var(--txt, #fff); }
+.wg-lista { position: relative; display: grid; gap: 8px; margin: 14px 0; }
+.wg-op { position: relative; display: grid; grid-template-columns: 1fr 22px; grid-template-rows: auto auto auto; text-align: left; gap: 2px 10px;
+  background: var(--sup); border: 1px solid var(--linha); border-radius: 4px; padding: 10px 12px; color: inherit; cursor: pointer; transition: border-color .15s, background .15s; }
+.wg-op .wg-tipo { justify-self: start; grid-column: 1; }
+.wg-op b { grid-column: 1; font: 700 14px var(--f-tit); }
+.wg-op small { grid-column: 1; color: var(--mudo); }
+.wg-op .wg-marca { grid-column: 2; grid-row: 1 / 4; align-self: center; width: 20px; height: 20px; border: 1px solid var(--linha); border-radius: 3px; }
+.wg-op:hover { border-color: color-mix(in srgb, var(--acc) 60%, transparent); }
+.wg-op.on { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 9%, var(--sup)); }
+.wg-op.on .wg-marca { background: var(--acc); border-color: var(--acc); box-shadow: 0 0 10px color-mix(in srgb, var(--acc) 55%, transparent); }
+.wg-op.on .wg-marca::after { content: '✓'; display: block; text-align: center; line-height: 20px; font-weight: 800; color: #111; }
+.fl-rapido { margin-bottom: 14px; }

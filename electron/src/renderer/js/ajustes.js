@@ -60,6 +60,7 @@
         ${linha('Falar comigo', '', '<div class="toggle" id="aj-voz-on"></div>')}
         ${linha('Voz', '', '<div class="aj-par"><select id="aj-voz-id" style="width:170px"></select><button class="btn peq" id="aj-voz-busca">Procurar</button><button class="btn peq" id="aj-voz-teste" title="Testar voz">▶</button></div>')}
         ${linha('Jeito', '', '<div class="segm" id="aj-pers"><button data-v="gentil">Gentil</button><button data-v="agil">Ágil</button><button data-v="resenha">Resenha</button></div>')}
+        ${linha('Volume da voz', 'só a voz do Vertex, não mexe no resto do PC', '<div class="aj-par"><input type="range" min="0" max="100" id="aj-voz-vol"><span class="aj-status" id="aj-voz-vol-n"></span></div>')}
         ${linha('Quanto fala', '', '<div class="segm" id="aj-voz-freq"><button data-v="pouco">Pouco</button><button data-v="normal">Normal</button><button data-v="bastante">Bastante</button></div>')}
         ${linha('IA na conversa', '', '<div class="toggle" id="aj-ia-on"></div>')}
         <div class="aj-bts"><button class="btn peq" id="aj-conversar">Conversar</button><button class="btn peq" id="aj-calar">Calar</button><span class="aj-status" id="aj-voz-st"></span></div>
@@ -185,6 +186,15 @@
   R.$$('#aj-pers button').forEach((b) => { b.onclick = () => setVoz('personalidade', b.dataset.v).then(() => R.acao('testarVoz')); });
   R.pintarPersonalidade = () => pintarVoz();
   R.$('#aj-voz-busca').onclick = () => procurarVoz(pintarVoz);
+  // volume so da voz do Vertex (0..1), guardado neste PC (conversa.js aplica na fala que estiver tocando)
+  R.volumeVoz = () => { const t = localStorage.getItem('voz-vol'); const v = Number(t); return t !== null && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1; };
+  R.setVolumeVoz = (v) => { localStorage.setItem('voz-vol', String(Math.min(1, Math.max(0, v)))); if (R.aoVolumeVoz) R.aoVolumeVoz(); };
+  {
+    const vol = R.$('#aj-voz-vol'), n = R.$('#aj-voz-vol-n');
+    const pintar = () => { vol.value = String(Math.round(R.volumeVoz() * 100)); n.textContent = vol.value + '%'; };
+    pintar();
+    vol.oninput = () => { R.setVolumeVoz(Number(vol.value) / 100); n.textContent = vol.value + '%'; };
+  }
   R.$('#aj-voz-teste').onclick = () => R.acao('testarVoz').then(() => setTimeout(() => pintarVoz(), 4000));
   R.$('#aj-conversar').onclick = () => R.abrirConversa();
   R.$('#aj-calar').onclick = () => R.acao('calar');

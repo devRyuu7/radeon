@@ -9,6 +9,16 @@
     <div class="cab entra"><h1><small>01 · Trabalho</small>Comissões</h1>
       <div class="dir"><input type="text" class="busca" id="fl-busca" placeholder="buscar…" spellcheck="false">
       <button class="btn primario" id="fl-nova">+ Nova comissão</button></div></div>
+    <div class="cartao fl-rapido entra">
+      <div class="kick">Adicionar rápido <span class="dir">Ctrl+N</span></div>
+      <div class="rapido">
+        <input type="text" id="f-rapido" placeholder="Ana dragão 850 sexta 12h" spellcheck="false">
+        <button class="btn primario" id="f-add">+</button>
+      </div>
+      <div class="previa-rapida" id="f-previa"></div>
+      <div class="exemplos">cliente · o que é · valor · prazo · horas — e Enter<br>
+        <code>Bruno rig robô 400 +2 5h</code> · <code>Carla render garrafa 1.200,00 15/12 4h</code></div>
+    </div>
     <div class="fl-importar entra" id="fl-importar">
       <div class="fl-imp-txt"><b>Muitas comissões de uma vez?</b>
         <small>Baixe a planilha base, preencha no Excel (uma linha por serviço) e importe aqui.</small></div>
@@ -21,6 +31,38 @@
     <div class="fila-lista entra" id="fl-lista"></div>`;
 
   R.$('#fl-nova').onclick = () => R.editarComissao(null);
+
+  // ---- adicionar rapido (veio do Foco): uma linha vira comissao na fila
+  const inp = R.$('#f-rapido');
+  const previa = R.$('#f-previa');
+  let tPrevia = null;
+  inp.addEventListener('input', () => {
+    clearTimeout(tPrevia);
+    tPrevia = setTimeout(async () => {
+      const t = inp.value.trim();
+      if (!t) { previa.innerHTML = ''; return; }
+      const p = await R.acao('previaRapida', t);
+      if (p.erro) { previa.innerHTML = `<span class="chip acc">${R.esc(p.erro)}</span>`; return; }
+      const ch = [['cliente', p.cliente], ['', p.descricao], ['', p.tipo], ['acc', p.valor ? R.fmtValor(p.valor, p.moeda) : ''],
+        ['laranja', p.prazo ? R.fmtData(p.prazo) : ''], ['', p.horas_est ? `${+p.horas_est.toFixed(2)}h` : ''],
+        ['apagado', p.apelido ? `#${p.apelido}` : '']];
+      previa.innerHTML = ch.filter(([, v]) => v).map(([c, v]) => `<span class="chip ${c}">${R.esc(v)}</span>`).join('');
+    }, 120);
+  });
+  async function adicionarRapido() {
+    const t = inp.value.trim();
+    if (!t) return;
+    try {
+      const c = await R.acao('adicionarRapido', t);
+      inp.value = ''; previa.innerHTML = '';
+      R.som('adicionar');
+      R.aviso('Na fila', R.label(c), 'ok', [], 3);
+    } catch (e) { R.som('erro'); R.erro(e); }
+  }
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') adicionarRapido(); });
+  R.$('#f-add').onclick = adicionarRapido;
+  R.$$('.exemplos code', pg).forEach((c) => { c.onclick = () => { inp.value = c.textContent; inp.dispatchEvent(new Event('input')); inp.focus(); }; });
+  R.focarRapido = () => { inp.focus(); inp.select(); };
   R.$('#fl-base').onclick = async () => {
     try {
       const p = await R.acao('planilhaBase');

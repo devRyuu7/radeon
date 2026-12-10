@@ -1,4 +1,4 @@
-// Aba FOCO: a comissao atual, o cronometro, a meta do dia e o adicionar rapido.
+// Aba FOCO: a comissao atual, o cronometro, a meta do dia e os widgets que a pessoa escolhe.
 'use strict';
 
 (() => {
@@ -55,22 +55,9 @@
       </div>
     </div>
     <div class="mt entra" id="f-alerta"></div>
-    <div class="grade g2 mt entra">
-      <div class="cartao">
-        <div class="kick">Próximos na fila <span class="dir">clique para trabalhar nele</span></div>
-        <div class="prox-lista" id="f-prox"></div>
-      </div>
-      <div class="cartao">
-        <div class="kick">Adicionar rápido <span class="dir">Ctrl+N</span></div>
-        <div class="rapido">
-          <input type="text" id="f-rapido" placeholder="Ana dragão 850 sexta 12h" spellcheck="false">
-          <button class="btn primario" id="f-add">+</button>
-        </div>
-        <div class="previa-rapida" id="f-previa"></div>
-        <div class="exemplos">cliente · o que é · valor · prazo · horas — e Enter<br>
-          <code>Bruno rig robô 400 +2 5h</code> · <code>Carla render garrafa 1.200,00 15/12 4h</code></div>
-      </div>
-    </div>`;
+    <div class="wg-cab mt entra"><div class="kick">Widgets <span class="mudo">escolha o que fica aqui</span></div>
+      <button class="btn peq" id="wg-add">+ Widget</button></div>
+    <div class="wg-grade entra" id="wg-grade"></div>`;
 
   // tiques do anel
   const tq = R.$('#f-tiques');
@@ -109,36 +96,108 @@
   R.$('#f-pular').onclick = () => { R.som('clique'); R.acao('pular').catch(R.erro); };
   R.$('#f-editar').onclick = () => { const a = R.estado && R.estado.atual; if (a) R.editarComissao(a); };
   R.$('#f-pausa').onclick = () => { R.som('clique'); R.acao('pausar').catch(R.erro); };
-  const inp = R.$('#f-rapido');
-  const previa = R.$('#f-previa');
-  let tPrevia = null;
-  inp.addEventListener('input', () => {
-    clearTimeout(tPrevia);
-    tPrevia = setTimeout(async () => {
-      const t = inp.value.trim();
-      if (!t) { previa.innerHTML = ''; return; }
-      const p = await R.acao('previaRapida', t);
-      if (p.erro) { previa.innerHTML = `<span class="chip acc">${R.esc(p.erro)}</span>`; return; }
-      const ch = [['cliente', p.cliente], ['', p.descricao], ['', p.tipo], ['acc', p.valor ? R.fmtValor(p.valor, p.moeda) : ''],
-        ['laranja', p.prazo ? R.fmtData(p.prazo) : ''], ['', p.horas_est ? `${+p.horas_est.toFixed(2)}h` : ''],
-        ['apagado', p.apelido ? `#${p.apelido}` : '']];
-      previa.innerHTML = ch.filter(([, v]) => v).map(([c, v]) => `<span class="chip ${c}">${R.esc(v)}</span>`).join('');
-    }, 120);
-  });
-  async function adicionar() {
-    const t = inp.value.trim();
-    if (!t) return;
+
+  // ---- widgets: a pessoa escolhe o que aparece embaixo do timer (guardado neste PC)
+  const WIDGETS = [
+    { id: 'focos', nome: 'Focos do último mês', desc: 'os quadradinhos de foco do perfil, das últimas 5 semanas', tipo: 'Perfil' },
+    { id: 'horas', nome: 'Horas por dia', desc: 'quanto você focou em cada um dos últimos 14 dias', tipo: 'Analítico' },
+    { id: 'ganhos', nome: 'Ganhos e ritmo', desc: 'quanto já recebeu, R$/hora e quantas entregou no tempo estimado', tipo: 'Analítico' },
+    { id: 'rank', nome: 'Meu elo', desc: 'seu elo no rank competitivo, RR e quanto falta pra subir', tipo: 'Ranking' },
+    { id: 'fila', nome: 'Próximos da fila', desc: 'as próximas comissões; clique pra trabalhar nelas', tipo: 'Comissões' },
+  ];
+  const lerWidgets = () => {
     try {
-      const c = await R.acao('adicionarRapido', t);
-      inp.value = ''; previa.innerHTML = '';
-      R.som('adicionar');
-      R.aviso('Na fila', R.label(c), 'ok', [], 3);
-    } catch (e) { R.som('erro'); R.erro(e); }
+      const v = JSON.parse(localStorage.getItem('foco-widgets'));
+      if (Array.isArray(v)) return v.filter((id) => WIDGETS.some((w) => w.id === id));
+    } catch (_) { /* padrao */ }
+    return ['focos', 'rank'];
+  };
+  let meus = lerWidgets(), ultimosDados = null, comp = null, compEm = 0;
+  const salvarWidgets = () => { localStorage.setItem('foco-widgets', JSON.stringify(meus)); pintarWidgets(true); };
+  const grade = R.$('#wg-grade');
+
+  function corpoWidget(id, d) {
+    if (id === 'focos') {
+      const vals = Object.values(d.focoDias || {});
+      const total = vals.reduce((a, b) => a + b, 0);
+      return `${R.heatmap(d.focoDias || {}, 5)}<div class="wg-rodape"><span>${R.fmtHm(total)} em 5 semanas</span><span>${vals.length} dia${vals.length === 1 ? '' : 's'} com foco</span></div>`;
+    }
+    if (id === 'horas') {
+      const max = Math.max(3600, ...d.dias.map((x) => Math.max(x.total, x.meta)));
+      const comFoco = d.dias.filter((x) => x.total > 0);
+      const media = comFoco.reduce((a, x) => a + x.total, 0) / Math.max(1, comFoco.length);
+      return `<div class="wg-barras">${d.dias.map((x, i) => `<div class="${i === d.dias.length - 1 ? 'hoje' : ''}" title="${R.fmtData(x.dia)} · ${R.fmtHm(x.total)}">
+        <i class="${x.meta > 0 && x.total >= x.meta ? 'ok' : ''}" style="height:${Math.max(2, (x.total / max) * 100)}%"></i><span>${DIAS[x.semana]}</span></div>`).join('')}</div>
+        <div class="wg-rodape"><span>média ${R.fmtHm(media)} nos dias com foco</span><span>${d.streak > 1 ? `${d.streak} dias seguidos na meta` : ''}</span></div>`;
+    }
+    if (id === 'ganhos') {
+      const h = d.historico || {};
+      const num = (rot, val) => `<div><small>${rot}</small><b>${val}</b></div>`;
+      return `<div class="wg-nums">${num('RECEBIDO', h.valor ? R.fmtMoney(h.valor) : '—')}${num('R$/HORA', h.rph ? R.fmtMoney(h.rph) : '—')}
+        ${num('ENTREGUES', String(h.qtd || 0))}${num('NO TEMPO ESTIMADO', h.dentro_est == null ? '—' : `${Math.round(h.dentro_est * 100)}%`)}</div>
+        <div class="wg-rodape"><span>foco no mês: ${R.fmtHm(d.focoMes || 0)}</span></div>`;
+    }
+    if (id === 'rank') {
+      if (!comp) return '<div class="apagado">carregando seu elo…</div>';
+      const e = R.eloDe(comp.rr), pos = ((R.conta || {}).posicoes || {}).competitivo;
+      const pct = e.div ? e.rrDiv : 100;
+      return `<div class="wg-elo" style="--ec:${e.cor};--el:${e.clara}">${R.emblema(e, 72)}
+        <div><b>${R.esc(R.nomeElo(e))}</b><small>${e.div ? `${e.rrDiv} / 100 RR` : `${e.rrDiv.toLocaleString('pt-BR')} RR acima do topo`}${pos ? ` · #${pos} no geral` : ''}</small>
+        <div class="cp-barra"><i style="width:${pct}%"></i></div>
+        <small>${e.prox ? `faltam ${e.prox} RR pra ${R.esc(R.nomeElo(R.eloDe(comp.rr + e.prox)))}` : 'topo: agora é disputar o #1'}</small></div></div>`;
+    }
+    if (id === 'fila') {
+      const fila = d.fila.filter((c) => !c.atual).slice(0, 4);
+      return `<div class="prox-lista">${fila.length ? fila.map((c) => `
+        <div class="prox" data-id="${c.id}">${R.avatar(c.cliente || c.descricao)}
+          <div><b>${R.esc(c.cliente || c.descricao)}</b><small>${R.esc([c.descricao, c.horas_est ? `${c.horas_est}h` : '', c.valor ? R.fmtValor(c.valor, c.moeda) : ''].filter(Boolean).join(' · '))}</small></div>
+          ${R.prazoChip(c)}</div>`).join('') : '<div class="apagado">Nada depois desta. 🎉</div>'}</div>`;
+    }
+    return '';
   }
-  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') adicionar(); });
-  R.$('#f-add').onclick = adicionar;
-  R.$$('.exemplos code', pg).forEach((c) => { c.onclick = () => { inp.value = c.textContent; inp.dispatchEvent(new Event('input')); inp.focus(); }; });
-  R.focarRapido = () => { inp.focus(); inp.select(); };
+
+  function pintarWidgets(forcar) {
+    const d = ultimosDados;
+    if (!d) return;
+    if (meus.includes('rank') && Date.now() - compEm > 60000) {
+      compEm = Date.now();
+      R.acao('competitivo').then((r) => { comp = r; pintarWidgets(true); }).catch(() => {});
+    }
+    if (!meus.length) {
+      const vazio = '<div class="cartao wg-vazio"><b>Nenhum widget aqui.</b><span>Clique em “+ Widget” pra colocar focos do mês, analítico, seu elo…</span></div>';
+      if (grade.dataset.h !== vazio) { grade.dataset.h = vazio; grade.innerHTML = vazio; }
+      return;
+    }
+    const html = meus.map((id) => {
+      const w = WIDGETS.find((x) => x.id === id);
+      return `<div class="cartao wg" data-id="${id}"><div class="kick">${R.esc(w.nome)} <span class="wg-tipo">${w.tipo}</span>
+        <button class="wg-x" title="Tirar este widget">✕</button></div><div class="wg-corpo">${corpoWidget(id, d)}</div></div>`;
+    }).join('');
+    if (!forcar && grade.dataset.h === html) return;
+    grade.dataset.h = html;
+    grade.innerHTML = html;
+    R.$$('.wg-x', grade).forEach((b) => {
+      b.onclick = () => { meus = meus.filter((id) => id !== b.closest('.wg').dataset.id); R.som('clique'); salvarWidgets(); };
+    });
+    R.$$('.prox', grade).forEach((el) => { el.onclick = () => { R.som('clique'); R.acao('trabalharEm', el.dataset.id).catch(R.erro); }; });
+  }
+
+  R.$('#wg-add').onclick = () => {
+    R.modal(`<h3 class="fs-tit">Widgets do Foco<small>escolha o que aparece embaixo do timer</small></h3>
+      <div class="wg-lista">${WIDGETS.map((w) => `<button class="wg-op${meus.includes(w.id) ? ' on' : ''}" data-id="${w.id}">
+        <span class="wg-tipo">${w.tipo}</span><b>${R.esc(w.nome)}</b><small>${R.esc(w.desc)}</small><i class="wg-marca"></i></button>`).join('')}</div>
+      <div class="bts"><button class="btn primario" id="wg-ok">Pronto</button></div>`, (caixa, fechar) => {
+      R.$$('.wg-op', caixa).forEach((b) => {
+        b.onclick = () => {
+          const id = b.dataset.id;
+          meus = meus.includes(id) ? meus.filter((x) => x !== id) : [...meus, id];
+          b.classList.toggle('on', meus.includes(id));
+          R.som('clique'); salvarWidgets();
+        };
+      });
+      R.$('#wg-ok', caixa).onclick = fechar;
+    });
+  };
 
   // ---- pintar com o estado (1x por segundo)
   R.paginas.foco = {
@@ -204,13 +263,7 @@
         ? '<div class="alerta ouro banner-antigo">⚠ O RADEON antigo (Python) está aberto. Feche ele para o timer contar aqui (senão contaria em dobro).</div>' : '';
     },
     dados(d) {
-      // proximos
-      const fila = d.fila.filter((c) => !c.atual).slice(0, 4);
-      R.$('#f-prox').innerHTML = fila.length ? fila.map((c) => `
-        <div class="prox" data-id="${c.id}">${R.avatar(c.cliente || c.descricao)}
-          <div><b>${R.esc(c.cliente || c.descricao)}</b><small>${R.esc([c.descricao, c.horas_est ? `${c.horas_est}h` : '', c.valor ? R.fmtValor(c.valor, c.moeda) : ''].filter(Boolean).join(' · '))}</small></div>
-          ${R.prazoChip(c)}</div>`).join('') : '<div class="apagado">Nada depois desta. 🎉</div>';
-      R.$$('.prox', pg).forEach((el) => { el.onclick = () => { R.som('clique'); R.acao('trabalharEm', el.dataset.id).catch(R.erro); }; });
+      ultimosDados = d; pintarWidgets();
       // ultimos 7 dias
       const ult = d.dias.slice(-7);
       const max = Math.max(1, ...ult.map((x) => Math.max(x.total, x.meta)));

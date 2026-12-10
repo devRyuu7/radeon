@@ -8,6 +8,7 @@ const { BrowserWindow, ipcMain, desktopCapturer, session, screen } = require('el
 const path = require('path');
 const crypto = require('crypto');
 const L = require('./tela_logica');
+const somSem = require('./som_sem');
 
 const RAIZ = path.join(__dirname, '..', '..');
 const PASTA_TELA = path.join(RAIZ, 'src', 'renderer', 'tela');
@@ -79,6 +80,30 @@ function criarTela(d) {
   const chat = { janela: null, hist: [] };   // chat da live: a janelinha de quem transmite + as ultimas mensagens
   const bomba = { rodando: false, desde: 0, vistos: new Set(), ordem: [], abort: null, erros: 0 };
   let iceCache = null, iceProm = null, parado = false;
+  // som do PC sem a voz da call: o Windows captura tudo MENOS o Discord (ou, sem Discord aberto, menos o proprio Vertex,
+  // que tem a voz da IA). Sai em PCM pra janela que transmite, que transforma em faixa de audio.
+  const somNativo = { cap: null, prom: null };
+  const CALLS = ['Discord.exe', 'DiscordCanary.exe', 'DiscordPTB.exe'];
+  async function somNativoIniciar() {
+    if (somNativo.cap) return { ok: true, sem: somNativo.sem };
+    if (somNativo.prom) return somNativo.prom;
+    somNativo.prom = (async () => {
+      const raiz = somSem.raizDe(CALLS);
+      const alvo = raiz ? raiz.pid : process.pid;
+      const sem = raiz ? raiz.exe : 'Vertex';
+      const cap = await somSem.capturar({
+        excluirPid: alvo,
+        aoPcm: (b) => { if (vivo(tx.janela) && tx.pronto) tx.janela.webContents.send('tela:pcm', b); },
+        aoErro: (e) => { log('tela: som do PC caiu:', e.message); somNativoParar(); },
+      });
+      somNativo.cap = cap; somNativo.sem = sem;
+      log(`tela: som do PC sem ${sem}`);
+      return { ok: true, sem };
+    })().catch((e) => { log('tela: som do PC sem a call não deu, vai o som inteiro:', e.message); return { ok: false }; })
+      .finally(() => { somNativo.prom = null; });
+    return somNativo.prom;
+  }
+  function somNativoParar() { const c = somNativo.cap; somNativo.cap = null; if (c) { try { c.parar(); } catch (_) { /* */ } } }
 
   const ehTx = (wc) => !!(wc && vivo(tx.janela) && wc.id === tx.janela.webContents.id);
   const ehChat = (wc) => !!(wc && vivo(chat.janela) && wc.id === chat.janela.webContents.id);
@@ -294,6 +319,7 @@ function criarTela(d) {
     tx.monitores = monitores; tx.pronto = false; tx.fila = []; tx.stats = null;
     tx.janela = janelaTela('transmissor.html', { show: false, width: 360, height: 220, title: 'Vertex - transmissão', skipTaskbar: true });
     tx.janela.on('closed', () => {
+      somNativoParar();
       tx.janela = null; tx.pronto = false; tx.fila = [];
       chat.hist = [];
       if (vivo(chat.janela)) chat.janela.webContents.send('tela:chat', { acao: 'fim' });
@@ -456,6 +482,8 @@ function criarTela(d) {
         talvezFecharTx();
       } else if (nome === 'stats') tx.stats = dados;
       else if (nome === 'chat' && dados) aoChat(dados);
+      else if (nome === 'somIniciar') return somNativoIniciar();
+      else if (nome === 'somParar') somNativoParar();
       return true;
     }
     const w = q.e.janela;
@@ -559,6 +587,7 @@ function criarTela(d) {
     const fins = [...espectadores.values()].filter((e) => !e.fim).map((e) => { e.fim = true; return enviarSinal('espectador', e.para, e.sessao, 'fim', { motivo: 'fechou' }); });
     await Promise.all([pararTransmissao('fechou'), ...fins]);
     parado = true;
+    somNativoParar();
     clearInterval(loop);
     if (tx.reenum) clearTimeout(tx.reenum);
     try { for (const ev of EVENTOS_TELA) screen.removeListener(ev, aoMudarMonitores); } catch (_) { /* ok */ }

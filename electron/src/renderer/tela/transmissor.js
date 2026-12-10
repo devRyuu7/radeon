@@ -171,6 +171,8 @@
     if (somP) return somP;
     const m = (info.monitores || [])[0];
     const p = (async () => {
+      const nativo = await somSemCall();
+      if (nativo) return nativo;
       const st = await navigator.mediaDevices.getUserMedia({
         audio: { mandatory: { chromeMediaSource: 'desktop' } },
         video: { mandatory: { chromeMediaSource: 'desktop', ...(m ? { chromeMediaSourceId: String(m.id) } : {}), maxWidth: 320, maxHeight: 180, maxFrameRate: 1 } },
@@ -184,6 +186,53 @@
     })().catch((e) => { console.warn('som do PC', e); if (somP === p) somP = null; return null; });
     somP = p;
     return p;
+  }
+  // Som do PC SEM a voz da call: o processo principal captura pelo Windows (tudo menos o Discord) e manda PCM
+  // 16 bits/48 kHz/estereo; aqui vira faixa de audio. Se o Windows nao deixar (PC antigo), volta pro loopback inteiro.
+  let somNat = null;   // { ctx, no, fila, desligar }
+  async function somSemCall() {
+    if (!T.onPcm) return null;
+    let r = null;
+    try { r = await T.evento('somIniciar'); } catch (_) { r = null; }
+    if (!r || !r.ok) return null;
+    const ctx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
+    const fila = [];            // pedacos Float32 [esq, dir] ainda nao tocados
+    let lidos = 0, guardado = 0;
+    const MAX = 48000 * 0.25;   // atrasou mais que 250 ms (aba travou): joga fora o velho
+    const desligar = T.onPcm((dados) => {
+      const u8 = dados instanceof Uint8Array ? dados : new Uint8Array(dados);
+      const v = new Int16Array(u8.buffer, u8.byteOffset, u8.byteLength >> 1);
+      const n = v.length >> 1, e = new Float32Array(n), d = new Float32Array(n);
+      for (let i = 0; i < n; i++) { e[i] = v[2 * i] / 32768; d[i] = v[2 * i + 1] / 32768; }
+      fila.push([e, d]); guardado += n;
+      while (guardado > MAX && fila.length > 1) { guardado -= fila[0][0].length - lidos; fila.shift(); lidos = 0; }
+    });
+    const no = ctx.createScriptProcessor(1024, 0, 2);
+    no.onaudioprocess = (ev) => {
+      const oe = ev.outputBuffer.getChannelData(0), od = ev.outputBuffer.getChannelData(1);
+      let i = 0;
+      while (i < oe.length && fila.length) {
+        const [e, d] = fila[0];
+        const k = Math.min(oe.length - i, e.length - lidos);
+        oe.set(e.subarray(lidos, lidos + k), i); od.set(d.subarray(lidos, lidos + k), i);
+        i += k; lidos += k; guardado -= k;
+        if (lidos >= e.length) { fila.shift(); lidos = 0; }
+      }
+      if (i < oe.length) { oe.fill(0, i); od.fill(0, i); }
+    };
+    const destino = ctx.createMediaStreamDestination();
+    no.connect(destino);
+    const a = destino.stream.getAudioTracks()[0];
+    somNat = { ctx, no, desligar };
+    const pararOriginal = a.stop.bind(a);
+    a.stop = () => { pararOriginal(); fecharSomNat(); };
+    return a;
+  }
+  function fecharSomNat() {
+    const s = somNat; somNat = null;
+    if (!s) return;
+    try { s.desligar(); s.no.disconnect(); s.ctx.close(); } catch (_) { /* ja fechado */ }
+    T.evento('somParar').catch(() => {});
   }
   function fecharSom() { const p = somP; somP = null; if (p) p.then((a) => a && a.stop()).catch(() => {}); }
 

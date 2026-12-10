@@ -4,10 +4,13 @@
 (() => {
   // ---------------- voz
   let audio = null, genAtual = null;
+  // volume so da voz (0..1), guardado neste PC; muda na hora, ate no meio de uma fala
+  R.aoVolumeVoz = () => { if (audio) audio.volume = R.volumeVoz(); };
   window.radeon.on('falar', ({ gen, wav }) => {
     const url = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
     if (audio) audio.pause();
     audio = new Audio(url);
+    audio.volume = R.volumeVoz();
     genAtual = gen;
     const fim = () => { URL.revokeObjectURL(url); if (genAtual === gen) { audio = null; R.acao('vozAcabou', gen); } R.$('#cv-onda').classList.remove('on'); };
     audio.onended = fim; audio.onerror = fim;
