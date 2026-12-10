@@ -23,7 +23,7 @@ class AmigosMixin:
         agora_t = time.time()
         for r in rows:
             base = {"usuario": r["usuario"], "nome": r["nome"] or r["usuario"], "cor": r["cor"],
-                    "avatar": self.avatar_url(r), "dono": str(r["usuario"]).strip().lower() == ADMIN_USUARIO}
+                    "avatar": self.avatar_url(r), "dono": str(r["usuario"]).strip().lower() == ADMIN_USUARIO, "verificado": self.verificado(r)}
             if r["estado"] != "aceita":
                 (enviados if r["de_id"] == uid else recebidos).append({**base, "desde": r["criado"][:10]})
                 continue

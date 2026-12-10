@@ -25,7 +25,7 @@ class PresencaMixin:
             st = self._status_de(r if r["visto"] is not None else None)
             itens.append({"usuario": r["usuario"], "nome": r["nome"] or r["usuario"], "cor": r["cor"], "avatar": self.avatar_url(r),
                           "status": st, "rr": r["rr"] if r["partidas"] else None, "desde": str(r["criado"] or "")[:10],
-                          "dono": str(r["usuario"]).strip().lower() == ADMIN_USUARIO})
+                          "dono": str(r["usuario"]).strip().lower() == ADMIN_USUARIO, "verificado": self.verificado(r)})
         ordem = {"online": 0, "ocupado": 1, "ausente": 2}
         itens.sort(key=lambda x: (ordem.get(x["status"], 3), -(x["rr"] or -1), x["desde"]))
         limite = max(1, min(200, int(limite or 60)))

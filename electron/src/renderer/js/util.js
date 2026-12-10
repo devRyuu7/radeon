@@ -38,6 +38,8 @@ R.avatar = (nome, cls = '') => {
   const n = String(nome || '?').trim() || '?';
   return `<div class="avatar ${cls}" style="background:${R.corDe(n)};color:${R.corDe(n)}"><span style="color:#fff">${R.esc(n[0].toUpperCase())}</span></div>`;
 };
+// selo de verificado: o servidor confirma que o nome e da pessoa (copia com letra parecida nao ganha)
+R.selo = (x) => (x && x.verificado ? '<span class="selo-ok" title="Verificado: esse nome é dessa conta (o original)"><svg viewBox="0 0 24 24"><path d="M12 1.8l2.6 1.9 3.2-.2 1 3.1 2.6 1.9-1 3.1 1 3.1-2.6 1.9-1 3.1-3.2-.2L12 21.4l-2.6-1.9-3.2.2-1-3.1L2.6 14.7l1-3.1-1-3.1 2.6-1.9 1-3.1 3.2.2z"/><path class="v" d="M8 12.2l2.7 2.7L16.2 9.4"/></svg></span>' : '');
 R.esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 R.$ = (sel, raiz = document) => raiz.querySelector(sel);
 R.$$ = (sel, raiz = document) => [...raiz.querySelectorAll(sel)];

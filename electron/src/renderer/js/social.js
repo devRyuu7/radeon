@@ -149,7 +149,7 @@
       return `<div class="rk-linha ${eu ? 'eu' : ''} ${med ? 'podio' : ''} ${ex ? 'com-elo' : ''}" data-u="${R.esc(x.usuario)}" style="--i:${i};--m:${med || 'var(--linha)'};--k:${Math.max(.02, x.valor / topo)}">
         <span class="rk-n">${med ? `<svg class="rk-estrela" viewBox="0 0 24 24"><path class="st-b" d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z"/><path class="st-l" d="M12 12.4L12 2 9 8.5 2 9.3z"/><path class="st-e" d="M12 12.4l4.8 1.7 1.4 7L12 17.6z"/></svg>` : ''}<b>${x.pos}</b></span>
         ${ex ? `<span class="rk-emb">${R.emblema(ex, 40)}</span>` : ''}${R.avatarDe(x, 'mini')}
-        <div class="rk-nome"><b>${R.esc(x.nome)}${eu ? ' <span class="chip acc">você</span>' : ''}</b><span>@${R.esc(x.usuario)} · ${sub}${x.roblox ? ` · roblox ${R.esc(x.roblox)}` : ''}</span></div>
+        <div class="rk-nome"><b>${R.esc(x.nome)}${R.selo(x)}${eu ? ' <span class="chip acc">você</span>' : ''}</b><span>@${R.esc(x.usuario)} · ${sub}${x.roblox ? ` · roblox ${R.esc(x.roblox)}` : ''}</span></div>
         <div class="rk-val"><b>${fmtRk(x.valor, r.por, r.moeda)}</b><i class="rk-barra-v"></i></div></div>`;
     };
     let html = r.itens.map(linha).join('');
@@ -196,7 +196,7 @@
     const badge = R.$('#n-amigos');
     if (badge) badge.textContent = n || '';
     const ped = [];
-    for (const x of d.recebidos || []) ped.push(`<div class="am-ped" data-u="${R.esc(x.usuario)}">${R.avatarDe(x, 'mini')}<div><b>${R.esc(x.nome)}</b><span>@${R.esc(x.usuario)} quer ser seu amigo</span></div>
+    for (const x of d.recebidos || []) ped.push(`<div class="am-ped" data-u="${R.esc(x.usuario)}">${R.avatarDe(x, 'mini')}<div><b>${R.esc(x.nome)}${R.selo(x)}</b><span>@${R.esc(x.usuario)} quer ser seu amigo</span></div>
       <button class="btn peq primario" data-a="aceitar">Aceitar</button><button class="btn peq" data-a="recusar">Recusar</button></div>`);
     for (const x of d.enviados || []) ped.push(`<div class="am-ped enviado" data-u="${R.esc(x.usuario)}">${R.avatarDe(x, 'mini')}<div><b>${R.esc(x.nome)}</b><span>pedido enviado · esperando @${R.esc(x.usuario)}</span></div>
       <button class="btn peq" data-a="cancelar">Cancelar</button></div>`);
@@ -209,7 +209,7 @@
         const visto = x.status === 'offline' && x.visto_ha_seg != null ? ` · visto há ${R.fmtDur(x.visto_ha_seg)}` : '';
         return `<div class="am-card cartao ${x.status}" data-u="${R.esc(x.usuario)}" style="--i:${i}">
           <div class="am-topo">${R.avatarDe(x)}${ponto(x.status)}
-            <div class="am-nome"><b>${R.esc(x.nome)}${x.dono ? ` <span class="tag-dono so-ic" title="Dono do Vertex">${COROA}</span>` : ''}</b><span>@${R.esc(x.usuario)}</span></div>
+            <div class="am-nome"><b>${R.esc(x.nome)}${R.selo(x)}${x.dono ? ` <span class="tag-dono so-ic" title="Dono do Vertex">${COROA}</span>` : ''}</b><span>@${R.esc(x.usuario)}</span></div>
             <button class="btn peq am-x" data-a="remover" title="Desfazer amizade">✕</button></div>
           <div class="am-ativ ${x.atividade && x.atividade.estado === 'trabalhando' ? 'trab' : ''}">${R.esc(x.atividade_txt || st + visto)}</div>
           ${x.tela && Number(x.tela_v) >= 2 ? '<button class="btn peq primario am-tela" data-a="assistir">● Ver tela ao vivo</button>'
@@ -320,7 +320,7 @@
     return `<div class="pf-card cartao hud" style="--cor:${R.esc(p.cor || R.corDe(p.usuario))}"><i class="risco-acc"></i>
       <div class="pf-capa" style="${capa}"></div>
       <div class="pf-topo">${R.avatarDe(p, 'grande')}
-        <div class="pf-nome"><b>${R.esc(p.nome)}${p.dono ? ` <span class="tag-dono" title="Dono do Vertex">${COROA}<em>Owner</em></span>` : ''}</b><span>@${R.esc(p.usuario)}${p.desde ? ` · desde ${R.fmtData(p.desde)}` : ''}</span></div>${extra}</div>
+        <div class="pf-nome"><b>${R.esc(p.nome)}${R.selo(p)}${p.dono ? ` <span class="tag-dono" title="Dono do Vertex">${COROA}<em>Owner</em></span>` : ''}</b><span>@${R.esc(p.usuario)}${p.desde ? ` · desde ${R.fmtData(p.desde)}` : ''}</span></div>${extra}</div>
       ${p.bio ? `<p class="pf-bio">${R.esc(p.bio)}</p>` : ''}
       <div class="pf-chips">${st}${chipPos('foco', 'foco')}${chipPos('entregas', 'entregas')}${chipPos('faturamento', 'faturamento')}${chipPos('blender', 'blender')}${p.competitivo ? (() => { const e = R.eloDe(p.competitivo.rr); return `<span class="chip chip-elo" style="color:${e.clara};border-color:${e.cor}">${R.emblema(e, 18)} ${R.esc(R.nomeElo(e))} · ${p.competitivo.rr} RR</span>`; })() : ''}${p.roblox ? `<span class="chip">roblox · ${R.esc(p.roblox.usuario || p.roblox.nome || '')}</span>` : ''}${p.blender_steam ? `<span class="chip acc" title="Horas no Blender pela Steam">blender · ${Math.round((p.blender_steam.minutos || 0) / 60).toLocaleString('pt-BR')}h na steam</span>` : ''}${p.visualizacoes ? `<span class="chip" title="${p.visualizacoes.pessoas} ${p.visualizacoes.pessoas === 1 ? 'pessoa diferente' : 'pessoas diferentes'} (a mesma pessoa conta 1 vez a cada 10 min)">👁 ${p.visualizacoes.total.toLocaleString('pt-BR')} ${p.visualizacoes.total === 1 ? 'visualização' : 'visualizações'}</span>` : ''}</div>
       <div class="grade g3 mt pf-tiles">

@@ -1,4 +1,5 @@
 import hashlib
+import time
 import re
 import unicodedata
 
@@ -38,7 +39,24 @@ class DonosMixin:
                 if self.chave_nome(o["usuario"]) == chave:
                     raise ApiErro(409, f"Esse nome já é de @{o['usuario']}. Cada dado só pode ficar em uma conta.")
 
+    def verificado(self, r):
+        """Selo de verificado: o nome que a pessoa usa e dela (registrou primeiro; o servidor nao deixa outra conta
+        usar o mesmo nome nem variacao com acento/simbolo). Quem so usa o proprio @ tambem e verificado."""
+        nome = str(r["nome"] or "").strip()
+        # letra de outro alfabeto que imita a nossa (o "е" cirilico em "Ryu") = copia: sem selo
+        if any(ord(c) > 127 and c.isalnum() for c in unicodedata.normalize("NFKD", nome)):
+            return False
+        k = self.chave_nome(nome)
+        if not nome or k == self.chave_nome(r["usuario"]):
+            return True
+        mapa = getattr(self, "_cache_donos_nome", None)
+        if not mapa or time.time() - mapa[0] > 30:
+            mapa = (time.time(), {x["chave"]: x["usuario_id"] for x in self._q("SELECT chave, usuario_id FROM donos WHERE tipo='nome'")})
+            self._cache_donos_nome = mapa
+        return mapa[1].get(k) == r["id"]
+
     def _registrar_dono(self, tipo, chave, uid):
+        self._cache_donos_nome = None
         self._q("DELETE FROM donos WHERE tipo=? AND usuario_id=?", (tipo, uid))
         if chave:
             self._q("INSERT OR REPLACE INTO donos(tipo, chave, usuario_id, em) VALUES(?,?,?,?)", (tipo, chave, uid, agora()))

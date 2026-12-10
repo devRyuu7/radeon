@@ -54,7 +54,7 @@ class ServicoBase:
                 "avatar": self.avatar_url(u),
                 "roblox": ({"id": u["roblox_id"], "usuario": u["roblox_usuario"], "nome": u["roblox_nome"]}
                            if u["roblox_id"] else None),
-                "dono": str(u["usuario"]).strip().lower() == ADMIN_USUARIO,
+                "dono": str(u["usuario"]).strip().lower() == ADMIN_USUARIO, "verificado": self.verificado(u),
                 "desde": u["criado"][:10]}
 
     def privado(self, u):

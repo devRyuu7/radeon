@@ -458,6 +458,10 @@ class Servidor(unittest.TestCase):
         self.assertEqual(self.req("PATCH", "/api/v1/eu", {"blender_steam_min": 60, "steam_conta": "abc"}, token=b)[0], 400)
         self.assertEqual(self.req("PATCH", "/api/v1/eu", {"blender_steam_min": None}, token=a)[0], 200)
         self.assertEqual(self.req("PATCH", "/api/v1/eu", {"blender_steam_min": 60, "steam_conta": "123456"}, token=b)[0], 200)
+        # selo de verificado: quem e dono do nome tem; nome com letra de outro alfabeto imitando (copia) nao tem
+        self.assertTrue(self.req("GET", "/api/v1/usuarios/dono_b3d")[1]["verificado"])
+        self.assertEqual(self.req("PATCH", "/api/v1/eu", {"nome": "M\u0435stre do Blender"}, token=a)[0], 200)
+        self.assertFalse(self.req("GET", "/api/v1/usuarios/dono_a3d")[1]["verificado"])
 
     def test_21_admin_trocar_senha(self):
         admin = self.conta(rs.ADMIN_USUARIO)

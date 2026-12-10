@@ -158,7 +158,7 @@ class StatsMixin:
             if valor <= 0:
                 continue
             itens.append({"usuario": r["usuario"], "nome": r["nome"] or r["usuario"], "cor": r["cor"],
-                          "avatar": self.avatar_url(r), "dono": str(r["usuario"]).strip().lower() == ADMIN_USUARIO,
+                          "avatar": self.avatar_url(r), "dono": str(r["usuario"]).strip().lower() == ADMIN_USUARIO, "verificado": self.verificado(r),
                           "roblox": r["roblox_usuario"], "foco_seg": r["foco"] or 0, "entregas": r["entregas"] or 0,
                           "faturamento": fat, "faturamento_total": round(total, 2), "valor": valor, "_id": r["id"]})
         itens.sort(key=lambda x: (-x["valor"], x["nome"].lower()))
@@ -184,7 +184,7 @@ class StatsMixin:
             "SELECT u.id, u.usuario, u.nome, u.cor, u.foto IS NOT NULL tem_foto, u.foto_ver, u.roblox_id, "
             "u.roblox_usuario, c.rr, c.partidas FROM usuarios u JOIN competitivo c ON c.usuario_id=u.id WHERE c.partidas>0")
         itens = [{"usuario": r["usuario"], "nome": r["nome"] or r["usuario"], "cor": r["cor"], "avatar": self.avatar_url(r),
-                  "dono": str(r["usuario"]).strip().lower() == ADMIN_USUARIO,
+                  "dono": str(r["usuario"]).strip().lower() == ADMIN_USUARIO, "verificado": self.verificado(r),
                   "roblox": r["roblox_usuario"], "rr": r["rr"], "partidas": r["partidas"], "valor": r["rr"], "_id": r["id"]}
                  for r in rows]
         return self._ordenar(itens, "competitivo", limite, eu)
@@ -195,7 +195,7 @@ class StatsMixin:
             "SELECT u.id, u.usuario, u.nome, u.cor, u.foto IS NOT NULL tem_foto, u.foto_ver, u.roblox_id, "
             "u.roblox_usuario, st.blender_min FROM usuarios u JOIN steam st ON st.usuario_id=u.id WHERE st.blender_min>0")
         itens = [{"usuario": r["usuario"], "nome": r["nome"] or r["usuario"], "cor": r["cor"], "avatar": self.avatar_url(r),
-                  "dono": str(r["usuario"]).strip().lower() == ADMIN_USUARIO,
+                  "dono": str(r["usuario"]).strip().lower() == ADMIN_USUARIO, "verificado": self.verificado(r),
                   "roblox": r["roblox_usuario"], "blender_min": r["blender_min"], "valor": r["blender_min"], "_id": r["id"]}
                  for r in rows]
         return self._ordenar(itens, "blender", limite, eu)
