@@ -1,5 +1,5 @@
 // Aba ANALITICO: painel ao vivo (foco, ganho, procrastinacao), quanto voce rendeu e quanto falta, e cotacoes ao vivo
-// (dolar global, Wise, PayPal estimado, DevEx do Roblox e a taxa de 30% das vendas no jogo).
+// (dolar global, Wise, PayPal pela tabela oficial, DevEx do Roblox e a taxa de 30% das vendas no jogo).
 'use strict';
 
 (() => {
@@ -30,7 +30,7 @@
       <div class="an-cards">
         <div class="an-c"><small>Dólar global</small><b id="c-global">—</b><em id="c-global-sub">comercial</em></div>
         <div class="an-c wise"><small>Wise</small><b id="c-wise">—</b><em>quanto a Wise paga por US$ 1</em></div>
-        <div class="an-c paypal"><small>PayPal <i>estimado</i></small><b id="c-paypal">—</b><em id="c-paypal-sub">câmbio com o spread do PayPal</em></div>
+        <div class="an-c paypal"><small>PayPal</small><b id="c-paypal">—</b><em id="c-paypal-sub">tarifa oficial do PayPal sobre o câmbio</em></div>
         <div class="an-c devex"><small>Roblox DevEx</small><b id="c-devex">—</b><em id="c-devex-sub">por 1.000 Robux ganhos</em></div>
       </div>
       <div class="an-calc">
@@ -42,7 +42,7 @@
         <div class="an-seta">→</div>
         <div><small>Em reais</small><b id="an-r3" class="verde">—</b><em id="an-r3-sub">pela Wise</em></div>
       </div>
-      <p class="mudo peq-txt">Dólar global: AwesomeAPI · Wise: cotação pública da Wise · PayPal: estimativa (o PayPal converte ~4,5% abaixo do comercial) · DevEx: tabela oficial do Roblox. Atualiza a cada minuto com a aba aberta.</p>
+      <p class="mudo peq-txt">Dólar global: AwesomeAPI · Wise: cotação pública da Wise · PayPal: tabela oficial de tarifas do PayPal Brasil (3,50% ao receber em dólar convertido na hora; 4,50% ao converter saldo depois) aplicada no dólar ao vivo · DevEx: tabela oficial do Roblox. Atualiza a cada minuto com a aba aberta.</p>
     </div>`;
 
   // ---------------- painel ao vivo: guarda os ultimos 60 minutos na memoria (foco e procrastinacao por minuto)
@@ -191,7 +191,8 @@
     sub.className = v == null ? '' : v >= 0 ? 'sobe' : 'desce';
     R.$('#c-wise').textContent = brl(cot.wise, 4);
     R.$('#c-paypal').textContent = brl(cot.paypal, 4);
-    R.$('#c-paypal-sub').textContent = `~${Math.round(cot.paypalSpread * 1000) / 10}% abaixo do comercial`.replace('.', ',');
+    R.$('#c-paypal-sub').textContent = cot.paypalSaldo
+      ? `recebendo (tarifa 3,50%) · saldo convertido depois: ${brl(cot.paypalSaldo, 4)} (4,50%)` : 'tarifa oficial do PayPal sobre o câmbio';
     const taxa = cot.wise || cot.global;
     R.$('#c-devex').textContent = taxa ? R.fmtMoney(1000 * cot.devex * taxa) : usd(1000 * cot.devex);
     R.$('#c-devex-sub').textContent = `por 1.000 Robux · US$ ${(cot.devex * 1000).toFixed(2).replace('.', ',')} (EUA 18+: US$ ${(cot.devex18 * 1000).toFixed(2).replace('.', ',')})`;

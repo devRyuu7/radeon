@@ -5,7 +5,11 @@
 const DEVEX_USD = 0.0038;            // DevEx padrao por Robux ganho (create.roblox.com, desde 05/09/2025)
 const DEVEX_18_USD = 0.0054;         // faixa EUA 18+ (gasto qualificado; +42% sobre o padrao)
 const TAXA_ROBLOX = 0.30;            // o Roblox fica com 30% das vendas no jogo (passes, produtos): criador recebe 70%
-const PAYPAL_SPREAD = 0.045;         // PayPal converte abaixo do cambio comercial (~3,5% a 4,5%): estimativa
+// PayPal Brasil, tabela oficial de tarifas (paypal.com/br/digital-wallet/paypal-consumer-fees):
+// pagamento recebido em outra moeda e convertido na hora = 3,50% sobre o cambio; todas as outras conversoes
+// (ex.: converter depois um saldo em dolar) = 4,50%. O PayPal nao mostra a cotacao ao vivo sem login: aplica a tabela no dolar ao vivo.
+const PAYPAL_RECEBER = 0.035;
+const PAYPAL_OUTRAS = 0.045;
 
 let cache = null, quando = 0;
 
@@ -35,7 +39,8 @@ async function cotacoes(forcar = false) {
     em: Date.now(),
     global, globalVar: g ? Number(g.pctChange) || 0 : null, globalMax: g ? num(g.high) : null, globalMin: g ? num(g.low) : null,
     wise: w,
-    paypal: base ? Math.round(base * (1 - PAYPAL_SPREAD) * 10000) / 10000 : null, paypalSpread: PAYPAL_SPREAD,
+    paypal: base ? Math.round((base / (1 + PAYPAL_RECEBER)) * 10000) / 10000 : null, paypalSpread: PAYPAL_RECEBER,
+    paypalSaldo: base ? Math.round((base / (1 + PAYPAL_OUTRAS)) * 10000) / 10000 : null, paypalSaldoSpread: PAYPAL_OUTRAS,
     devex: DEVEX_USD, devex18: DEVEX_18_USD, taxaRoblox: TAXA_ROBLOX,
     falhou: !global && !w,
   };
