@@ -12,8 +12,8 @@
     { id: 'platina', nome: 'Platina', cor: '#21b5a8', clara: '#9ff5e9' },
     { id: 'diamante', nome: 'Diamante', cor: '#a86bff', clara: '#e3ccff' },
     { id: 'lendario', nome: 'Lendário', cor: '#2fd16a', clara: '#b8ffcf' },
-    { id: 'mitico', nome: 'Mítico', cor: '#ff3b55', clara: '#ffb3bf' },
-    { id: 'radeon', nome: 'RADEON', cor: '#ff6a1a', clara: '#ffe2a8' },
+    { id: 'mitico', nome: 'Carmesim', cor: '#ff3b55', clara: '#ffb3bf' },
+    { id: 'radeon', nome: 'Astral', cor: '#a98bff', clara: '#ffe7a8' },
   ];
   const RR_DIV = 100, TOPO = ELOS.length - 1, RR_TOPO = TOPO * 3 * RR_DIV;
   R.ELOS = ELOS;
@@ -80,22 +80,16 @@
       <circle cx="50" cy="50" r="27" fill="none" stroke="#fff" stroke-width="1" opacity=".35"/>`,
   ];
 
-  let nEmb = 0;
-  /** SVG do emblema. elo: indice (0-8) ou objeto de R.eloDe. tam em px. */
+  // Vertex: arte nova dos elos (renderer/elos/<id>.png, igual ao site), animada pelo CSS (.emblema)
+  ELOS.forEach((x) => { const im = new Image(); im.src = `elos/${x.id}.png`; });   // pre-carrega (sem piscar)
+  /** Emblema do elo (HTML). elo: indice (0-8) ou objeto de R.eloDe. tam em px. */
   R.emblema = (elo, tam = 48, div = null) => {
     const e = typeof elo === 'number' ? { indice: elo, ...ELOS[elo], div } : elo;
-    const id = `em${++nEmb}`;
-    const d = e.div == null ? '' : Array.from({ length: 3 }, (_, i) => {
-      const on = i < e.div;
-      return `<rect x="${37 + i * 9.5}" y="94" width="7" height="5" rx="1" fill="${on ? e.clara : '#ffffff'}" opacity="${on ? 1 : 0.15}"/>`;
-    }).join('');
-    const corpo = CORPO[e.indice]().replace(/url\(#([GLE])\)/g, `url(#${id}$1)`);
-    return `<svg class="emblema e-${e.id}" width="${tam}" height="${tam}" viewBox="0 -2 100 104" aria-label="${R.esc(R.nomeElo(e))}">
-      <defs>
-        <linearGradient id="${id}G" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${e.clara}"/><stop offset=".55" stop-color="${e.cor}"/><stop offset="1" stop-color="${e.cor}" stop-opacity=".75"/></linearGradient>
-        <linearGradient id="${id}L" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="${e.clara}"/></linearGradient>
-        <linearGradient id="${id}E" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${e.cor}"/><stop offset="1" stop-color="#14090a"/></linearGradient>
-      </defs>
-      <g style="filter:drop-shadow(0 0 ${e.indice >= 5 ? 5 : 2}px ${e.cor}88)">${corpo}</g>${d}</svg>`;
+    const src = `elos/${e.id}.png`;
+    const pips = e.div == null ? '' : `<span class="emb-div">${[0, 1, 2].map((i) =>
+      `<i style="background:${i < e.div ? e.clara : 'rgba(255,255,255,.15)'}"></i>`).join('')}</span>`;
+    return `<span class="emblema emb-t${e.indice}" style="--cor:${e.cor};--tam:${tam}px;--atraso:${(-e.indice * 0.37).toFixed(2)}s" role="img" aria-label="${R.esc(R.nomeElo(e))}">`
+      + `<span class="emb-arte"><img src="${src}" alt="" draggable="false" width="${tam}" height="${tam}" decoding="async">`
+      + `<i class="emb-brilho" style="-webkit-mask-image:url(${src})"></i></span>${pips}</span>`;
   };
 })();

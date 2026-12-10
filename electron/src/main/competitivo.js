@@ -23,8 +23,8 @@ const ELOS = [
   { id: 'platina', nome: 'Platina', cor: '#21b5a8', clara: '#9ff5e9' },
   { id: 'diamante', nome: 'Diamante', cor: '#a86bff', clara: '#e3ccff' },
   { id: 'lendario', nome: 'Lendário', cor: '#2fd16a', clara: '#b8ffcf' },
-  { id: 'mitico', nome: 'Mítico', cor: '#ff3b55', clara: '#ffb3bf' },
-  { id: 'radeon', nome: 'RADEON', cor: '#ff6a1a', clara: '#ffe2a8' },
+  { id: 'mitico', nome: 'Carmesim', cor: '#ff3b55', clara: '#ffb3bf' },
+  { id: 'radeon', nome: 'Astral', cor: '#a98bff', clara: '#ffe7a8' },
 ];
 const TOPO = ELOS.length - 1;
 const RR_TOPO = TOPO * 3 * RR_DIV;               // 2400 RR = chega no RADEON

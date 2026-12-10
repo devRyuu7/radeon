@@ -2,7 +2,7 @@
 'use strict';
 
 const { app, BrowserWindow, ipcMain, Tray, Menu, globalShortcut, powerMonitor, Notification, shell,
-  nativeImage } = require('electron');
+  nativeImage, screen } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const win = require('./win');
@@ -161,7 +161,9 @@ function pintarTopoJanela() {
 function criarJanela() {
   const pos = motor.cfg.janela_pos;
   janela = new BrowserWindow({
-    width: 1120, height: 820, minWidth: 940, minHeight: 700,
+    // Vertex: abre mais largo (cabe na tela)
+    width: Math.min(1400, screen.getPrimaryDisplay().workAreaSize.width - 40),
+    height: Math.min(840, screen.getPrimaryDisplay().workAreaSize.height - 40), minWidth: 940, minHeight: 700,
     x: pos ? pos[0] : undefined, y: pos ? pos[1] : undefined,
     backgroundColor: '#0c0c0e', show: false, icon: ICONE, title: 'Vertex Inc.',
     titleBarStyle: 'hidden',       // Vertex: cantos arredondados do Windows 11

@@ -49,6 +49,10 @@
     return R.fmtValor(v, moeda);
   }
 
+  // frase de cada elo (igual ao site)
+  const FRASE_ELO = ['Todo mundo começa aqui. Entrega a primeira e sai do chão.', 'Já tá pegando o ritmo das comissões.', 'Prazo em dia virou costume.',
+    'Foco alto e fila andando toda semana.', 'Entrega adiantada é rotina.', 'Pouca gente chega. Disciplina de verdade.',
+    'Elite da galera. Meta do dia batida sem falhar.', 'Quase lá. Só os brabos do mês.', 'O topo. Não tem divisão, só RR.'];
   // ---------------- rank competitivo: meu elo, barra de RR e ultimas "partidas"
   async function pintarMeuElo() {
     let r;
@@ -59,10 +63,13 @@
     const part = r.partidas.slice(0, 8).map((p) => `<div class="cp-part ${p.delta > 0 ? 'ganho' : p.delta < 0 ? 'perda' : ''}">
         <b>${p.delta > 0 ? '+' : ''}${p.delta}</b><span>${R.esc(p.titulo)}<small>${R.fmtData(p.quando.slice(0, 10))}${p.motivos.length ? ` · ${R.esc(p.motivos.join(' · '))}` : ''}</small></span></div>`).join('')
       || '<div class="mudo peq-txt">Entregue comissões e bata metas para ganhar RR.</div>';
-    R.$('#rk-eu').innerHTML = `<div class="cartao hud cp-meu" style="--ec:${e.cor};--el:${e.clara}"><i class="risco-acc"></i>
-      <div class="cp-emb">${R.emblema(e, 132)}</div>
-      <div class="cp-info"><span class="kick">Seu rank competitivo${pos ? ` · #${pos} no geral` : ''}</span>
+    const faixa = e.div ? `${e.indice * 300} – ${e.indice * 300 + 299} RR · 3 divisões` : '2400+ RR · sem divisão';
+    R.$('#rk-eu').innerHTML = `<div class="cartao cp-meu" style="--ec:${e.cor};--el:${e.clara}"><i class="cp-luz"></i>
+      <div class="cp-emb">${R.emblema(e, 140)}</div>
+      <div class="cp-info"><small class="cp-elo-n">Elo ${e.indice + 1} de 9${pos ? ` · #${pos} no geral` : ''}</small>
         <b class="cp-nome">${R.esc(R.nomeElo(e))}</b>
+        <span class="cp-faixa">${faixa}</span>
+        <p class="cp-frase">${FRASE_ELO[e.indice]}</p>
         <div class="cp-rr"><b>${e.div ? e.rrDiv : e.rrDiv.toLocaleString('pt-BR')}</b><span>${e.div ? '/ 100 RR' : 'RR acima do topo'}</span></div>
         <div class="cp-barra"><i style="width:${pct}%"></i></div>
         <span class="mudo peq-txt">${e.prox ? `faltam <b>${e.prox} RR</b> para ${R.esc(R.nomeElo(R.eloDe(r.rr + e.prox)))}` : 'você está no topo: agora é disputar o #1'} · ${r.total_partidas} partida${r.total_partidas === 1 ? '' : 's'}</span>
@@ -73,7 +80,7 @@
   function comoFunciona() {
     R.modal(`<h3>Rank competitivo</h3>
       <div class="cp-elos">${R.ELOS.map((x, i) => `<div>${R.emblema(i, 58, i === 8 ? null : 3)}<small>${x.nome}</small></div>`).join('')}</div>
-      <p class="mudo">Cada elo tem 3 divisões de 100 RR (o RADEON não tem teto: quem tem mais RR lidera). Cada comissão entregue é uma partida:</p>
+      <p class="mudo">Cada elo tem 3 divisões de 100 RR (o Astral não tem teto: quem tem mais RR lidera). Cada comissão entregue é uma partida:</p>
       <ul class="cp-regras">
         <li><b>Foco nela</b>: 12 RR + mais quanto mais horas (curva que cresce devagar).</li>
         <li><b>Prazo</b>: no dia +8, adiantado 2+ dias +10. <b>Atrasou = perde RR</b> (5 + 3 por dia de atraso).</li>
@@ -139,7 +146,7 @@
       const med = MEDALHA[x.pos];
       const ex = r.por === 'competitivo' ? R.eloDe(x.valor) : null;
       const sub = ex ? `<span style="color:${ex.clara}">${R.esc(R.nomeElo(ex))}</span> · ${x.partidas} partida${x.partidas === 1 ? '' : 's'}` : r.por === 'blender' ? 'no Blender pela Steam' : r.por === 'foco' ? `${x.entregas} entrega${x.entregas === 1 ? '' : 's'}` : `${R.fmtHm(x.foco_seg)} de foco`;
-      return `<div class="rk-linha ${eu ? 'eu' : ''} ${med ? 'podio' : ''}" data-u="${R.esc(x.usuario)}" style="--i:${i};--m:${med || 'var(--linha)'};--k:${Math.max(.02, x.valor / topo)}">
+      return `<div class="rk-linha ${eu ? 'eu' : ''} ${med ? 'podio' : ''} ${ex ? 'com-elo' : ''}" data-u="${R.esc(x.usuario)}" style="--i:${i};--m:${med || 'var(--linha)'};--k:${Math.max(.02, x.valor / topo)}">
         <span class="rk-n">${med ? `<svg viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z"/></svg>` : ''}<b>${x.pos}</b></span>
         ${ex ? `<span class="rk-emb">${R.emblema(ex, 40)}</span>` : ''}${R.avatarDe(x, 'mini')}
         <div class="rk-nome"><b>${R.esc(x.nome)}${eu ? ' <span class="chip acc">você</span>' : ''}</b><span>@${R.esc(x.usuario)} · ${sub}${x.roblox ? ` · roblox ${R.esc(x.roblox)}` : ''}</span></div>

@@ -1092,3 +1092,56 @@ input[type=text], input[type=number], input[type=password], input[type=date], se
 .titulo .cruz, .menu-marca .cruz { visibility: hidden; }
 .aj-linha { padding: 8px 0; }
 .aj-grade { gap: 12px; }
+
+/* ================= VERTEX: emblemas dos elos (arte + animacao, igual ao site) ================= */
+/* ---------- emblemas dos elos (arte + animacao) */
+.emblema { position: relative; display: inline-flex; flex-direction: column; align-items: center; width: var(--tam); flex: none; vertical-align: middle; }
+.emblema .emb-arte { position: relative; display: block; width: 100%; aspect-ratio: 1; animation: emb-flutua 3.6s ease-in-out infinite; animation-delay: var(--atraso); }
+.emblema img { position: relative; z-index: 1; display: block; width: 100%; height: 100%; object-fit: contain; user-select: none;
+  filter: drop-shadow(0 0 calc(var(--tam) * .06) color-mix(in srgb, var(--cor) 70%, transparent)); animation: emb-aura 3.6s ease-in-out infinite; animation-delay: var(--atraso); }
+.emblema .emb-brilho { position: absolute; inset: 0; z-index: 2; pointer-events: none; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center;
+  background: linear-gradient(110deg, transparent 38%, rgba(255,255,255,.85) 48%, rgba(255,255,255,.2) 54%, transparent 62%) no-repeat; background-size: 260% 100%;
+  mix-blend-mode: overlay; animation: emb-passa 4.2s ease-in-out infinite; animation-delay: var(--atraso); }
+/* raios de luz atras dos 3 ultimos */
+.emblema.emb-t6 .emb-arte::before, .emblema.emb-t7 .emb-arte::before, .emblema.emb-t8 .emb-arte::before {
+  content: ""; position: absolute; inset: -14%; border-radius: 50%; z-index: 0; opacity: .5;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--cor) 60%, transparent) 0deg 7deg, transparent 7deg 30deg);
+  -webkit-mask-image: radial-gradient(circle, #000 18%, transparent 68%); mask-image: radial-gradient(circle, #000 18%, transparent 68%);
+  animation: emb-gira 14s linear infinite; }
+.emblema.emb-t8 .emb-arte::before { opacity: .7; animation-duration: 9s; background: repeating-conic-gradient(from 0deg, rgba(255,231,168,.7) 0deg 5deg, transparent 5deg 22deg, color-mix(in srgb, var(--cor) 70%, transparent) 22deg 27deg, transparent 27deg 45deg); }
+/* faisca subindo nos 3 ultimos */
+.emblema.emb-t6 .emb-arte::after, .emblema.emb-t7 .emb-arte::after, .emblema.emb-t8 .emb-arte::after {
+  content: ""; position: absolute; left: 50%; bottom: 12%; z-index: 3; width: calc(var(--tam) * .05); height: calc(var(--tam) * .05); min-width: 2px; min-height: 2px; border-radius: 50%;
+  background: #fff; box-shadow: 0 0 6px 2px var(--cor), calc(var(--tam) * -.22) calc(var(--tam) * .1) 0 0 color-mix(in srgb, var(--cor) 80%, #fff), calc(var(--tam) * .25) calc(var(--tam) * .05) 0 0 #fff;
+  animation: emb-faisca 2.8s ease-out infinite; animation-delay: var(--atraso); opacity: 0; }
+.emb-div { display: flex; gap: calc(var(--tam) * .05); margin-top: calc(var(--tam) * .02); }
+.emb-div i { display: block; width: calc(var(--tam) * .14); height: max(2px, calc(var(--tam) * .05)); border-radius: 1px; }
+@keyframes emb-flutua { 50% { transform: translateY(calc(var(--tam) * -.045)) rotate(-1.2deg); } }
+@keyframes emb-aura { 50% { filter: drop-shadow(0 0 calc(var(--tam) * .09) color-mix(in srgb, var(--cor) 80%, transparent)); } }
+@keyframes emb-passa { 0%, 55% { background-position: 130% 0; } 85%, 100% { background-position: -30% 0; } }
+@keyframes emb-gira { to { transform: rotate(360deg); } }
+@keyframes emb-faisca { 0% { opacity: 0; transform: translate(-50%, 0) scale(.6); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, calc(var(--tam) * -.75)) scale(1.1); } }
+/* na fileira dos elos: tamanho responsivo e zoom ao passar o mouse */
+@media (prefers-reduced-motion: reduce) { .emblema *, .emblema *::before, .emblema *::after { animation: none !important; } }
+
+/* ================= VERTEX: ranking parecido com o site ================= */
+.rk-linha { border-radius: var(--r-p); padding: 8px 14px; gap: 12px; }
+.rk-linha.com-elo { grid-template-columns: 46px 44px 34px 1fr minmax(140px, 28%); }
+.rk-n { height: 36px; }
+.rk-emb .emblema { display: flex; }
+.rk-barra-v { border-radius: 99px; }
+.cp-meu { position: relative; overflow: hidden; grid-template-columns: 170px 1fr 1fr; padding: 16px 20px; background: #0e0e10; }
+.cp-luz { position: absolute; left: 24px; top: 50%; width: 170px; height: 170px; translate: 0 -50%; border-radius: 50%; filter: blur(40px);
+  background: var(--ec); opacity: .22; pointer-events: none; }
+.cp-emb { position: relative; animation: none; }
+.cp-info { position: relative; gap: 4px; }
+.cp-elo-n { font: 600 11px var(--f-tit); letter-spacing: 2px; text-transform: uppercase; color: var(--mudo); }
+.cp-nome { font-size: 38px; margin: 4px 0 4px; color: var(--ec); text-shadow: 0 0 24px color-mix(in srgb, var(--ec) 55%, transparent); }
+.cp-faixa { align-self: flex-start; font: 700 12px var(--f-num); color: var(--txt); background: rgba(255,255,255,.06); border: 1px solid var(--linha);
+  padding: 4px 9px; border-radius: 7px; }
+.cp-frase { margin: 6px 0 4px; color: var(--mudo); font-size: 13px; }
+.cp-rr b { font-size: 20px; }
+.cp-barra { height: 6px; border-radius: 99px; border: 0; }
+.cp-barra i { border-radius: 99px; }
+.cp-part { border-radius: 0 7px 7px 0; }
+.cp-elos .emblema { width: 100%; max-width: 58px; }

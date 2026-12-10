@@ -6,7 +6,7 @@
   const TIPOS = ['modelo', 'rig', 'textura', 'render', 'animação', 'cenário', 'personagem', 'outro'];
   const DICA_IA = 'Dica: você pode pedir para uma IA (ChatGPT, Claude…) montar essa planilha pra você: cole suas conversas com clientes ou suas anotações e peça para ela preencher nas colunas da planilha base. Depois é só importar.';
   pg.innerHTML = `
-    <div class="cab entra"><h1><small>01 · Trabalho</small>Fila</h1>
+    <div class="cab entra"><h1><small>01 · Trabalho</small>Comissões</h1>
       <div class="dir"><input type="text" class="busca" id="fl-busca" placeholder="buscar…" spellcheck="false">
       <button class="btn primario" id="fl-nova">+ Nova comissão</button></div></div>
     <div class="fl-importar entra" id="fl-importar">
