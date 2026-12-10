@@ -1457,3 +1457,86 @@ input[type=text], input[type=number], input[type=password], input[type=date], se
   background-image: repeating-linear-gradient(0deg, transparent 0 21px, color-mix(in srgb, var(--acc) 30%, transparent) 21px 22px); }
 .deco-papel b { position: absolute; display: block; width: 86px; height: 24px; top: -10px; left: 40%; transform: rotate(4deg);
   background: rgba(240, 220, 190, .22); clip-path: polygon(3% 0, 97% 6%, 100% 30%, 96% 55%, 100% 100%, 2% 94%, 5% 60%, 0 25%); }
+
+/* menu: o item escolhido vira uma tira de papel rasgado que entra rasgando (e solta um pedacinho) */
+.menu a { isolation: isolate; }
+.menu a.ativa { background: transparent; }
+.menu a.ativa::after { content: ""; position: absolute; inset: -1px -3px; z-index: -1; pointer-events: none; clip-path: polygon(0% 2%, 4% 5%, 8% 3%, 12% 5%, 16% 6%, 20% 1%, 24% 0%, 28% 8%, 32% 2%, 36% 2%, 40% 9%, 44% 4%, 48% 8%, 52% 4%, 56% 6%, 60% 1%, 64% 6%, 68% 8%, 72% 5%, 76% 7%, 80% 6%, 84% 1%, 88% 7%, 92% 5%, 96% 3%, 100% 0%, 95.7% 12%, 97.6% 25%, 96.4% 38%, 95.6% 50%, 96.4% 62%, 95.4% 75%, 98.0% 88%, 100% 92%, 96% 96%, 92% 91%, 88% 91%, 84% 99%, 80% 99%, 76% 98%, 72% 90%, 68% 96%, 64% 94%, 60% 97%, 56% 95%, 52% 96%, 48% 96%, 44% 94%, 40% 94%, 36% 91%, 32% 93%, 28% 91%, 24% 91%, 20% 90%, 16% 93%, 12% 98%, 8% 91%, 4% 90%, 0% 91%, 2.3% 88%, 2.9% 75%, 0.8% 62%, 3.3% 50%, 2.3% 38%, 1.1% 25%, 0.3% 12%);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--acc) 30%, #1c1c1f), color-mix(in srgb, var(--acc) 16%, #1a1a1d) 70%, color-mix(in srgb, var(--acc) 26%, #1c1c1f)),
+    #1c1c1f;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.05); -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 40' preserveAspectRatio='none'><polygon points='0,0 150,0 151.1,3.6 149.4,8.4 151.6,12.2 150.2,15.2 155.3,19.2 146.5,22.0 155.6,24.7 141.8,28.9 158.4,33.9 152.1,38.0 141.3,40.0 0,40' fill='black'/></svg>") 100% 0 / 300% 100% no-repeat; animation: papel-rasgando .55s cubic-bezier(.3,.7,.35,1) forwards; }
+.menu a.ativa::before { opacity: .5 !important; inset: 0 !important; z-index: -1; background:
+  repeating-linear-gradient(-8deg, transparent 0 3px, rgba(255,255,255,.035) 3px 4px); clip-path: polygon(0% 2%, 4% 5%, 8% 3%, 12% 5%, 16% 6%, 20% 1%, 24% 0%, 28% 8%, 32% 2%, 36% 2%, 40% 9%, 44% 4%, 48% 8%, 52% 4%, 56% 6%, 60% 1%, 64% 6%, 68% 8%, 72% 5%, 76% 7%, 80% 6%, 84% 1%, 88% 7%, 92% 5%, 96% 3%, 100% 0%, 95.7% 12%, 97.6% 25%, 96.4% 38%, 95.6% 50%, 96.4% 62%, 95.4% 75%, 98.0% 88%, 100% 92%, 96% 96%, 92% 91%, 88% 91%, 84% 99%, 80% 99%, 76% 98%, 72% 90%, 68% 96%, 64% 94%, 60% 97%, 56% 95%, 52% 96%, 48% 96%, 44% 94%, 40% 94%, 36% 91%, 32% 93%, 28% 91%, 24% 91%, 20% 90%, 16% 93%, 12% 98%, 8% 91%, 4% 90%, 0% 91%, 2.3% 88%, 2.9% 75%, 0.8% 62%, 3.3% 50%, 2.3% 38%, 1.1% 25%, 0.3% 12%); -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 40' preserveAspectRatio='none'><polygon points='0,0 150,0 151.1,3.6 149.4,8.4 151.6,12.2 150.2,15.2 155.3,19.2 146.5,22.0 155.6,24.7 141.8,28.9 158.4,33.9 152.1,38.0 141.3,40.0 0,40' fill='black'/></svg>") 100% 0 / 300% 100% no-repeat; animation: papel-rasgando .55s cubic-bezier(.3,.7,.35,1) forwards; }
+@keyframes papel-rasga {
+  0% { transform: scaleX(.05) rotate(-4deg); opacity: 0; filter: brightness(1.8); }
+  45% { opacity: 1; }
+  65% { transform: scaleX(1.05) rotate(1.2deg); filter: brightness(1.25); }
+  82% { transform: scaleX(.98) rotate(-.4deg); }
+  100% { transform: none; filter: none; } }
+.papel-voa { position: fixed; z-index: 96; width: 16px; height: 12px; pointer-events: none; clip-path: polygon(0 12%, 30% 0, 62% 18%, 100% 4%, 88% 52%, 100% 100%, 54% 84%, 18% 100%, 6% 60%);
+  background: color-mix(in srgb, var(--acc) 55%, #2a2a2e); animation: papel-voa .7s cubic-bezier(.2,.7,.4,1) forwards; }
+@keyframes papel-voa { 0% { transform: translate(0,0) rotate(0); opacity: 1; }
+  100% { transform: translate(var(--vx), var(--vy)) rotate(var(--vr)); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .menu a.ativa::after, .menu a.ativa::before, .papel-voa { animation: none; } }
+
+@keyframes papel-surge { from { opacity: 0; } to { opacity: 1; } }
+/* a "capa" de papel por cima do item: ao clicar ela e arrancada e dobra PRA TRAS (some para dentro da tela) */
+.papel-capa { position: fixed; z-index: 96; pointer-events: none; transform-origin: 0% 50%; backface-visibility: hidden;
+  background: linear-gradient(100deg, #3a3a3f, #2b2b30 60%, #35353a); box-shadow: 0 0 0 1px rgba(255,255,255,.06) inset;
+  animation: papel-tras .62s cubic-bezier(.55,.05,.3,1) forwards; }
+.papel-capa::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(-8deg, transparent 0 3px, rgba(255,255,255,.05) 3px 4px); }
+@keyframes papel-tras {
+  0% { transform: perspective(500px) rotateY(0) skewY(0); filter: brightness(1); opacity: 1; }
+  25% { transform: perspective(500px) rotateY(-28deg) skewY(-3deg); filter: brightness(1.15); }
+  100% { transform: perspective(500px) rotateY(-112deg) skewY(-8deg) translateZ(-30px); filter: brightness(.35); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .papel-capa { display: none; } }
+
+/* ---------------- botoes mais quadrados (pedido): cantos de 3-4 px */
+:root { --r-p: 4px; }
+.btn { border-radius: 3px; }
+.cm-barra { border-radius: 6px; } .cm-env, .cm-ic { border-radius: 4px; } .cm-sala { border-radius: 4px; } .cm-ic-sala { border-radius: 4px; }
+.cm-pop, .cm-sug { border-radius: 6px; }
+.campo[hidden] { display: none !important; }
+
+/* botao principal: pontinhos de luz e uma reticula leve por cima */
+.btn.primario { box-shadow: 0 0 0 1px color-mix(in srgb, var(--acc) 60%, #fff 0%), 0 6px 18px -6px color-mix(in srgb, var(--acc) 80%, transparent); }
+.btn.primario::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .28;
+  background-image: radial-gradient(circle, #fff .9px, transparent 1.3px); background-size: 5px 5px;
+  -webkit-mask: linear-gradient(100deg, transparent 40%, #000 100%); }
+
+/* janela de criar/configurar sala: grafite, luz e reticula */
+.modal .caixa:has(.fs-deco) { overflow: hidden; border-radius: 6px; }
+.fs-deco { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.modal .caixa:has(.fs-deco) > *:not(.fs-deco):not(.risco-acc) { position: relative; z-index: 1; }
+.fs-ht { position: absolute; right: -20px; top: -20px; width: 260px; height: 180px; opacity: .45;
+  background-image: radial-gradient(circle, var(--acc) 1.2px, transparent 1.8px); background-size: 8px 8px;
+  -webkit-mask: radial-gradient(ellipse at 100% 0%, #000, transparent 70%); }
+.luz { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px 2px var(--acc), 0 0 16px 4px color-mix(in srgb, var(--acc) 50%, transparent);
+  animation: fs-pisca 2.6s ease-in-out infinite; }
+.luz.l1 { right: 70px; top: 26px; } .luz.l2 { right: 150px; top: 60px; width: 3px; height: 3px; animation-delay: .8s; } .luz.l3 { left: 46%; bottom: 22px; width: 4px; height: 4px; animation-delay: 1.5s; }
+@keyframes fs-pisca { 50% { opacity: .25; transform: scale(.6); } }
+.fs-coroa { position: absolute; right: 26px; top: 18px; width: 46px; transform: rotate(14deg); fill: none; stroke: var(--acc); stroke-width: 3.6;
+  stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 5px var(--acc)); opacity: .8; }
+.fs-spray { position: absolute; left: 14px; bottom: 8px; width: 120px; fill: none; stroke: #f1f1f3; stroke-width: 5; stroke-linecap: round; opacity: .1; }
+.fs-spray .pg { stroke-width: 3; }
+.fs-tit small { display: block; margin-top: 3px; font: 400 12px var(--f-txt); letter-spacing: 0; text-transform: none; color: var(--apagado); }
+.fs-bts { display: flex; gap: 8px; align-items: center; }
+.fs-bts .dir { flex: 1; }
+
+/* a tira e rasgada da esquerda pra direita: a borda do rasgo corre pelo botao e o papel fica */
+@keyframes papel-rasgando { 0% { -webkit-mask-position: 100% 0; } 100% { -webkit-mask-position: 0% 0; } }
+
+/* coroa da janela: contorno neon com retícula (pontinhos) por dentro */
+.fs-coroa .fundo { fill: url(#ht-coroa); stroke: none; }
+.fs-coroa pattern circle { fill: var(--acc); }
+/* toda janela que abre (modal) com o mesmo visual: cantos quase retos, retícula, pontos de luz, coroa e spray */
+.modal .caixa { border-radius: 6px; overflow: hidden; }
+.modal .caixa > *:not(.fs-deco):not(.risco-acc) { position: relative; z-index: 1; }
+.modal .caixa input[type=text], .modal .caixa input[type=number], .modal .caixa input[type=password], .modal .caixa input:not([type]),
+.modal .caixa select, .modal .caixa textarea { border-radius: 4px; }
+.modal .caixa input:not([type]) { background: var(--card2); border: 1px solid var(--borda); color: var(--txt); padding: 8px 10px; outline: none; }
+.modal .caixa input:not([type]):focus { border-color: var(--acc); box-shadow: 0 0 0 3px var(--acc-fundo); }
+.segm button:first-child { border-radius: 3px 0 0 3px; } .segm button:last-child { border-radius: 0 3px 3px 0; }
+.deco .coroa path:first-child { fill: url(#ht-bg); }
+#ht-bg circle { fill: var(--acc); }
+.deco .coroa.c2 path:first-child { fill: none; }

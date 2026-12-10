@@ -2,6 +2,7 @@
 'use strict';
 
 (() => {
+  // papel rasgado: pedacinhos que voam da ponta direita quando a tira entra
   const ABAS = ['foco', 'fila', 'hoje', 'analise', 'hist', 'rank', 'amigos', 'comunidade', 'perfil', 'ajustes', 'admin'];
   const VIVO = {
     ativo: (e) => [`AO VIVO · ${e.verbo.toUpperCase()}`, 'ativo'],
@@ -32,7 +33,9 @@
     if (aba !== R.aba) R.som('clique');
     R.aba = aba;
     R.$$('.pagina').forEach((p) => p.classList.toggle('ativa', p.id === `pg-${aba}`));
-    R.$$('.menu a').forEach((a) => a.classList.toggle('ativa', a.dataset.aba === aba));
+    R.$$('.menu a').forEach((a) => {
+      a.classList.toggle('ativa', a.dataset.aba === aba);
+    });
     R.$$('.cat').forEach((c) => c.classList.toggle('ativa', !!c.querySelector(`[data-aba="${aba}"]`)));
     marcarMenu(true);
     R.$('#eu-admin').classList.toggle('on', aba === 'admin');

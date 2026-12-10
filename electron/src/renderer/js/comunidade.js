@@ -202,13 +202,14 @@
   function formSala(s) {
     const novo = !s;
     s = s || { nome: '', descricao: '', quem: 'todos', convidados: [], oculta: false };
-    const fechar = R.modal(`<h3>${novo ? 'Criar sala' : 'Configurar sala'}</h3>
-      <label class="campo">Nome<input id="fs-nome" maxlength="40" value="${R.esc(s.nome)}" placeholder="ex.: Blender BR, Render Lab"></label>
-      <label class="campo">Descrição<input id="fs-desc" maxlength="140" value="${R.esc(s.descricao)}" placeholder="do que a sala fala (opcional)"></label>
+    const fechar = R.modal(`
+      <h3 class="fs-tit">${novo ? 'Criar sala' : 'Configurar sala'}<small>${novo ? 'seu canto na Comunidade. Você manda nela.' : 'só você (o dono) vê isso'}</small></h3>
+      <label class="campo">Nome<input type="text" id="fs-nome" maxlength="40" value="${R.esc(s.nome)}" placeholder="ex.: Blender BR, Render Lab"></label>
+      <label class="campo">Descrição<input type="text" id="fs-desc" maxlength="140" value="${R.esc(s.descricao)}" placeholder="do que a sala fala (opcional)"></label>
       <div class="campo">Quem vê a sala<div class="segm" id="fs-quem">${['todos', 'amigos', 'convidados'].map((q) => `<button type="button" data-q="${q}" class="${s.quem === q ? 'on' : ''}">${{ todos: 'Todo mundo', amigos: 'Meus amigos', convidados: 'Só convidados' }[q]}</button>`).join('')}</div></div>
-      <label class="campo" id="fs-conv-l" ${s.quem === 'convidados' ? '' : 'hidden'}>Convidados (@ separados por vírgula)<input id="fs-conv" value="${R.esc((s.convidados || []).join(', '))}" placeholder="@fulano, @ciclano"></label>
+      <label class="campo" id="fs-conv-l" ${s.quem === 'convidados' ? '' : 'hidden'}>Convidados (@ separados por vírgula)<input type="text" id="fs-conv" value="${R.esc((s.convidados || []).join(', '))}" placeholder="@fulano, @ciclano"></label>
       ${novo ? '' : `<label class="aj-tog"><input type="checkbox" id="fs-oculta" ${s.oculta ? 'checked' : ''}> <span>Ocultar a sala (só você vê; dá pra mostrar de novo depois)</span></label>`}
-      <div class="botoes mt">${novo ? '' : '<button class="btn perigo" id="fs-apagar">Apagar sala</button>'}<span class="dir"></span>
+      <div class="botoes mt fs-bts">${novo ? '' : '<button class="btn perigo" id="fs-apagar">Apagar sala</button>'}<span class="dir"></span>
         <button class="btn" id="fs-cancelar">Cancelar</button><button class="btn primario" id="fs-salvar">${novo ? 'Criar' : 'Salvar'}</button></div>`, (cx, f) => {
       let quem = s.quem;
       cx.querySelector('#fs-quem').addEventListener('click', (e) => {

@@ -122,7 +122,7 @@ R.prepararImagem = async (arquivo, { lado = 1024, bytes = 1024 * 1024, ladoMax =
 // ---------------- modal
 R.modal = (html, aoMontar) => {
   const m = R.$('#modal');
-  m.innerHTML = `<div class="caixa cartao hud"><i class="risco-acc"></i>${html}</div>`;
+  m.innerHTML = `<div class="caixa cartao hud"><i class="risco-acc"></i><div class="fs-deco" aria-hidden="true"><i class="fs-ht"></i><i class="luz l1"></i><i class="luz l2"></i><i class="luz l3"></i><svg class="fs-coroa" viewBox="-4 -4 72 64"><defs><pattern id="ht-coroa" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="1.1"/></pattern></defs><path class="fundo" d="M6 44 L4 14 L18 30 L30 6 L42 28 L58 12 L54 44 Z"/><path d="M6 44 L4 14 L18 30 L30 6 L42 28 L58 12 L54 44 Z"/><path d="M8 52 L54 51"/></svg><svg class="fs-spray" viewBox="0 0 120 60"><path d="M6 40 C30 10 50 50 74 22 C88 8 100 30 114 16"/><path class="pg" d="M40 34 L40 56 M74 22 L74 44"/></svg></div>${html}</div>`;
   m.classList.remove('escondido');
   const fechar = () => { m.classList.add('escondido'); m.innerHTML = ''; document.removeEventListener('keydown', esc); };
   const esc = (e) => { if (e.key === 'Escape') fechar(); };
