@@ -1308,8 +1308,9 @@ input[type=text], input[type=number], input[type=password], input[type=date], se
 .selo-ok svg path.v { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------------- aba Comunidade */
-.cm-corpo { display: grid; grid-template-columns: 250px 1fr; gap: 14px; height: calc(100vh - 190px); min-height: 420px; }
-.cm-salas { overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.cm-corpo { display: grid; grid-template-columns: 250px 1fr; transition: grid-template-columns .32s var(--ease); gap: 14px; height: calc(100vh - 190px); min-height: 420px; }
+.cm-lado { position: relative; padding: 0; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.cm-salas { flex: 1; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 4px; padding: 18px 14px 14px; }
 .cm-sala { display: flex; gap: 10px; align-items: center; text-align: left; padding: 9px 10px; border-radius: 10px; border: 1px solid transparent;
   background: transparent; color: var(--txt); cursor: pointer; transition: background .15s, border-color .15s; }
 .cm-sala:hover { background: rgba(255, 255, 255, .04); }
@@ -1441,9 +1442,11 @@ input[type=text], input[type=number], input[type=password], input[type=date], se
 .marca::after { content: ""; position: absolute; left: 30px; top: -5px; width: 16px; height: 13px; transform: rotate(-16deg);
   background: var(--acc); filter: drop-shadow(0 0 4px var(--acc));
   -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 72 64'><path d='M6 44 L4 14 L18 30 L30 6 L42 28 L58 12 L54 44 Z' fill='black'/></svg>") center / contain no-repeat; }
-.menu::after { content: ""; position: absolute; left: -20px; bottom: 60px; width: 200px; height: 160px; pointer-events: none; opacity: .25;
-  background-image: radial-gradient(circle, var(--acc) 1.2px, transparent 1.8px); background-size: 8px 8px;
-  -webkit-mask: radial-gradient(ellipse at 0% 100%, #000 0%, transparent 70%); }
+/* retícula do menu: fica no FUNDO (atrás dos botões e do perfil), sumindo pra cima */
+.menu { background:
+  radial-gradient(ellipse 120% 70% at 0% 72%, transparent 0%, var(--bg) 62%) 0 0 / 100% 100% no-repeat,
+  radial-gradient(circle, color-mix(in srgb, var(--acc) 30%, transparent) 1.1px, transparent 1.6px) 0 0 / 8px 8px,
+  linear-gradient(180deg, var(--menu-bg), var(--bg)); }
 
 /* papel rasgado: faixa no topo do painel e um pedaco colado com fita no fundo */
 .deco-rasgo { position: absolute; left: 0; right: 0; top: 0; height: 120px; display: block;
@@ -1540,3 +1543,16 @@ input[type=text], input[type=number], input[type=password], input[type=date], se
 .deco .coroa path:first-child { fill: url(#ht-bg); }
 #ht-bg circle { fill: var(--acc); }
 .deco .coroa.c2 path:first-child { fill: none; }
+
+/* setinha de recolher as salas */
+.cm-seta { position: absolute; right: 8px; top: 10px; z-index: 2; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 3px;
+  border: 1px solid var(--borda); background: var(--card2); color: var(--mudo); cursor: pointer; transition: color .2s, border-color .2s; }
+.cm-seta:hover { color: var(--acc); border-color: var(--acc); }
+.cm-seta svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .32s var(--ease); }
+.cm-corpo.recolhida { grid-template-columns: 58px 1fr; }
+.cm-corpo.recolhida .cm-seta { right: 50%; transform: translateX(50%); }
+.cm-corpo.recolhida .cm-seta svg { transform: rotate(180deg); }
+.cm-corpo.recolhida .cm-salas { padding: 44px 8px 10px; align-items: center; }
+.cm-corpo.recolhida .cm-salas .kick, .cm-corpo.recolhida .cm-salas p, .cm-corpo.recolhida .cm-sala > span { display: none; }
+.cm-corpo.recolhida .cm-sala { padding: 6px; justify-content: center; }
+.cm-corpo.recolhida .cm-sala .cm-ping { left: 22px; } .cm-corpo.recolhida .cm-sala .cm-ponto { left: 26px; }

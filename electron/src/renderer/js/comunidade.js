@@ -11,8 +11,9 @@
   pg.innerHTML = `
     <div class="cab entra"><h1><small>02 · Social</small>Comunidade</h1>
       <div class="dir"><button class="btn primario" id="cm-nova">+ Criar sala</button></div></div>
-    <div class="cm-corpo entra">
-      <aside class="cartao cm-salas" id="cm-salas"></aside>
+    <div class="cm-corpo entra${localStorage.getItem('cm-recolhida') === '1' ? ' recolhida' : ''}" id="cm-corpo">
+      <aside class="cartao cm-lado"><button class="cm-seta" id="cm-seta" title="Recolher as salas"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="cm-salas" id="cm-salas"></div></aside>
       <section class="cartao cm-chat">
         <header class="cm-topo"><div><b id="cm-nome">—</b><small id="cm-desc"></small></div>
           <button class="btn peq" id="cm-cfg" style="display:none">Configurar sala</button></header>
@@ -37,13 +38,24 @@
   // ---------------------------------------------------------------- lista de salas
   function pintarSalas() {
     const fixas = st.salas.filter((s) => s.fixa), galera = st.salas.filter((s) => !s.fixa);
-    const item = (s) => `<button class="cm-sala${s.id === st.sala ? ' on' : ''}" data-s="${R.esc(s.id)}">
+    const item = (s) => `<button class="cm-sala${s.id === st.sala ? ' on' : ''}" data-s="${R.esc(s.id)}" title="${R.esc(s.nome)}">
         <i class="cm-ic-sala">${s.id === 'geral' ? '#' : s.id === 'anuncios' ? '📣' : s.oculta ? '🙈' : s.quem === 'todos' ? '#' : '🔒'}</i>
         ${s.id !== st.sala && s.mencoes ? `<em class="cm-ping" title="${s.mencoes} ${s.mencoes > 1 ? 'mensagens marcando' : 'mensagem marcando'} você">?</em>` : s.id !== st.sala && s.nao_lida ? '<em class="cm-ponto" title="Mensagem nova"></em>' : ''}
         <span><b>${R.esc(s.nome)}</b><small>${s.fixa ? R.esc(s.descricao) : `de @${R.esc(s.dono)} · ${s.oculta ? 'oculta' : quemTxt[s.quem]}`}</small></span></button>`;
     R.$('#cm-salas').innerHTML = `<div class="kick">Do Vertex</div>${fixas.map(item).join('')}
       <div class="kick mt">Salas da galera</div>${galera.map(item).join('') || '<p class="mudo peq-txt">Ninguém criou sala ainda. Crie a primeira!</p>'}`;
   }
+  // setinha: recolhe as salas numa faixa so com os icones (o chat ganha espaco); lembra a escolha
+  function pintarSeta() {
+    const rec = R.$('#cm-corpo').classList.contains('recolhida');
+    R.$('#cm-seta').title = rec ? 'Mostrar as salas' : 'Recolher as salas (mais espaço pro chat)';
+  }
+  R.$('#cm-seta').addEventListener('click', () => {
+    const rec = R.$('#cm-corpo').classList.toggle('recolhida');
+    localStorage.setItem('cm-recolhida', rec ? '1' : '0');
+    pintarSeta();
+  });
+  pintarSeta();
   R.$('#cm-salas').addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (b) abrirSala(b.dataset.s); });
 
   async function carregarSalas() {
