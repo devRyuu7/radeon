@@ -185,7 +185,7 @@ class Voz {
     const chave = String(this.cfg.fish_key || '').trim();
     if (chave) return fishTts(texto, chave, vid, this.cfg.fish_modelo);
     const fn = this.io.servidor();
-    if (!fn) throw new Error('entre na sua conta do RADEON para usar a voz realista');
+    if (!fn) throw new Error('entre na sua conta do Vertex para usar a voz realista');
     return fn(texto.slice(0, 400), vid);
   }
   async tocar(texto, gen) {

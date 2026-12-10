@@ -63,7 +63,7 @@ function criarAcoes(ctx) {
     reiniciar: () => { app.relaunch(); ctx.sair(); },
     copiar: (t) => { clipboard.writeText(String(t || '')); return true; },
     abrirDoc: (nome) => { if (['LEIA-ME.md', 'N8N.md'].includes(nome)) return shell.openPath(path.join(ctx.DOCS, nome)); return ''; },
-    testarPopup: () => { ctx.mini.popup('Pop-up do RADEON funcionando', 'É assim que os avisos aparecem no canto da tela.', 'info', { seg: 8 }); return true; },
+    testarPopup: () => { ctx.mini.popup('Pop-up do Vertex funcionando', 'É assim que os avisos aparecem no canto da tela.', 'info', { seg: 8 }); return true; },
     escolherImagem: async () => {
       const r = await dialog.showOpenDialog(ctx.janela, { properties: ['openFile'], filters: [{ name: 'Imagens', extensions: ['png', 'jpg', 'jpeg', 'jfif', 'webp', 'gif', 'bmp', 'avif', 'svg', 'ico', 'apng'] }, { name: 'Todos os arquivos', extensions: ['*'] }] });
       if (r.canceled) return '';
@@ -100,13 +100,13 @@ function criarAcoes(ctx) {
       if (!core.validWebhook(url)) throw new Error('Configure o webhook do Discord em AJUSTES.');
       const m = ctx.motor.metas;
       const s = core.resumoHistorico(ctx.motor.store, ctx.motor.cfg.taxas_brl);
-      return core.sendWebhook(url, '📊 Resumo — RADEON', [['Hoje', `${core.fmtHm(ctx.motor.store.dia().total)} / meta ${core.fmtHm(m.meta)}`],
+      return core.sendWebhook(url, '📊 Resumo — Vertex', [['Hoje', `${core.fmtHm(ctx.motor.store.dia().total)} / meta ${core.fmtHm(m.meta)}`],
         ['Sequência', `${ctx.motor.streak} dias`], ['Na fila', String(ctx.motor.store.fila().length)], ['Atual', core.labelOf(ctx.motor.store.atual(), 60)],
         ['Entregues', String(s.qtd)], ['R$/hora médio', s.rph ? core.fmtMoney(s.rph) : '—']]);
     },
     discordInfo: () => {
       const cid = String(ctx.motor.cfg.discord_app_id || ctx.ATT.discord_app_id || '');
-      if (!/^\d+$/.test(cid)) return { txt: 'falta o Application ID do app RADEON no Discord', cor: 'laranja' };
+      if (!/^\d+$/.test(cid)) return { txt: 'falta o Application ID do app Vertex no Discord', cor: 'laranja' };
       if (!ctx.motor.cfg.discord_presence) return { txt: 'desligado', cor: '' };
       if (!ctx.discord) return { txt: 'ligando…', cor: '' };
       const i = ctx.discord.info();
@@ -174,7 +174,7 @@ function criarAcoes(ctx) {
     // importar servicos de uma planilha (CSV): base -> previa -> importar so as linhas validas escolhidas
     planilhaBase: async () => {
       const r = await dialog.showSaveDialog(ctx.janela, { title: 'Salvar planilha base',
-        defaultPath: path.join(app.getPath('documents'), 'RADEON-servicos.csv'),
+        defaultPath: path.join(app.getPath('documents'), 'Vertex-servicos.csv'),
         filters: [{ name: 'Planilha CSV', extensions: ['csv'] }] });
       if (r.canceled || !r.filePath) return '';
       fs.writeFileSync(r.filePath, importar.planilhaBase(), 'utf-8');
@@ -226,9 +226,9 @@ function criarAcoes(ctx) {
     abrirPasta: (p) => shell.openPath(p || ctx.motor.pasta),
     abrirLink: (u) => { if (/^https?:\/\//.test(u)) shell.openExternal(u); },
     testarWebhook: () => core.validWebhook(ctx.motor.cfg.webhook_url)
-      ? core.sendWebhook(ctx.motor.cfg.webhook_url, '🔔 Teste do RADEON', [['Status', 'funcionando']]) : 'webhook inválido',
+      ? core.sendWebhook(ctx.motor.cfg.webhook_url, '🔔 Teste do Vertex', [['Status', 'funcionando']]) : 'webhook inválido',
     testarN8n: () => core.validN8n(ctx.motor.cfg.n8n_url)
-      ? core.sendN8n(ctx.motor.cfg.n8n_url, 'teste', { msg: 'teste do RADEON' }, ctx.motor.cfg.n8n_segredo) : 'URL inválida',
+      ? core.sendN8n(ctx.motor.cfg.n8n_url, 'teste', { msg: 'teste do Vertex' }, ctx.motor.cfg.n8n_segredo) : 'URL inválida',
     sair: () => ctx.sair(),
   };
 }

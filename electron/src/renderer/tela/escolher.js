@@ -17,7 +17,7 @@
     const tit = $('#esc-tit');
     tit.textContent = '';
     tit.append(el('em', '', `@${info.de}`), ' quer ver sua tela');
-    document.title = `@${info.de} quer ver sua tela — RADEON`;
+    document.title = `@${info.de} quer ver sua tela — Vertex`;
     $('#esc-tempo').style.animationDuration = `${info.seg || 30}s`;
     const lista = $('#esc-lista');
     const ms = Array.isArray(info.monitores) ? info.monitores : [];

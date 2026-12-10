@@ -37,7 +37,7 @@
     card.dataset.anim = p.anim;
     const av = el('div', 'dm-av', inicial(d.nome));
     av.style.setProperty('--h', matiz(d.nome));
-    const radeon = d.origem === 'radeon';             // de onde veio: Discord (DM) ou RADEON (chat da tela ao vivo)
+    const radeon = d.origem === 'radeon';             // de onde veio: Discord (DM) ou Vertex (chat da tela ao vivo)
     if (radeon) card.classList.add('origem-radeon');
     if (/^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(String(d.foto || ''))) {   // foto da pessoa
       const img = el('img', 'dm-foto');
@@ -57,7 +57,7 @@
     }
     const cx = el('div', 'dm-cx');
     const topo = el('div', 'dm-topo');
-    const rot = radeon ? `RADEON · ${d.rotulo || 'CHAT AO VIVO'}` : (p.teste ? 'TESTE · DISCORD · DM' : 'DISCORD · DM');
+    const rot = radeon ? `VERTEX · ${d.rotulo || 'CHAT AO VIVO'}` : (p.teste ? 'TESTE · DISCORD · DM' : 'DISCORD · DM');
     topo.append(el('span', 'dm-rot', rot), el('span', 'dm-agora', 'agora'));
     cx.append(topo, el('div', 'dm-nome', d.nome), el('div', 'dm-txt', d.texto));
     const tempo = el('i', 'dm-tempo');

@@ -21,12 +21,12 @@
   g.id = 'conversa';
   g.className = 'conversa';
   g.innerHTML = `<div class="cv-topo"><span class="cv-onda" id="cv-onda"><i></i><i></i><i></i><i></i></span>
-      <div><span class="kick">Conversar</span><b>RADEON</b></div>
+      <div><span class="kick">Conversar</span><b>Vertex</b></div>
       <button class="btn peq" id="cv-calar" title="Calar">🔇</button><button class="btn peq" id="cv-fechar">✕</button></div>
     <div class="cv-msgs" id="cv-msgs"></div>
     <div class="cv-sug" id="cv-sug">${['Como tá meu dia?', 'O que eu faço agora?', 'Algum prazo perto?', 'E o ranking?', 'Me dá uma dica']
       .map((t) => `<button>${t}</button>`).join('')}</div>
-    <div class="cv-envio"><input type="text" id="cv-txt" placeholder="Fala com o RADEON…" maxlength="500"><button class="btn primario" id="cv-ok">➤</button></div>`;
+    <div class="cv-envio"><input type="text" id="cv-txt" placeholder="Fala com o Vertex…" maxlength="500"><button class="btn primario" id="cv-ok">➤</button></div>`;
   document.body.appendChild(g);
   const msgs = R.$('#cv-msgs');
 

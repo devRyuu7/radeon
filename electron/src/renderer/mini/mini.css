@@ -1,7 +1,7 @@
 /* Janelinhas sempre no topo: overlay (mini timer) e pop-ups do canto. Mesmo visual techno do painel. */
 :root {
   --bg: #0c0c0e; --card: #18181a; --card2: #202023; --linha: #34343a; --borda: #2a2a2f; --txt: #dcdcdc; --mudo: #8c8c92;
-  --apagado: #5a5a62; --acc: #ff1f3d; --acc-claro: #ff5a6e; --verde: #22dd55; --laranja: #ff9f1a; --ouro: #ffcc33;
+  --apagado: #5a5a62; --acc: #ff7a1a; --acc-claro: #ffa860; --verde: #22dd55; --laranja: #ff9f1a; --ouro: #ffcc33;
   --f-tit: "Bahnschrift", "Segoe UI", sans-serif; --f-txt: "Segoe UI Variable Text", "Segoe UI", sans-serif;
   --ease: cubic-bezier(.2, .8, .2, 1);
 }

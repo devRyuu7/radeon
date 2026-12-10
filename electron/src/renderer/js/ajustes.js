@@ -7,7 +7,7 @@
   const MODOS = [['perguntar', 'Perguntar'], ['auto', 'Concluir sozinho'], ['ignorar', 'Ignorar']];
   const POS_DM = [['auto', 'Automático (lado oposto ao overlay)'], ['esq-topo', 'Esquerda · topo'], ['esq-meio', 'Esquerda · meio'],
     ['esq-baixo', 'Esquerda · embaixo'], ['dir-topo', 'Direita · topo'], ['dir-meio', 'Direita · meio'], ['dir-baixo', 'Direita · embaixo']];
-  const CORES = ['#ff1f3d', '#ff4417', '#ff7a1a', '#e91e8c', '#7c4dff', '#2979ff', '#00b8d4', '#00c26e', '#ffcc33', '#c3c3c3'];
+  const CORES = ['#ff7a1a', '#ff4417', '#ff1f3d', '#e91e8c', '#7c4dff', '#2979ff', '#00b8d4', '#00c26e', '#ffcc33', '#c3c3c3'];
 
   const linha = (titulo, sub, controle) => `<div class="aj-linha"><div class="txt"><b>${titulo}</b>${sub ? `<small>${sub}</small>` : ''}</div>${controle}</div>`;
   const tog = (k) => `<div class="toggle" data-tog="${k}"></div>`;
@@ -51,7 +51,7 @@
         ${linha('Webhook do Discord', 'manda um resumo a cada entrega', '<input type="text" class="largo" data-txt="webhook_url" placeholder="https://discord.com/api/webhooks/…" style="width:220px">')}
         ${linha('Avisar no Discord ao entregar', '', tog('discord_ao_concluir'))}
         ${linha('Testar webhook', '<span id="aj-wh"></span>', '<button class="btn peq" id="aj-wh-bt">Testar</button>')}
-        ${linha('Status no perfil do Discord', '“Jogando RADEON · Pintando no Substance”', tog('discord_presence'))}
+        ${linha('Status no perfil do Discord', '“Jogando Vertex · Pintando no Substance”', tog('discord_presence'))}
         ${linha('Mostrar quando procrastinar', 'todo mundo vê “Procrastinando 👀” kk', tog('discord_procrastinacao'))}
         ${linha('Mostrar o nome do projeto', 'nome do arquivo .blend e triângulos', tog('discord_mostrar_projeto'))}
         <div class="aj-status" id="aj-drpc"></div>
@@ -61,19 +61,19 @@
         ${linha('Mostrar DMs do Discord enquanto trabalho', 'só quando o timer está contando · só DM de pessoa (servidor e grupo não) · só leitura', tog('dm_ativo'))}
         ${linha('Onde aparece', 'clique no quadrado da telinha onde a notificação vai aparecer',
     `<div class="dm-mapa-caixa"><div class="dm-mapa" id="aj-dm-pos">${POS_DM.filter(([v]) => v !== 'auto').map(([v, t]) => `<button type="button" class="dm-slot ${v}" data-v="${v}" title="${t}"></button>`).join('')}<i class="dm-barra"></i></div>
-    <button type="button" class="btn peq dm-auto" data-v="auto" title="Fica no lado contrário ao overlay do RADEON">Automático</button></div>`)}
+    <button type="button" class="btn peq dm-auto" data-v="auto" title="Fica no lado contrário ao overlay do Vertex">Automático</button></div>`)}
         ${linha('Animação', '', segm('dm_animacao', [['deslizar', 'Deslizar'], ['aparecer', 'Aparecer'], ['pular', 'Pular'], ['nenhuma', 'Nenhuma']]))}
         ${linha('Tempo na tela (s)', 'de 2 a 30', '<input type="number" id="aj-dm-dur" min="2" max="30" step="1">')}
         <div class="aj-status" id="aj-dm-st"></div>
         <div class="aj-bts"><button class="btn peq" id="aj-dm-teste">Testar</button></div>
         <p class="mudo peq-txt">Lê as notificações que o próprio Discord mostra no Windows (sem token, sem login). As notificações do Discord precisam estar ativadas no Windows.</p>
       </div>
-      <div class="cartao entra"><div class="kick">Voz do RADEON</div>
+      <div class="cartao entra"><div class="kick">Voz do Vertex</div>
         ${linha('Falar comigo', 'boas-vindas, entregas, elogios, perguntas…', '<div class="toggle" id="aj-voz-on"></div>')}
         ${linha('Voz', 'automática = pelo nome da sua conta', '<select id="aj-voz-id" style="width:200px"></select>')}
-        ${linha('Personalidade', 'o jeito que o RADEON fala com você', '<div class="segm" id="aj-pers"><button data-v="gentil">🌸 Gentil</button><button data-v="agil">⚡ Ágil</button><button data-v="resenha">🔥 Resenha</button></div>')}
+        ${linha('Personalidade', 'o jeito que o Vertex fala com você', '<div class="segm" id="aj-pers"><button data-v="gentil">🌸 Gentil</button><button data-v="agil">⚡ Ágil</button><button data-v="resenha">🔥 Resenha</button></div>')}
         ${linha('Quanto ela fala', 'falas espontâneas', '<div class="segm" id="aj-voz-freq"><button data-v="pouco">Pouco</button><button data-v="normal">Normal</button><button data-v="bastante">Bastante</button></div>')}
-        <p class="mudo peq-txt">Voz realista (Fish Audio) já vem no RADEON: funciona com a sua conta, sem chave. Sem internet ela usa a voz do Windows.</p>
+        <p class="mudo peq-txt">Voz realista (Fish Audio) já vem no Vertex: funciona com a sua conta, sem chave. Sem internet ela usa a voz do Windows.</p>
         ${linha('Usar IA na conversa', 'sem IA ele responde com os seus dados (grátis)', '<div class="toggle" id="aj-ia-on"></div>')}
         <div class="aj-bts"><button class="btn peq primario" id="aj-voz-busca">🔎 Procurar voz</button><button class="btn peq" id="aj-voz-teste">▶ Testar voz</button>
           <button class="btn peq" id="aj-conversar">◉ Conversar</button><button class="btn peq" id="aj-calar">🔇 Calar</button></div>
@@ -112,7 +112,7 @@
       set('dias_trabalho', [...atual].sort());
     };
   });
-  R.$$('#aj-cores button').forEach((b) => { b.onclick = () => set('tema_cor', b.dataset.c === '#ff1f3d' ? '' : b.dataset.c); });
+  R.$$('#aj-cores button').forEach((b) => { b.onclick = () => set('tema_cor', b.dataset.c === '#ff7a1a' ? '' : b.dataset.c); });
   // qualquer cor: mostra ao vivo enquanto arrasta e salva quando solta
   const livre = R.$('#aj-cor-livre input');
   livre.oninput = () => R.aplicarTema(livre.value);
@@ -178,14 +178,14 @@
   }
   R.$('#aj-addon').onclick = () => R.acao('instalarAddon').then((m) => { R.aviso('Add-on', m, 'ok', [], 10); pintarAddon(); }).catch((e) => { R.erro(e); pintarAddon(); });
   R.$('#aj-addon-rm').onclick = async () => {
-    if (!(await R.confirmar('Remover do Blender', 'Tirar o add-on do RADEON do Blender?', 'Remover'))) return;
+    if (!(await R.confirmar('Remover do Blender', 'Tirar o add-on do Vertex do Blender?', 'Remover'))) return;
     const vs = await R.acao('removerAddon');
     R.aviso('Add-on', vs.length ? `Removido (${vs.join(', ')}). Feche e abra o Blender.` : 'O add-on não estava instalado.');
     pintarAddon();
   };
   async function pintarVersao() {
     const v = await R.acao('versaoApp');
-    st('#aj-att-st', `RADEON ${v.versao}${v.sha ? ` · ${v.sha.slice(0, 7)}` : ''}${v.empacotado ? '' : ' · rodando do código'} · atualiza sozinho toda vez que abre`);
+    st('#aj-att-st', `Vertex ${v.versao}${v.sha ? ` · ${v.sha.slice(0, 7)}` : ''}${v.empacotado ? '' : ' · rodando do código'} · atualiza sozinho toda vez que abre`);
   }
   async function pintarDiscord() { const d = await R.acao('discordInfo'); st('#aj-drpc', `● ${d.txt}`, d.cor); }
   const abrirAjustes = () => { pintarVoz(); pintarAddon(); pintarVersao(); pintarDiscord(); pintarDm(); };
@@ -199,8 +199,8 @@
     R.$$('[data-txt]', pg).forEach((i) => { if (document.activeElement !== i) i.value = cfg[i.dataset.txt] || ''; });
     R.$$('[data-seg]', pg).forEach((s) => R.$$('button', s).forEach((b) => b.classList.toggle('on', cfg[s.dataset.seg] === b.dataset.v)));
     R.$$('#aj-dias button').forEach((b) => b.classList.toggle('on', (cfg.dias_trabalho || []).includes(Number(b.dataset.d))));
-    R.$$('#aj-cores button').forEach((b) => b.classList.toggle('on', (cfg.tema_cor || '#ff1f3d') === b.dataset.c));
-    const corAtual = (cfg.tema_cor || '#ff1f3d').toLowerCase();
+    R.$$('#aj-cores button').forEach((b) => b.classList.toggle('on', (cfg.tema_cor || '#ff7a1a') === b.dataset.c));
+    const corAtual = (cfg.tema_cor || '#ff7a1a').toLowerCase();
     const ehLivre = !CORES.includes(corAtual);
     R.$('#aj-cor-livre').classList.toggle('on', ehLivre);
     R.$('#aj-cor-livre').style.setProperty('--c', ehLivre ? corAtual : 'transparent');
@@ -324,7 +324,7 @@
 
   // cor de destaque no app inteiro
   R.aplicarTema = (cor) => {
-    cor = /^#[0-9a-f]{6}$/i.test(cor || '') ? cor : '#ff1f3d';
+    cor = /^#[0-9a-f]{6}$/i.test(cor || '') ? cor : '#ff7a1a';
     const r = document.documentElement.style;
     const [x, y, z] = [1, 3, 5].map((i) => parseInt(cor.slice(i, i + 2), 16));
     const dia = document.documentElement.dataset.tema === 'dia';      // no claro o "tom claro" escurece (senao some no branco)

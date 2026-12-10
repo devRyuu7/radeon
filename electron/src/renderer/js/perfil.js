@@ -32,7 +32,7 @@
         <p class="mudo peq-txt">Servidor: <span id="pf-serv"></span></p></div>
     </div>
     <div class="cartao hud mt entra"><i class="risco-acc"></i><span class="kick">Blender na Steam</span>
-      <p class="mudo">Se você usa o Blender pela Steam, o RADEON lê as horas da sua conta da Steam neste PC (sem senha, sem internet) e mostra no seu perfil.</p>
+      <p class="mudo">Se você usa o Blender pela Steam, o Vertex lê as horas da sua conta da Steam neste PC (sem senha, sem internet) e mostra no seu perfil.</p>
       <div id="pf-steam" class="mt"></div></div>`;
 
   const pintarCores = (cor) => {

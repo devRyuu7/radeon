@@ -25,8 +25,8 @@ function criarDms(ctx) {
   // ---------------- janela (so e criada quando precisa: com o ajuste desligado nao existe)
   function janela() {
     if (w && !w.isDestroyed()) return w;
-    w = ctx.janelinha('dms.html', { width: LARG, height: 10, x: 0, y: 0, title: 'RADEON - DMs' });
-    w.setIgnoreMouseEvents(true, { forward: true });   // o clique passa direto pro Blender (so o cartao do RADEON recebe)
+    w = ctx.janelinha('dms.html', { width: LARG, height: 10, x: 0, y: 0, title: 'Vertex - DMs' });
+    w.setIgnoreMouseEvents(true, { forward: true });   // o clique passa direto pro Blender (so o cartao do Vertex recebe)
     w.on('closed', () => { w = null; alt = 0; });
     return w;
   }

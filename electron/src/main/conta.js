@@ -34,7 +34,7 @@ class Api {
     try {
       r = await fetch(this.base + caminho, { method: metodo, headers: h, body: data, signal: signal ? AbortSignal.any([limite, signal]) : limite });
     } catch (_) {
-      throw new ErroApi(0, `Não consegui falar com o servidor do RADEON (${this.base}). Confira a internet.`);
+      throw new ErroApi(0, `Não consegui falar com o servidor do Vertex (${this.base}). Confira a internet.`);
     }
     if (r.status >= 400) {
       let msg = `O servidor respondeu erro ${r.status}.`;
@@ -137,7 +137,7 @@ function descreverAtividade(a, status) {
   else if (a.estado === 'trabalhando' && a.app) {
     const v = String(a.verbo || 'trabalhando').trim();
     txt = `${v[0].toUpperCase()}${v.slice(1)} no ${a.app}`;
-  } else if (a.estado === 'parado') txt = 'Com o RADEON aberto';
+  } else if (a.estado === 'parado') txt = 'Com o Vertex aberto';
   if (a.foco_hoje_seg) txt += `${txt ? '  ·  ' : ''}${core.fmtHm(a.foco_hoje_seg)} de foco hoje`;
   return txt;
 }

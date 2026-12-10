@@ -13,7 +13,7 @@
       <div class="fl-imp-txt"><b>Muitas comissões de uma vez?</b>
         <small>Baixe a planilha base, preencha no Excel (uma linha por serviço) e importe aqui.</small></div>
       <div class="fl-imp-bts">
-        <button class="btn peq" id="fl-base" title="salva RADEON-servicos.csv com as colunas e exemplos">Baixar planilha base</button>
+        <button class="btn peq" id="fl-base" title="salva Vertex-servicos.csv com as colunas e exemplos">Baixar planilha base</button>
         <button class="btn peq" id="fl-colar" title="colar o CSV que uma IA montou">Colar CSV</button>
         <button class="btn peq primario" id="fl-importar-bt">Importar planilha</button></div>
       <p class="fl-imp-dica">${DICA_IA} <a href="#" id="fl-prompt">Copiar prompt para IA</a></p>

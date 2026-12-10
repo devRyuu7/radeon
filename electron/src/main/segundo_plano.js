@@ -39,7 +39,7 @@ function criarSegundoPlano({ app, argv = process.argv, ligado, janelaEmFoco, aoA
     if (!dormindo) return;
     dormindo = false;
     if (timer) { clearInterval(timer); timer = null; }
-    log(`RADEON acordou${motivo ? ` (${motivo})` : ''}.`);
+    log(`Vertex acordou${motivo ? ` (${motivo})` : ''}.`);
     try { aoAcordar(motivo); } catch (e) { log('erro ao acordar:', e.message); }
   }
 

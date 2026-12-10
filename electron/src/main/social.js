@@ -115,7 +115,7 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
     const pedidos = new Set((d.recebidos || []).map((x) => x.usuario));
     if (avisar && st.pedidosVistos) {
       for (const u of pedidos) if (!st.pedidosVistos.has(u)) {
-        notificar('Pedido de amizade', `@${u} quer ser seu amigo no RADEON.`);
+        notificar('Pedido de amizade', `@${u} quer ser seu amigo no Vertex.`);
         enviar('aviso', `@${u} te mandou pedido de amizade.`);
       }
       if (motor.cfg.avisar_amigo_online) {

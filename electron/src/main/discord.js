@@ -56,12 +56,12 @@ function montarAtividade(info, botaoUrl = '') {
     if (foco) partes.push(`${foco} de foco hoje`);
     if (info.fila) partes.push(`${info.fila} na fila`);
   }
-  const act = { details: campo(details) || 'RADEON',
-    assets: { large_image: 'radeon', large_text: projeto ? `${app} · RADEON` : 'RADEON · foco no 3D' } };
+  const act = { details: campo(details) || 'Vertex',
+    assets: { large_image: 'radeon', large_text: projeto ? `${app} · Vertex` : 'Vertex · foco no 3D' } };
   const state = campo(partes.join(' · '));
   if (state) act.state = state;
   if (est === 'trabalhando' && info.inicio) act.timestamps = { start: Math.floor(info.inicio) };
-  if (botaoUrl.startsWith('https://')) act.buttons = [{ label: 'Ranking do RADEON', url: botaoUrl }];
+  if (botaoUrl.startsWith('https://')) act.buttons = [{ label: 'Ranking do Vertex', url: botaoUrl }];
   return act;
 }
 

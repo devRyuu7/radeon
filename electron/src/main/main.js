@@ -163,7 +163,7 @@ function criarJanela() {
   janela = new BrowserWindow({
     width: 1120, height: 820, minWidth: 940, minHeight: 700,
     x: pos ? pos[0] : undefined, y: pos ? pos[1] : undefined,
-    backgroundColor: '#0c0c0e', show: false, icon: ICONE, title: 'RADEON',
+    backgroundColor: '#0c0c0e', show: false, icon: ICONE, title: 'Vertex Inc.',
     titleBarStyle: 'hidden', roundedCorners: false,       // cantos retos (Windows 11 arredonda por padrao)
     titleBarOverlay: { color: '#0c0c0e', symbolColor: '#8c8c92', height: 38 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false,
@@ -235,17 +235,17 @@ function menuItens() {
     { label: `Concluir atual  (${ATALHO.replace(/Control/, 'Ctrl')})`, click: () => motor.concluirAtual('overlay') },
     { label: motor.pausa ? '▶ Voltar da pausa' : '⏸ Pausar o timer', click: () => motor.alternarPausa() },
     { label: '🏆 Ranking', click: () => { mostrar(); enviar('irPara', 'rank'); } },
-    { label: '◉ Conversar com o RADEON', click: abrirConversa },
+    { label: '◉ Conversar com o Vertex', click: abrirConversa },
     { label: 'Instalar add-on no Blender', click: () => instalarAddon().catch((e) => mini.banner(`Erro: ${e.message}`, [], 10)) },
     { label: vis ? 'Esconder overlay' : 'Mostrar overlay', click: () => mini.acoes.setOverlay(!vis) },
     ...itemTela,
     { type: 'separator' },
-    { label: 'Sair do RADEON', click: () => { saindo = true; app.quit(); } },
+    { label: 'Sair do Vertex', click: () => { saindo = true; app.quit(); } },
   ];
 }
 function criarBandeja() {
   tray = new Tray(nativeImage.createFromPath(ICONE));
-  tray.setToolTip('RADEON');
+  tray.setToolTip('Vertex Inc.');
   const atualizar = () => tray.setContextMenu(Menu.buildFromTemplate(menuItens()));
   atualizar();
   tray.on('right-click', atualizar);
@@ -449,7 +449,7 @@ async function setupInstalar() {
   const teste = !!(process.env.C3D_DATA_DIR || process.env.RADEON_PRINTS);   // testes: so simula (nao mexe no Blender, nao reinicia)
   const prog = (p, txt) => enviar('setupProg', { p, txt });
   const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
-  if (!fs.existsSync(ADDON_SRC)) throw new Error('arquivo do plugin não encontrado (reinstale o RADEON)');
+  if (!fs.existsSync(ADDON_SRC)) throw new Error('arquivo do plugin não encontrado (reinstale o Vertex)');
   prog(5, 'Procurando o Blender…'); await espera(500);
   const vs = instalador.versoes();
   if (!vs.length) throw new Error('Não achei o Blender neste PC. Abra o Blender uma vez e tente de novo.');
@@ -464,7 +464,7 @@ async function setupInstalar() {
   if (!s.ok) throw new Error(`Não consegui instalar no Blender ${s.faltam.join(', ')}. Feche o Blender e tente de novo.`);
   const blenderAberto = await instalador.blenderAberto();
   motor.log(`Plugin instalado no Blender ${vs.join(', ')} (primeira vez).`);
-  prog(100, 'Pronto! Reiniciando o RADEON…');
+  prog(100, 'Pronto! Reiniciando o Vertex…');
   if (!teste) setTimeout(() => ACOES.reiniciar(), 2800);
   return { versoes: vs, blenderAberto };
 }
@@ -482,7 +482,7 @@ async function conferirComandoAdmin() {
     motor.cfg.reiniciar_aplicado = d.reiniciar_apos; motor.salvarCfg();
     if (process.env.C3D_DATA_DIR || process.env.RADEON_PRINTS) return;      // testes: nao reinicia de verdade
     motor.log('Reinício pedido pelo admin.');
-    mini.popup('RADEON', 'Pediram pra reiniciar o app agora. Reiniciando em 15s… (seus dados ficam salvos)', 'aviso',
+    mini.popup('Vertex', 'Pediram pra reiniciar o app agora. Reiniciando em 15s… (seus dados ficam salvos)', 'aviso',
       { seg: 15, tag: 'cmdreiniciar', botoes: [['Reiniciar agora', 'reiniciar', [], true]] });
     setTimeout(() => ACOES.reiniciar(), 15000);
   } catch (_) { /* sem internet agora: tenta nos proximos 60s */ }
@@ -509,14 +509,14 @@ async function conferirAtualizacao(manual = false) {
       setTimeout(() => ACOES.reiniciar(), 2200);
     } else if (r.ok && !manual) {
       motor.log(`Atualizado para ${v.sha.slice(0, 7)}: reiniciando em 15 s.`);
-      mini.popup('RADEON atualizado', 'Versão nova instalada. O RADEON reinicia sozinho em 15 segundos (seus dados ficam salvos).', 'info',
+      mini.popup('Vertex atualizado', 'Versão nova instalada. O Vertex reinicia sozinho em 15 segundos (seus dados ficam salvos).', 'info',
         { seg: 15, tag: 'att', botoes: [['Reiniciar agora', 'reiniciar', [], true]] });
       setTimeout(() => ACOES.reiniciar(), 15000);
     } else if (r.ok) {
-      mini.popup('Atualização do RADEON', 'Saiu uma versão nova e ela já foi baixada. Reinicie para usar: seus dados continuam iguais.', 'info',
+      mini.popup('Atualização do Vertex', 'Saiu uma versão nova e ela já foi baixada. Reinicie para usar: seus dados continuam iguais.', 'info',
         { seg: 0, tag: 'att', botoes: [['Reiniciar agora', 'reiniciar', [], true], ['Depois', null, [], false]] });
     } else if (r.instalador) {
-      mini.popup('Atualização do RADEON', `${r.msg} Baixe em ${ATT.servidor}/baixar`, 'aviso',
+      mini.popup('Atualização do Vertex', `${r.msg} Baixe em ${ATT.servidor}/baixar`, 'aviso',
         { seg: 0, tag: 'att', botoes: [['Baixar', 'abrirLink', [`${ATT.servidor}/baixar`], true]] });
     }
     return r;
@@ -549,7 +549,7 @@ function iniciarLoops() {
     mini.enviarEstado(st);
     if (dms) { try { dms.tick(st); } catch (e) { motor.log('erro nas DMs:', e.message); } }
     if (dadosSujos) { dadosSujos = false; enviar('dados', motor.dados()); }
-    if (tray) tray.setToolTip(`RADEON · ${st.estado === 'pausa' ? 'em pausa · ' : st.estado === 'ativo' ? `${st.verbo} · ` : ''}hoje ${core.fmtHm(st.hoje)}`);
+    if (tray) tray.setToolTip(`Vertex · ${st.estado === 'pausa' ? 'em pausa · ' : st.estado === 'ativo' ? `${st.verbo} · ` : ''}hoje ${core.fmtHm(st.hoje)}`);
     // pausa longa: lembra a cada 15 min
     if (st.estado === 'pausa' && st.pausaSeg >= 15 * 60 && st.pausaSeg % (15 * 60) === 0) {
       mini.popup(`Em pausa há ${core.fmtDur(st.pausaSeg)}`, 'O timer está parado. Bora voltar?', 'aviso',
@@ -604,7 +604,7 @@ app.whenReady().then(() => {
     janela: () => win.janelaEmFoco(),
     ocio: () => powerMonitor.getSystemIdleTime(),
   });
-  motor.log(`RADEON 2 (Electron) iniciado · dados em ${pasta}`);
+  motor.log(`Vertex (Electron) iniciado · dados em ${pasta}`);
   if (!win.disponivel()) motor.log('⚠ não consegui ler a janela em foco (koffi) — o timer não vai contar.');
   criarVozEComp(pasta);
   social = criarSocial({ motor, pasta, enviar, notificar, ocio: () => powerMonitor.getSystemIdleTime(),

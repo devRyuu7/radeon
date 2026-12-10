@@ -16,7 +16,7 @@
     fundo.className = 'pers-fundo';
     fundo.innerHTML = `<div class="pers-caixa cartao" role="dialog" aria-modal="true" aria-labelledby="pers-tit">
         <h3 id="pers-tit">Escolha o modo de personalidade</h3>
-        <p class="mudo">É assim que o RADEON vai falar com você. Dá pra trocar depois em Ajustes.</p>
+        <p class="mudo">É assim que o Vertex vai falar com você. Dá pra trocar depois em Ajustes.</p>
         <div class="pers-ops">${info.lista.map((p) => `
           <button class="pers-op" data-id="${R.esc(p.id)}">
             <span class="pers-ic" aria-hidden="true">${R.esc(p.icone || '')}</span>

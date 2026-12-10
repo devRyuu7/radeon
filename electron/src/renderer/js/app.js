@@ -112,7 +112,7 @@
     const el = R.$('#sb-ping');
     el.lastChild.textContent = ms == null ? 'PING —' : `PING ${ms} MS`;
     el.className = `sb-ping ${ms == null ? 'acc' : ms < 120 ? 'verde' : ms < 300 ? 'laranja' : 'acc'}`;
-    el.title = ms == null ? 'O servidor do RADEON não respondeu' : `Tempo de resposta até o servidor do RADEON: ${ms} ms`;
+    el.title = ms == null ? 'O servidor do Vertex não respondeu' : `Tempo de resposta até o servidor do Vertex: ${ms} ms`;
   }
   setTimeout(medirPing, 1500);
   setInterval(medirPing, 15000);
@@ -216,7 +216,7 @@
   });
   window.radeon.on('log', (l) => R.logNovo && R.logNovo(l));
   window.radeon.on('som', (s) => R.som(s));
-  window.radeon.on('aviso', (msg) => R.aviso('RADEON', msg));
+  window.radeon.on('aviso', (msg) => R.aviso('Vertex', msg));
   window.radeon.on('festa', (f) => R.festa(f.tipo, f.titulo, f.texto, f.elo || null));
   window.radeon.on('perguntar', (p) => {
     R.aviso(`Foi a entrega de “${p.label}”?`, p.motivo, '', [['Agora não', null],

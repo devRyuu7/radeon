@@ -4,7 +4,7 @@
 
 const { app, webContents } = require('electron');
 
-const PADRAO = '#ff1f3d';
+const PADRAO = '#ff7a1a';
 
 function varsDaCor(cor) {
   cor = /^#[0-9a-f]{6}$/i.test(cor || '') ? cor.toLowerCase() : PADRAO;

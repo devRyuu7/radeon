@@ -54,7 +54,7 @@ function criarMini(ctx) {
   }
   function criarOverlay() {
     const { x, y } = posInicial();
-    ov = janelinha('overlay.html', { width: ovLarg, height: ovAltura, x: x + LARG_OV - ovLarg, y, title: 'RADEON - overlay' });
+    ov = janelinha('overlay.html', { width: ovLarg, height: ovAltura, x: x + LARG_OV - ovLarg, y, title: 'Vertex - overlay' });
     // aberto com o Windows e ainda dormindo: a ilha so aparece quando o RADEON acordar
     ov.once('ready-to-show', () => { if (motor.cfg.overlay_visivel !== false && !(ctx.dormindo && ctx.dormindo())) ov.showInactive(); });
     ov.on('closed', () => { ov = null; });
@@ -81,7 +81,7 @@ function criarMini(ctx) {
   // ---------------- pop-ups
   function criarPopups() {
     const a = screen.getPrimaryDisplay().workArea;
-    pp = janelinha('popup.html', { width: LARG_PP, height: 10, x: a.x + a.width - LARG_PP - 6, y: a.y + a.height - 10, title: 'RADEON - avisos' });
+    pp = janelinha('popup.html', { width: LARG_PP, height: 10, x: a.x + a.width - LARG_PP - 6, y: a.y + a.height - 10, title: 'Vertex - avisos' });
     pp.setIgnoreMouseEvents(false);
     pp.on('closed', () => { pp = null; });
   }

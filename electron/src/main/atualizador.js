@@ -108,8 +108,8 @@ function criarAtualizador(o) {
       }
       fs.writeFileSync(arqVersao, JSON.stringify({ sha, quando: new Date().toISOString() }));
       o.log(`Atualização ${sha.slice(0, 7)} instalada.`);
-      prog(100, 'Pronto! Reiniciando o RADEON…');
-      return { ok: true, reiniciar: true, msg: 'Versão nova instalada. Reinicie o RADEON para usar.' };
+      prog(100, 'Pronto! Reiniciando o Vertex…');
+      return { ok: true, reiniciar: true, msg: 'Versão nova instalada. Reinicie o Vertex para usar.' };
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

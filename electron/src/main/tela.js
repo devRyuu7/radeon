@@ -204,7 +204,7 @@ function criarTela(d) {
       const larg = Math.min(area.width - 40, 120 + 236 * (monitores.length + 1));
       const w = janelaTela('escolher.html', { width: larg, height: 330, x: area.x + area.width - larg - 20, y: area.y + area.height - 350,
         resizable: false, minimizable: false, maximizable: false, alwaysOnTop: true, show: false, skipTaskbar: false,
-        title: `@${de} quer ver sua tela — RADEON` });
+        title: `@${de} quer ver sua tela — Vertex` });
       const id = w.webContents.id;
       let feito = false;
       const fim = (v) => {
@@ -277,7 +277,7 @@ function criarTela(d) {
     const iTela = monitores.findIndex((m) => m.id === k);
     const oque = k !== 'todas' && iTela >= 0 ? `só a tela ${iTela + 1}` : monitores.length > 1 ? `os ${monitores.length} monitores` : 'a tela inteira';
     log(`tela: @${s.de} começou a assistir (${qualidade}, ${oque}).`);
-    if (d.avisar) d.avisar(`@${s.de} está vendo sua tela`, `Aparece ${oque}. Clique em ● AO VIVO no topo do RADEON para abrir o chat ou parar.`);
+    if (d.avisar) d.avisar(`@${s.de} está vendo sua tela`, `Aparece ${oque}. Clique em ● AO VIVO no topo do Vertex para abrir o chat ou parar.`);
     paraTx({ sessao: s.sessao, de: s.de, tipo: 'pedido', dados: dadosTx(s.sessao) });
   }
 
@@ -285,7 +285,7 @@ function criarTela(d) {
     if (tx.fechar) { clearTimeout(tx.fechar); tx.fechar = null; }
     if (vivo(tx.janela)) return;
     tx.monitores = monitores; tx.pronto = false; tx.fila = []; tx.stats = null;
-    tx.janela = janelaTela('transmissor.html', { show: false, width: 360, height: 220, title: 'RADEON - transmissão', skipTaskbar: true });
+    tx.janela = janelaTela('transmissor.html', { show: false, width: 360, height: 220, title: 'Vertex - transmissão', skipTaskbar: true });
     tx.janela.on('closed', () => {
       tx.janela = null; tx.pronto = false; tx.fila = [];
       chat.hist = [];
@@ -333,13 +333,13 @@ function criarTela(d) {
     if (!d.logado() && !d.loopback) throw new Error('Entre na conta para assistir.');
     const amigo = (await d.amigos()).find((x) => x.usuario === usuario);
     if (!amigo) throw new Error('Só dá pra assistir amigos.');
-    if (!d.loopback && !(amigo.tela && Number(amigo.tela_v) >= 2)) throw new Error('Esse amigo não está transmitindo pelo RADEON agora.');
+    if (!d.loopback && !(amigo.tela && Number(amigo.tela_v) >= 2)) throw new Error('Esse amigo não está transmitindo pelo Vertex agora.');
     const ja = [...espectadores.values()].find((x) => x.para === usuario);
     if (ja && vivo(ja.janela)) { ja.janela.show(); ja.janela.focus(); return true; }
     const sessao = novaSessao();
     const nome = amigo.nome || usuario;
     const w = janelaTela('assistir.html', { width: 1280, height: 780, minWidth: 480, minHeight: 160, show: false, focusable: focar,
-      title: `Tela de ${nome} — RADEON` });
+      title: `Tela de ${nome} — Vertex` });
     const e = { janela: w, sessao, para: usuario, nome, qualidade: L.nomeQualidade(d.cfg().tela_qualidade), stats: null, fim: false, trocas: 0 };
     const id = w.webContents.id;
     espectadores.set(id, e);
@@ -504,7 +504,7 @@ function criarTela(d) {
     if (vivo(chat.janela)) { chat.janela.show(); chat.janela.focus(); return true; }
     const area = screen.getPrimaryDisplay().workArea;
     chat.janela = janelaTela('chat.html', { width: 340, height: 520, minWidth: 280, minHeight: 320, show: false,
-      x: area.x + area.width - 360, y: area.y + area.height - 540, alwaysOnTop: true, title: 'Chat ao vivo — RADEON' });
+      x: area.x + area.width - 360, y: area.y + area.height - 540, alwaysOnTop: true, title: 'Chat ao vivo — Vertex' });
     chat.janela.once('ready-to-show', () => { if (vivo(chat.janela)) chat.janela.show(); });
     chat.janela.on('closed', () => { chat.janela = null; });
     return true;

@@ -39,7 +39,7 @@ const valida = (p) => (Object.prototype.hasOwnProperty.call(PERSONALIDADES, p) ?
 
 const FALAS = {
   gentil: {
-    bemvindo_novo: ['Oi{virg}! Eu sou o RADEON. Vou ficar do seu lado no foco, nas comissões e no ranking. Que bom ter você aqui!'],
+    bemvindo_novo: ['Oi{virg}! Eu sou o Vertex. Vou ficar do seu lado no foco, nas comissões e no ranking. Que bom ter você aqui!'],
     ola: ['{cumpr}{virg}! {bem} de volta, que bom te ver.', '{cumpr}{virg}! Fico feliz que você voltou.'],
     ola_sumiu: ['{cumpr}{virg}! Senti sua falta, faz tempo, hein? Que bom que você voltou.'],
     sequencia: ['Você tá numa sequência de {n} dias batendo a meta. Tô muito {orgulho}!'],
@@ -66,7 +66,7 @@ const FALAS = {
     teste_voz: ['Oi{virg}! Essa é a minha voz. Vamos trabalhar juntos?'],
   },
   agil: {
-    bemvindo_novo: ['Sou o RADEON. Cuido do foco, das comissões e do ranking.'],
+    bemvindo_novo: ['Sou o Vertex. Cuido do foco, das comissões e do ranking.'],
     ola: ['{cumpr}{virg}.', 'Oi{virg}.'],
     ola_sumiu: ['{cumpr}{virg}. Faz tempo.'],
     sequencia: ['Sequência: {n} dias.'],
@@ -93,7 +93,7 @@ const FALAS = {
     teste_voz: ['Minha voz. Bora.'],
   },
   resenha: {
-    bemvindo_novo: ['Salve{virg}! Eu sou o RADEON, o parceiro que vai te cobrar sem dó. Aqui é foco, comissão e ranking. Bora farmar aura!'],
+    bemvindo_novo: ['Salve{virg}! Eu sou o Vertex, o parceiro que vai te cobrar sem dó. Aqui é foco, comissão e ranking. Bora farmar aura!'],
     ola: ['{cumpr}{virg}! Chegou o {mano} mais brabo da tropa.', 'Oxe, apareceu{virg}! Bora farmar aura hoje ou vai larpar de novo?', '{cumpr}{virg}! Hoje é dia de mogar todo mundo no ranking.'],
     ola_sumiu: ['Puta merda{virg}, achei que tinha morrido! Sumiu esse tempo todo e perdeu aura demais.', 'Olha quem voltou dos mortos! Tá devendo foco pra caralho, hein.'],
     sequencia: ['{n} dias seguidos batendo meta. Aura infinita, {mano}, ninguém te segura.'],

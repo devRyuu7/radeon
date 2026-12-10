@@ -27,7 +27,7 @@
     const bts = $('#st-bts');
     if (!s.versoes.length) {
       $('#st-tit').textContent = 'Não achei o Blender';
-      $('#st-txt').textContent = 'O RADEON precisa instalar o plugin dele no Blender. Instale o Blender (ou abra ele uma vez, pra ele criar as pastas) e clique em tentar de novo.';
+      $('#st-txt').textContent = 'O Vertex precisa instalar o plugin dele no Blender. Instale o Blender (ou abra ele uma vez, pra ele criar as pastas) e clique em tentar de novo.';
       $('#st-vs').innerHTML = '';
       bts.innerHTML = '<button class="btn" data-n>Agora não</button><button class="btn primario" data-t>Tentar de novo</button>';
       bts.querySelector('[data-n]').onclick = fechar;
@@ -38,7 +38,7 @@
       return;
     }
     $('#st-tit').textContent = 'Instalar as dependências';
-    $('#st-txt').textContent = 'Pra funcionar, o RADEON precisa do plugin dele no Blender: ele avisa quando o render termina, quando você exporta e mostra o projeto no Discord. Leva poucos segundos e depois o app reinicia sozinho.';
+    $('#st-txt').textContent = 'Pra funcionar, o Vertex precisa do plugin dele no Blender: ele avisa quando o render termina, quando você exporta e mostra o projeto no Discord. Leva poucos segundos e depois o app reinicia sozinho.';
     $('#st-vs').innerHTML = s.versoes.map((v) => `<span class="${s.faltam.includes(v) ? '' : 'ok'}">Blender ${R.esc(v)}${s.faltam.includes(v) ? '' : ' ✔'}</span>`).join('');
     bts.innerHTML = '<button class="btn" data-n>Agora não</button><button class="btn primario" data-i>Instalar agora</button>';
     bts.querySelector('[data-n]').onclick = () => { clearInterval(conta); fechar(); };
@@ -63,8 +63,8 @@
       $('#st-tit').textContent = 'Pronto!';
       $('#st-vs').innerHTML = r.versoes.map((v) => `<span class="ok">Blender ${R.esc(v)} ✔</span>`).join('');
       $('#st-txt').textContent = r.blenderAberto
-        ? 'Plugin instalado. O RADEON vai reiniciar agora. Feche e abra o Blender pra ele carregar o plugin.'
-        : 'Plugin instalado. O RADEON vai reiniciar agora.';
+        ? 'Plugin instalado. O Vertex vai reiniciar agora. Feche e abra o Blender pra ele carregar o plugin.'
+        : 'Plugin instalado. O Vertex vai reiniciar agora.';
     } catch (e) {
       $('#st-tit').textContent = 'Deu erro';
       $('#st-txt').textContent = e.message;
@@ -96,7 +96,7 @@
     el.className = 'setup';
     el.innerHTML = `<div class="setup-caixa cartao hud"><i class="risco-acc"></i>
       <div class="setup-ic">${R.emblema ? R.emblema(8, 64, null) : ''}</div>
-      <h3>Atualizando o RADEON</h3>
+      <h3>Atualizando o Vertex</h3>
       <p class="mudo">Saiu uma versão nova. Ela já está sendo baixada e o app reabre sozinho em seguida. Seus dados continuam iguais.</p>
       <div class="setup-vs">${a.de ? `<span>${R.esc(a.de)}</span><span class="seta">→</span>` : ''}<span class="ok">${R.esc(a.para || 'nova')}</span></div>
       <div class="setup-barra"><i id="st-fill"></i></div>

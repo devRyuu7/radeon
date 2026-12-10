@@ -4,7 +4,7 @@
 
 (() => {
   const TIPOS = { ok: ['#22dd55', '✔', 'ENTREGA'], pergunta: ['var(--acc)', '?', 'CONFIRMAR'], rank: ['#ffcc33', '▲', 'RANKING'],
-    aviso: ['#ff9f1a', '!', 'AVISO'], info: ['var(--acc)', 'i', 'RADEON'], voz: ['var(--acc-claro)', '◉', 'FALANDO'] };
+    aviso: ['#ff9f1a', '!', 'AVISO'], info: ['var(--acc)', 'i', 'VERTEX'], voz: ['var(--acc-claro)', '◉', 'FALANDO'] };
   const pilha = document.getElementById('pilha');
   const acao = (n, ...a) => window.radeon.acao(n, ...a);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

@@ -1,7 +1,7 @@
 /* Janela de assistir a tela de um amigo (mesmos tons do painel do RADEON). */
 :root {
   --bg: #0c0c0e; --card: #18181a; --linha: #34343a; --txt: #dcdcdc; --mudo: #8c8c92; --apagado: #5a5a62;
-  --acc: #ff1f3d; --acc-claro: #ff5a6e; --acc-fundo: rgba(255, 31, 61, .12); --verde: #22dd55; --laranja: #ff9f1a;
+  --acc: #ff7a1a; --acc-claro: #ffa860; --acc-fundo: rgba(255, 122, 26, .12); --verde: #22dd55; --laranja: #ff9f1a;
   --f-tit: "Bahnschrift", "Segoe UI", sans-serif; --f-txt: "Segoe UI Variable Text", "Segoe UI", sans-serif;
 }
 * { box-sizing: border-box; }

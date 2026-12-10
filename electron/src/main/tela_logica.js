@@ -195,7 +195,7 @@ function decidirPedido({ amigo, podeTransmitir, temFonte, espectadores }) {
 }
 
 const MOTIVOS = {
-  nao_amigo: 'Vocês não são amigos no RADEON.',
+  nao_amigo: 'Vocês não são amigos no Vertex.',
   desligado: 'Essa pessoa não está aceitando pedidos para ver a tela.',
   negou: 'A pessoa recusou o pedido para ver a tela.',
   sem_resposta: 'A pessoa não respondeu ao pedido (30 s).',

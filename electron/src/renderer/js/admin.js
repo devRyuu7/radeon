@@ -7,7 +7,7 @@
     <div class="cab entra"><h1><small>04 · Admin</small>Painel</h1></div>
     <div class="cartao entra">
       <div class="kick">Reinício geral</div>
-      <p class="mudo peq-txt">Reinicia o RADEON de todo mundo que estiver com o app aberto (em até 1 min). Útil logo depois de uma atualização.</p>
+      <p class="mudo peq-txt">Reinicia o Vertex de todo mundo que estiver com o app aberto (em até 1 min). Útil logo depois de uma atualização.</p>
       <div class="aj-bts"><button class="btn peq" id="ad-forcar-reinicio">🔁 Forçar reinício de todo mundo</button></div>
       <div class="aj-status" id="ad-forcar-st"></div>
     </div>
@@ -21,7 +21,7 @@
     </div>`;
 
   R.$('#ad-forcar-reinicio').onclick = async () => {
-    if (!(await R.confirmar('Forçar reinício', 'Todo mundo que estiver com o RADEON aberto vai reiniciar em até 1 minuto. Continuar?', 'Reiniciar todos'))) return;
+    if (!(await R.confirmar('Forçar reinício', 'Todo mundo que estiver com o Vertex aberto vai reiniciar em até 1 minuto. Continuar?', 'Reiniciar todos'))) return;
     const bt = R.$('#ad-forcar-reinicio');
     bt.disabled = true;
     try {

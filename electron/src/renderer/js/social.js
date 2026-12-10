@@ -263,8 +263,8 @@
       sel.value = r.rotas.some((x) => x.id === r.preferida) ? r.preferida : 'auto';
       const esc = r.rotas.find((x) => x.id === r.escolhida);
       info.textContent = r.rotas.length
-        ? `só é usada quando a conexão direta não passa · agora: ${esc ? `${esc.nome} (${ms(esc.ping)})` : '—'} · servidor do RADEON ${ms(r.servidorPing)}`
-        : `sem rotas de retransmissão no servidor: só conexão direta · servidor do RADEON ${ms(r.servidorPing)}`;
+        ? `só é usada quando a conexão direta não passa · agora: ${esc ? `${esc.nome} (${ms(esc.ping)})` : '—'} · servidor do Vertex ${ms(r.servidorPing)}`
+        : `sem rotas de retransmissão no servidor: só conexão direta · servidor do Vertex ${ms(r.servidorPing)}`;
     } catch (e) { info.textContent = 'não consegui medir o ping agora'; }
   }
   R.$$('#am-tq button').forEach((b) => {

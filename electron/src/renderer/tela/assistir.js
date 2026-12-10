@@ -37,7 +37,7 @@
     T.enviar('pedido', { qualidade, v: 3 });
     clearTimeout(timerResp);
     timerResp = setTimeout(() => {
-      if (!pc) estado('Sem resposta', `${info.nome} não respondeu ao pedido. O RADEON dele pode estar fechado ou sem internet.`, { botao: true });
+      if (!pc) estado('Sem resposta', `${info.nome} não respondeu ao pedido. O Vertex dele pode estar fechado ou sem internet.`, { botao: true });
     }, 40000);
   }
 
@@ -279,7 +279,7 @@
     pintarChat();
     pintarPreencher();
     $('#quem').textContent = `Tela de ${info.nome}`;
-    document.title = `Tela de ${info.nome} — RADEON`;
+    document.title = `Tela de ${info.nome} — Vertex`;
     pintarQualidades();
     T.onSinal((m) => { aoSinal(m).catch((e) => { console.warn('sinal', e); estado('Deu erro', String(e.message || e), { botao: true }); }); });
     pedir();
