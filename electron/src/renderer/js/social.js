@@ -147,7 +147,7 @@
       const ex = r.por === 'competitivo' ? R.eloDe(x.valor) : null;
       const sub = ex ? `<span style="color:${ex.clara}">${R.esc(R.nomeElo(ex))}</span> · ${x.partidas} partida${x.partidas === 1 ? '' : 's'}` : r.por === 'blender' ? 'no Blender pela Steam' : r.por === 'foco' ? `${x.entregas} entrega${x.entregas === 1 ? '' : 's'}` : `${R.fmtHm(x.foco_seg)} de foco`;
       return `<div class="rk-linha ${eu ? 'eu' : ''} ${med ? 'podio' : ''} ${ex ? 'com-elo' : ''}" data-u="${R.esc(x.usuario)}" style="--i:${i};--m:${med || 'var(--linha)'};--k:${Math.max(.02, x.valor / topo)}">
-        <span class="rk-n">${med ? `<svg viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z"/></svg>` : ''}<b>${x.pos}</b></span>
+        <span class="rk-n">${med ? `<svg class="rk-estrela" viewBox="0 0 24 24"><path class="st-b" d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z"/><path class="st-l" d="M12 12.4L12 2 9 8.5 2 9.3z"/><path class="st-e" d="M12 12.4l4.8 1.7 1.4 7L12 17.6z"/></svg>` : ''}<b>${x.pos}</b></span>
         ${ex ? `<span class="rk-emb">${R.emblema(ex, 40)}</span>` : ''}${R.avatarDe(x, 'mini')}
         <div class="rk-nome"><b>${R.esc(x.nome)}${eu ? ' <span class="chip acc">você</span>' : ''}</b><span>@${R.esc(x.usuario)} · ${sub}${x.roblox ? ` · roblox ${R.esc(x.roblox)}` : ''}</span></div>
         <div class="rk-val"><b>${fmtRk(x.valor, r.por, r.moeda)}</b><i class="rk-barra-v"></i></div></div>`;

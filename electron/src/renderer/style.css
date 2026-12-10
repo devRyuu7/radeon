@@ -1145,3 +1145,12 @@ input[type=text], input[type=number], input[type=password], input[type=date], se
 .cp-barra i { border-radius: 99px; }
 .cp-part { border-radius: 0 7px 7px 0; }
 .cp-elos .emblema { width: 100%; max-width: 58px; }
+/* estrelas do podio: pontas redondas, facetas de luz/sombra e brilho suave (sem girar) */
+.rk-n svg.rk-estrela { width: 42px; height: 42px; fill: var(--m); animation: none;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5)) drop-shadow(0 0 10px color-mix(in srgb, var(--m) 45%, transparent)); }
+.rk-estrela .st-b { stroke: var(--m); stroke-width: 2.4; stroke-linejoin: round; }
+.rk-estrela .st-l { fill: #fff; opacity: .32; }
+.rk-estrela .st-e { fill: #000; opacity: .18; }
+.rk-linha.podio .rk-n b { color: rgba(0, 0, 0, .78); font-size: 14px; margin-top: 3px; text-shadow: 0 1px 0 rgba(255, 255, 255, .35); }
+.rk-linha.podio:nth-child(1) .rk-n svg.rk-estrela { animation: rk-brilha 2.6s ease-in-out infinite; }
+@keyframes rk-brilha { 50% { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5)) drop-shadow(0 0 16px color-mix(in srgb, var(--m) 75%, transparent)); transform: scale(1.06); } }

@@ -112,3 +112,36 @@ html, body { margin: 0; background: transparent; color: var(--txt); font: 13px v
 .ov-foco span { font: 600 12px var(--f-tit); }
 .ov-st.pausa { color: var(--laranja); }
 .ov-bola.pausa { background: var(--laranja); box-shadow: 0 0 8px var(--laranja); }
+
+/* ================= VERTEX: cada tipo de pop-up com estilo proprio ================= */
+.pp-card { border-radius: 16px; border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); overflow: hidden;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c) 14%, #121214) 0%, rgba(18, 18, 20, .98) 55%);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 255, 255, .02) inset; }
+.pp-ic { border-radius: 10px; background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c);
+  border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); font-weight: 800; }
+.pp-tempo { height: 3px; border-radius: 0 3px 3px 0; }
+.pp .btn { border-radius: 9px; }
+/* entrega: verde com check que "estala" */
+.pp-card.ok .pp-ic { background: var(--c); color: #06200f; animation: ppPop .5s var(--ease); }
+/* confirmar: borda tracejada laranja, pede atencao */
+.pp-card.pergunta { border-style: dashed; }
+.pp-card.pergunta .pp-ic { animation: ppPulsa 1.4s ease-in-out infinite; }
+/* ranking: dourado com brilho passando */
+.pp-card.rank { background: linear-gradient(135deg, rgba(255, 204, 51, .2), rgba(18, 18, 20, .98) 60%); }
+.pp-card.rank::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 35%, rgba(255, 230, 150, .18) 50%, transparent 65%) no-repeat; background-size: 250% 100%;
+  animation: ppBrilho 2.4s ease-in-out infinite; }
+.pp-card.rank .pp-ic { border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3b0, #ffcc33 60%, #b8860b); color: #3a2a00; }
+/* aviso: faixa de alerta listrada na esquerda */
+.pp-card.aviso { border-left: 4px solid transparent;
+  border-image: repeating-linear-gradient(-45deg, #ff9f1a 0 6px, #1a1206 6px 12px) 4; }
+/* info: simples e limpo */
+.pp-card.info { background: rgba(18, 18, 20, .97); }
+/* falando: icone com ondas e barrinha de voz */
+.pp-card.voz .pp-ic { border-radius: 50%; }
+.pp-card.voz .pp-rot::after { content: ""; display: inline-block; width: 22px; height: 8px; margin-left: 8px; vertical-align: middle;
+  background: repeating-linear-gradient(90deg, var(--c) 0 2px, transparent 2px 4px); animation: ppOnda .8s ease-in-out infinite alternate; }
+@keyframes ppPop { 0% { transform: scale(.4); } 70% { transform: scale(1.15); } }
+@keyframes ppPulsa { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--c) 0%, transparent), 0 0 12px var(--c); } }
+@keyframes ppBrilho { 0%, 40% { background-position: 130% 0; } 100% { background-position: -30% 0; } }
+@keyframes ppOnda { from { transform: scaleY(.4); } to { transform: scaleY(1); } }
