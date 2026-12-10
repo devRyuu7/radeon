@@ -380,8 +380,8 @@ select option { background: var(--card); }
 .prox small { color: var(--mudo); }
 .rapido { display: flex; gap: 8px; margin-top: 12px; }
 .rapido input { flex: 1; font-size: 14px; }
-.previa { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; min-height: 24px; }
-.previa .chip { animation: pop .25s var(--ease); }
+.previa-rapida { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; min-height: 24px; }
+.previa-rapida .chip { animation: pop .25s var(--ease); }
 @keyframes pop { from { transform: scale(.6); opacity: 0; } }
 .exemplos { color: var(--apagado); font-size: 12px; margin-top: 8px; line-height: 1.7; }
 .exemplos code { color: var(--mudo); font: 12px var(--f-txt); cursor: pointer; }

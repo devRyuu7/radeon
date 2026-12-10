@@ -66,7 +66,7 @@
           <input type="text" id="f-rapido" placeholder="Ana dragão 850 sexta 12h" spellcheck="false">
           <button class="btn primario" id="f-add">+</button>
         </div>
-        <div class="previa" id="f-previa"></div>
+        <div class="previa-rapida" id="f-previa"></div>
         <div class="exemplos">cliente · o que é · valor · prazo · horas — e Enter<br>
           <code>Bruno rig robô 400 +2 5h</code> · <code>Carla render garrafa 1.200,00 15/12 4h</code></div>
       </div>
