@@ -190,7 +190,15 @@ class Servidor(unittest.TestCase):
         self.assertIn(b"Ranking", html)
         st, html = self.req("GET", "/")                      # site de download
         self.assertEqual(st, 200)
-        self.assertIn(b"/baixar", html)
+        # site novo (Vite): o link de download fica no script da pagina, servido de /assets/
+        import re as _re
+        js = _re.search(rb'src="(/assets/[^"]+\.js)"', html)
+        self.assertTrue(js, "pagina sem o script do site")
+        st, codigo = self.req("GET", js.group(1).decode())
+        self.assertEqual(st, 200)
+        self.assertIn(b"/baixar", codigo)
+        st, _ = self.req("GET", "/assets/..%2Fapi%2Frotas.py")
+        self.assertEqual(st, 404)
         self.assertEqual(self.req("GET", "/elos.js")[0], 200)
         self.assertEqual(self.req("GET", "/nada.js")[0], 404)
         st, d = self.req("GET", "/api/v1/status")

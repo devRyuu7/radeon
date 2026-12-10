@@ -10,7 +10,8 @@ from nucleo.utilitarios import agora, mes_atual
 
 PASTA_SITE = os.path.join(os.path.dirname(PASTA_SERVIDOR), "site")     # site de download (a mesma pasta sobe em qualquer hospedagem)
 TIPOS_SITE = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
-              ".ico": "image/x-icon", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml"}
+              ".ico": "image/x-icon", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml",
+              ".gif": "image/gif", ".woff": "font/woff", ".woff2": "font/woff2"}
 
 
 @rota("GET", "/api/v1")
@@ -321,6 +322,19 @@ def r_site(s, h, m, u):
 def r_site_arquivo(s, h, m, u):
     nome = m.group(1)
     caminho = os.path.join(PASTA_SITE, nome)
+    if not os.path.isfile(caminho):
+        raise ApiErro(404, "Não encontrado.")
+    with open(caminho, "rb") as f:
+        return ("raw", f.read(), TIPOS_SITE[os.path.splitext(nome)[1]])
+
+
+# arquivos do site novo (Vite): site/assets/<nome com hash> e site/elos/<elo>.png. So essas duas pastas, sem "..".
+@rota("GET", r"/(assets|elos)/([A-Za-z0-9_-][A-Za-z0-9_.-]{0,80}\.(?:js|css|png|jpg|webp|svg|gif|woff2?))")
+def r_site_pasta(s, h, m, u):
+    pasta, nome = m.group(1), m.group(2)
+    if ".." in nome:
+        raise ApiErro(404, "Não encontrado.")
+    caminho = os.path.join(PASTA_SITE, pasta, nome)
     if not os.path.isfile(caminho):
         raise ApiErro(404, "Não encontrado.")
     with open(caminho, "rb") as f:
