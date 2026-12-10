@@ -91,6 +91,8 @@
   R.$('#eu-ajustes').onclick = () => irPara('ajustes');
   R.$('#eu-admin').onclick = () => irPara('admin');
   const COR_ESTADO = { ativo: 'var(--verde)', ocioso: 'var(--laranja)', distraido: 'var(--acc)', pausa: 'var(--laranja)' };
+  const COR_MODO = { online: ['var(--verde)', 'Online'], ausente: ['var(--laranja)', 'Ausente'], ocupado: ['#ff4d5e', 'Ocupado'],
+    invisivel: ['var(--apagado)', 'Invisível'] };
   function pintarEuPe() {
     const c = R.conta || {};
     const nome = c.logado ? (c.nome || c.usuario) : 'Sem conta';
@@ -178,8 +180,11 @@
     v.className = `ao-vivo ${cls}`;
     v.lastElementChild.textContent = txt;
     // bolinha da foto no pe do menu: verde trabalhando, laranja parado, vermelho distraido
-    R.$('#eu-pe').style.setProperty('--estado', COR_ESTADO[e.estado] || 'var(--apagado)');
-    R.$('#eu-pe').title = txt;
+    // com um status escolhido no Social (online/ausente/ocupado/invisivel) a bolinha mostra ele; no automatico, o estado do foco
+    const modo = (R.dados && R.dados.cfg.presenca_modo) || 'auto';
+    const fixo = COR_MODO[modo];
+    R.$('#eu-pe').style.setProperty('--estado', fixo ? fixo[0] : (COR_ESTADO[e.estado] || 'var(--verde)'));
+    R.$('#eu-pe').title = fixo ? `${fixo[1]} · ${txt}` : txt;
     R.$('#sb-blender').textContent = e.blender ? `BLENDER ${e.blender.blender || ''} · ${e.blender.objetos} OBJ` : 'ADD-ON —';
     const p = R.paginas[R.aba];
     if (p && p.estado) p.estado(e);
