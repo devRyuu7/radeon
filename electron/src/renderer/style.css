@@ -1154,3 +1154,6 @@ input[type=text], input[type=number], input[type=password], input[type=date], se
 .rk-linha.podio .rk-n b { color: rgba(0, 0, 0, .78); font-size: 14px; margin-top: 3px; text-shadow: 0 1px 0 rgba(255, 255, 255, .35); }
 .rk-linha.podio:nth-child(1) .rk-n svg.rk-estrela { animation: rk-brilha 2.6s ease-in-out infinite; }
 @keyframes rk-brilha { 50% { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5)) drop-shadow(0 0 16px color-mix(in srgb, var(--m) 75%, transparent)); transform: scale(1.06); } }
+
+/* botao "Ver tela ao vivo" dos amigos: mais quadrado */
+.btn.am-tela { border-radius: 4px; }
