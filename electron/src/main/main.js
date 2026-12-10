@@ -164,7 +164,7 @@ function criarJanela() {
     width: 1120, height: 820, minWidth: 940, minHeight: 700,
     x: pos ? pos[0] : undefined, y: pos ? pos[1] : undefined,
     backgroundColor: '#0c0c0e', show: false, icon: ICONE, title: 'Vertex Inc.',
-    titleBarStyle: 'hidden', roundedCorners: false,       // cantos retos (Windows 11 arredonda por padrao)
+    titleBarStyle: 'hidden',       // Vertex: cantos arredondados do Windows 11
     titleBarOverlay: { color: '#0c0c0e', symbolColor: '#8c8c92', height: 38 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false,
       sandbox: true, backgroundThrottling: false },
