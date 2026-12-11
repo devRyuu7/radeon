@@ -232,7 +232,8 @@
       const w = WIDGETS.find((x) => x.id === id);
       return `<div class="cartao wg t-${tamDe(id)}" data-id="${id}"><div class="kick wg-pega" title="Segure e arraste pra mudar de lugar"><span class="wg-alca" aria-hidden="true">⠿</span>${R.esc(nomeDe(w, tamDe(id)))} <span class="wg-tipo">${w.tipo}</span>
         <span class="wg-tam" title="Tamanho do widget">${['p', 'm', 'g'].map((x) => `<button data-t="${x}" class="${tamDe(id) === x ? 'on' : ''}">${x.toUpperCase()}</button>`).join('')}</span>
-        <button class="wg-x" title="Tirar este widget">✕</button></div><div class="wg-corpo">${corpoWidget(id, d, tamDe(id))}</div></div>`;
+        <button class="wg-x" title="Tirar este widget">✕</button></div><div class="wg-corpo">${corpoWidget(id, d, tamDe(id))}</div>
+        <div class="wg-lado" title="Puxe pro lado pra aumentar ou diminuir"><i></i><b></b></div></div>`;
     }).join('');
     if (!forcar && grade.dataset.h === html) return;
     grade.dataset.h = html;
@@ -256,19 +257,24 @@
   let arrasto = null;   // { el, fantasma, dx, dy, pid }
   const cartoes = () => R.$$('.wg', grade);
   function flip(mudar) {
-    const antes = new Map(cartoes().map((c) => [c, c.getBoundingClientRect()]));
+    const antes = new Map(cartoes().map((c) => [c.dataset.id, c.getBoundingClientRect()]));   // por id: a grade pode ser refeita no meio
     mudar();
     for (const c of cartoes()) {
-      const a = antes.get(c);
+      const a = antes.get(c.dataset.id);
       if (!a || c === (arrasto && arrasto.el)) continue;
       const b = c.getBoundingClientRect();
       const dx = a.left - b.left, dy = a.top - b.top;
-      if (dx || dy) c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      if (Math.abs(a.width - b.width) > 2) {        // mudou de tamanho: estica a partir do lado esquerdo, com um brilho
+        c.animate([{ width: `${a.width}px`, height: `${a.height}px`, transform: `translate(${dx}px, ${dy}px)` },
+          { width: `${b.width}px`, height: `${b.height}px`, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.33,1,.68,1)' });
+        c.classList.remove('wg-cresceu'); void c.offsetWidth; c.classList.add('wg-cresceu');
+        setTimeout(() => c.classList.remove('wg-cresceu'), 700);
+      } else if (dx || dy) c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.22,1,.36,1)' });
     }
   }
   grade.addEventListener('pointerdown', (e) => {
     const pega = e.target.closest('.wg-pega');
-    if (!pega || e.button !== 0 || e.target.closest('.wg-x')) return;
+    if (!pega || e.button !== 0 || e.target.closest('.wg-x, .wg-tam, button')) return;
     const el = pega.closest('.wg');
     const r = el.getBoundingClientRect();
     e.preventDefault();
@@ -316,7 +322,63 @@
   }
   grade.addEventListener('pointerup', soltar);
   grade.addEventListener('pointercancel', soltar);
-  R.movendoWidget = () => !!arrasto;
+  // ---- aumentar puxando pro lado
+  let puxando = null;   // { el, x0, w0, col, gap, ncol, pid, alvo }
+  function tamPorLargura(w, col, gap, ncol) {
+    const span = Math.max(1, Math.min(ncol, Math.round((w + gap) / (col + gap))));
+    return span >= ncol && ncol > 2 ? 'g' : span >= 2 ? (ncol <= 2 ? 'g' : 'm') : 'p';
+  }
+  grade.addEventListener('pointerdown', (e) => {
+    const lado = e.target.closest('.wg-lado');
+    if (!lado || e.button !== 0) return;
+    e.preventDefault(); e.stopPropagation();
+    const el = lado.closest('.wg'), r = el.getBoundingClientRect();
+    const cs = getComputedStyle(grade);
+    const cols = cs.gridTemplateColumns.split(' ').map(parseFloat).filter((x) => x > 0);
+    puxando = { el, x0: e.clientX, w0: r.width, col: cols[0] || r.width, gap: parseFloat(cs.columnGap) || 14, ncol: cols.length || 1, pid: e.pointerId,
+      max: grade.getBoundingClientRect().right - r.left, alvo: tamDe(el.dataset.id) };
+    el.classList.add('wg-puxando');
+    try { grade.setPointerCapture(e.pointerId); } catch { /* evento sintetico */ }
+    document.body.classList.add('wg-esticando');
+  }, true);
+  grade.addEventListener('pointermove', (e) => {
+    if (!puxando || e.pointerId !== puxando.pid) return;
+    const p = puxando;
+    const w = Math.max(p.col * 0.8, Math.min(p.max, p.w0 + e.clientX - p.x0));
+    p.el.style.width = `${w}px`;
+    const t = tamPorLargura(w, p.col, p.gap, p.ncol);
+    if (t !== p.alvo) { p.alvo = t; R.som('clique'); }
+    p.el.dataset.alvo = { p: 'PEQUENO', m: 'MÉDIO', g: 'GRANDE' }[t];
+  }, true);
+  function soltarLado(e) {
+    if (!puxando || (e && e.pointerId !== puxando.pid)) return;
+    const { el, alvo } = puxando;
+    puxando = null;
+    document.body.classList.remove('wg-esticando');
+    const antes = el.getBoundingClientRect();
+    el.classList.remove('wg-puxando'); el.style.width = ''; delete el.dataset.alvo;
+    const id = el.dataset.id;
+    if (alvo === tamDe(id)) {                       // nao mudou: volta pro tamanho dele, animado
+      const depois = el.getBoundingClientRect();
+      el.animate([{ width: `${antes.width}px` }, { width: `${depois.width}px` }], { duration: 300, easing: 'cubic-bezier(.33,1,.68,1)' });
+      return;
+    }
+    tams = { ...tams, [id]: alvo };
+    localStorage.setItem('foco-wg-tam', JSON.stringify(tams));
+    // o proprio cartao parte da largura em que foi solto
+    const larg0 = antes.width;
+    flip(() => pintarWidgets(true));
+    const novo = R.$(`.wg[data-id="${id}"]`, grade);
+    if (novo) {
+      const fim = novo.getBoundingClientRect();
+      novo.getAnimations().forEach((a) => a.cancel());
+      novo.animate([{ width: `${larg0}px` }, { width: `${fim.width}px` }], { duration: 420, easing: 'cubic-bezier(.33,1,.68,1)' });
+      novo.classList.add('wg-cresceu'); setTimeout(() => novo.classList.remove('wg-cresceu'), 700);
+    }
+  }
+  grade.addEventListener('pointerup', soltarLado, true);
+  grade.addEventListener('pointercancel', soltarLado, true);
+  R.movendoWidget = () => !!arrasto || !!puxando;
 
   R.$('#wg-add').onclick = () => {
     R.modal(`<h3 class="fs-tit">Widgets do Foco<small>escolha o que aparece embaixo do timer</small></h3>

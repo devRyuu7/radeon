@@ -1809,3 +1809,26 @@ body.wg-movendo, body.wg-movendo * { cursor: grabbing !important; user-select: n
 
 .grafico.ga-no-lugar { display: block; height: auto; padding-top: 4px; }
 .grafico.ga-no-lugar .ga-svg { max-height: 220px; }
+
+/* widget: puxar a lateral pra aumentar */
+.wg-lado { position: absolute; top: 0; right: 0; bottom: 0; width: 14px; cursor: ew-resize; z-index: 3; display: grid; place-items: center; touch-action: none; }
+.wg-lado i { width: 4px; height: 38px; border-radius: 4px; background: var(--linha); opacity: .5; transition: opacity .15s, background .15s, height .2s, box-shadow .15s; }
+.wg:hover .wg-lado i { opacity: 1; background: color-mix(in srgb, var(--acc) 60%, var(--linha)); }
+.wg-lado:hover i, .wg-puxando .wg-lado i { height: 64px; background: var(--acc); box-shadow: 0 0 10px var(--acc); opacity: 1; }
+.wg-lado b { display: none; }
+.wg.wg-puxando { z-index: 20; box-shadow: 0 0 0 1px var(--acc), 0 12px 30px rgba(0, 0, 0, .45); transition: none; }
+.wg.wg-puxando::after { content: attr(data-alvo); position: absolute; right: 22px; bottom: 12px; padding: 4px 10px; border-radius: 4px;
+  font: 800 11px var(--f-tit); letter-spacing: 1.5px; color: #fff; background: var(--acc); box-shadow: 0 0 14px color-mix(in srgb, var(--acc) 60%, transparent); }
+body.wg-esticando, body.wg-esticando * { cursor: ew-resize !important; user-select: none; }
+.wg.wg-cresceu { animation: wgCresceu .7s ease-out; }
+@keyframes wgCresceu { 0% { box-shadow: 0 0 0 1px var(--acc), 0 0 26px color-mix(in srgb, var(--acc) 50%, transparent); } 100% { box-shadow: none; } }
+
+/* lista: todas as linhas com a mesma coluna de botoes (a atual guarda o lugar do play) e prazo centralizado */
+.item .bt-vaga { visibility: hidden; pointer-events: none; }
+.item .col-prazo { text-align: center; }
+.item .col-prazo small { text-align: center; }
+
+/* esticar suave: o cartao segue o mouse sem tranco e o conteudo nao pisca */
+.wg.wg-puxando { will-change: width; }
+.wg-grade .wg { will-change: auto; }
+.wg.wg-cresceu { animation: wgCresceu .9s cubic-bezier(.22,1,.36,1); }

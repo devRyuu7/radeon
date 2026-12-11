@@ -101,9 +101,9 @@
         <div class="col"><small>TEMPO</small><span>${R.fmtHm(c.segundos)}${est ? ` / ${R.fmtHm(est)}` : ''}</span>
           <div class="mini"><i style="width:${pct}%"></i></div></div>
         <div class="col"><small>VALOR</small><span>${c.valor ? R.fmtValor(c.valor, c.moeda) : '—'}</span></div>
-        <div class="col"><small>PRAZO</small>${R.prazoChip(c)}</div>
+        <div class="col col-prazo"><small>PRAZO</small>${R.prazoChip(c)}</div>
         <div class="bts">
-          ${c.atual ? '' : `<button class="btn peq" data-a="trabalhar" title="trabalhar nesta agora">▶</button>`}
+          ${c.atual ? '<button class="btn peq bt-vaga" tabindex="-1" aria-hidden="true">▶</button>' : `<button class="btn peq" data-a="trabalhar" title="trabalhar nesta agora">▶</button>`}
           <button class="btn peq" data-a="editar">Editar</button>
           <button class="btn peq primario" data-a="entregar">✔</button>
           <button class="btn peq perigo" data-a="remover" title="remover">✕</button>
