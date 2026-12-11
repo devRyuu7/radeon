@@ -119,8 +119,12 @@ function criarAcoes(ctx) {
     buscarVozes: (busca, idioma, pagina) => require('./voz').buscarVozesFish(busca, idioma, pagina),
     usarVoz: (v) => { ctx.voz.usarVoz(v); ctx.voz.calar(); return ctx.voz.info(); },
     setVoz: (k, v) => {
-      if (!['ligada', 'genero_voz', 'voz_id', 'frequencia', 'ia_ligada', 'fish_modelo', 'personalidade'].includes(k)) throw new Error('ajuste desconhecido');
+      if (!['ligada', 'genero_voz', 'voz_id', 'frequencia', 'ia_ligada', 'fish_modelo', 'personalidade', 'nome_ia'].includes(k)) throw new Error('ajuste desconhecido');
       if (k === 'personalidade') v = require('./personalidades').valida(v);
+      if (k === 'nome_ia') {                 // nome que a pessoa deu pro assistente que fala
+        v = String(v || '').replace(/\s+/g, ' ').trim();
+        if (!/^[\p{L}\p{N}][\p{L}\p{N} '-]{0,15}$/u.test(v)) throw new Error('Nome: de 1 a 16 letras ou números.');
+      }
       ctx.voz.cfg[k] = v; ctx.voz.salvar();
       if (k === 'ligada' && !v) ctx.voz.calar();
       return ctx.voz.info();
@@ -132,6 +136,7 @@ function criarAcoes(ctx) {
       return ctx.voz.info();
     },
     testarVoz: () => { ctx.voz.calar(); ctx.voz.falar(ctx.comp.f('teste_voz'), true); return true; },
+    apresentarNome: () => { ctx.voz.calar(); ctx.voz.falar(ctx.comp.f('novo_nome'), true); return true; },
     personalidades: () => ({ escolhida: ctx.voz.cfg.personalidade || null, lista: require('./personalidades').lista() }),
     calar: () => { ctx.voz.calar(); return true; },
     vozAcabou: (gen) => { const fn = ctx.tocando.get(gen); if (fn) fn(); return true; },

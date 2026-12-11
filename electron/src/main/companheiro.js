@@ -142,8 +142,10 @@ class Companheiro {
   /** Personalidade escolhida (gentil | agil | resenha); sem escolha ainda = gentil. */
   get pers() { return P.valida(this.voz.cfg.personalidade); }
   /** Fala pronta da personalidade, com nome/genero ja preenchidos. */
+  /** nome do assistente (a pessoa escolhe; padrao Vertex) */
+  get eu() { return String(this.voz.cfg.nome_ia || '').trim() || 'Vertex'; }
   f(chave, vars = {}) {
-    return P.fala(this.pers, chave, { virg: this.virg, mano: this.g('mano', 'mana'), bem: this.g('Bem-vindo', 'Bem-vinda'),
+    return P.fala(this.pers, chave, { eu: this.eu, virg: this.virg, mano: this.g('mano', 'mana'), bem: this.g('Bem-vindo', 'Bem-vinda'),
       orgulho: this.g('orgulhoso', 'orgulhosa'), ...vars });
   }
   pode(chave, intervalo) { return agoraS() - (this.mem.d.ultima[chave] || 0) >= intervalo; }
@@ -242,7 +244,7 @@ class Companheiro {
     const chave = String(this.voz.cfg.ia_key || '').trim();
     if (this.voz.cfg.ia_ligada && chave && !this.iaOcupada) {
       this.iaOcupada = true;
-      const sistema = 'Você é o Vertex, parceiro de trabalho de um artista 3D. Fale português do Brasil, informal, em no máximo 2 frases curtas faladas em voz alta, sem emojis. A pessoa saiu do trabalho para procrastinar: dê uma bronca bem-humorada e firme para ela voltar. Concorde com o gênero '
+      const sistema = `Você é ${this.eu} (esse é o seu nome, quem escolheu foi o dono), ` + 'parceiro de trabalho de um artista 3D. Fale português do Brasil, informal, em no máximo 2 frases curtas faladas em voz alta, sem emojis. A pessoa saiu do trabalho para procrastinar: dê uma bronca bem-humorada e firme para ela voltar. Concorde com o gênero '
         + (this.genero === 'F' ? 'feminino' : 'masculino') + '. ' + P.PERSONALIDADES[this.pers].estilo;
       const msg = [{ role: 'user', content: `Nome: ${nome || 'sem nome'}. Está há ${mins} min em: ${onde}. Devia estar fazendo: ${o}. Esta é a bronca número ${vez}.` }];
       try { const r = await this.perguntarIa(chave, sistema, msg); if (r) texto = r.trim(); } catch (_) { /* usa a frase pronta */ }
@@ -462,7 +464,7 @@ class Companheiro {
     }
     if (/\b(obrigad\w*|valeu|vlw|tmj)\b/.test(p)) return this.f('obrigado');
     if (/\b(quem (e|é) voce|o que voce faz|seu nome)\b/.test(p)) {
-      return 'Eu sou o Vertex. Acompanho seu foco no Blender, suas comissões, prazos e o ranking, e vou aprendendo com você. Com uma chave de IA em Ajustes eu converso sobre qualquer assunto.';
+      return `Eu sou ${this.eu}. ` + 'Acompanho seu foco no Blender, suas comissões, prazos e o ranking, e vou aprendendo com você. Com uma chave de IA em Ajustes eu converso sobre qualquer assunto.';
     }
     if (/\b(pergunta|me pergunta|conversa)\b/.test(p) && this.perguntar()) return '';
     return this.f('nao_sei');
@@ -482,7 +484,7 @@ class Companheiro {
       no_blender_agora: m.tracker.estado === 'ativo',
       respostas_do_dono: this.mem.d.respostas, coisas_que_o_dono_contou: this.mem.d.fatos.slice(-15).map((f) => f.t),
     };
-    const sistema = 'Você é o Vertex, companheiro de trabalho de um artista 3D freelancer que faz comissões no Blender. '
+    const sistema = `Você é ${this.eu} (esse é o seu nome, quem escolheu foi o dono), ` + 'companheiro de trabalho de um artista 3D freelancer que faz comissões no Blender. '
       + "Fala português do Brasil, informal e animado, como um amigo que entende de 3D (pode usar 'daora', 'mano', 'bora' com moderação). "
       + 'Suas respostas são FALADAS em voz alta: responda em no máximo 3 frases curtas, sem listas, sem markdown, sem emojis. '
       + 'Concorde com o gênero do dono ao se dirigir a ele/ela. Use os dados abaixo para falar de progresso, prazos, faturamento e ranking; não invente números. '

@@ -292,7 +292,7 @@
     contaNaBarra(c);
     pintarEuPe();
     if (c.logado) { R.carregarConta(); setTimeout(() => R.escolherPersonalidade && R.escolherPersonalidade(), 600); }
-    else R.mostrarLogin('entrar');
+    else R.mostrarLogin('entrar');          // a escolha do nome abre depois de entrar (junto com a do jeito)
   });
   window.radeon.on('irPara', (aba) => irPara(aba));
   // pedido para ver a tela: tambem aqui dentro (alem do aviso do canto); respondeu em qualquer lugar, os dois fecham

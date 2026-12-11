@@ -64,7 +64,8 @@
         <div class="aj-bts"><button class="btn peq" id="aj-dm-teste">Testar</button></div>
         <p class="mudo peq-txt">Lê as notificações que o próprio Discord mostra no Windows (sem token, sem login). As notificações do Discord precisam estar ativadas no Windows.</p>
       </div>
-      <div class="cartao entra"><div class="kick">Voz do Vertex</div>
+      <div class="cartao entra"><div class="kick">Voz do <span data-nome-ia>Vertex</span></div>
+        ${linha('Nome do assistente', 'é assim que ele se apresenta e aparece na conversa', '<div class="aj-par"><input type="text" id="aj-nome-ia" maxlength="16" style="width:150px" spellcheck="false"><button class="btn peq" id="aj-nome-ia-ok">Salvar</button></div>')}
         ${linha('Falar comigo', '', '<div class="toggle" id="aj-voz-on"></div>')}
         ${linha('Voz', '', '<div class="aj-par"><select id="aj-voz-id" style="width:170px"></select><button class="btn peq" id="aj-voz-busca">Procurar</button><button class="btn peq" id="aj-voz-teste" title="Testar voz">▶</button></div>')}
         ${linha('Jeito', '', '<div class="segm" id="aj-pers"><button data-v="gentil">Gentil</button><button data-v="agil">Ágil</button><button data-v="resenha">Resenha</button></div>')}
@@ -187,6 +188,7 @@
     sel.value = v.cfg.voz_id || '';
     R.$$('#aj-voz-freq button').forEach((b) => b.classList.toggle('on', (v.cfg.frequencia || 'normal') === b.dataset.v));
     R.$$('#aj-pers button').forEach((b) => b.classList.toggle('on', (v.cfg.personalidade || 'gentil') === b.dataset.v));
+    if (document.activeElement !== R.$('#aj-nome-ia')) R.$('#aj-nome-ia').value = v.cfg.nome_ia || 'Vertex';
     st('#aj-voz-st', v.ultimoErro ? `último erro: ${v.ultimoErro}` : (v.realista ? '' : 'sem internet: voz do Windows'), v.ultimoErro ? 'laranja' : '');
   }
   const setVoz = (k, val) => R.acao('setVoz', k, val).then(pintarVoz).catch(R.erro);
@@ -196,6 +198,11 @@
   R.$$('#aj-voz-freq button').forEach((b) => { b.onclick = () => setVoz('frequencia', b.dataset.v); });
   R.$$('#aj-pers button').forEach((b) => { b.onclick = () => setVoz('personalidade', b.dataset.v).then(() => R.acao('testarVoz')); });
   R.pintarPersonalidade = () => pintarVoz();
+  R.$('#aj-nome-ia-ok').onclick = async () => {
+    const nome = R.$('#aj-nome-ia').value.trim();
+    try { await R.acao('setVoz', 'nome_ia', nome); R.pintarNomeIa(nome); R.acao('apresentarNome').catch(() => {}); R.aviso('Assistente', `Agora o nome é ${nome}.`, 'ok'); }
+    catch (e) { R.erro(e); }
+  };
   R.$('#aj-voz-busca').onclick = () => procurarVoz(pintarVoz);
   // volume so da voz do Vertex (0..1), guardado neste PC (conversa.js aplica na fala que estiver tocando)
   R.volumeVoz = () => { const t = localStorage.getItem('voz-vol'); const v = Number(t); return t !== null && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1; };

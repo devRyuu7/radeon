@@ -10,7 +10,7 @@
     if (aberta) return;
     let info;
     try { info = await R.acao('personalidades'); } catch (_) { return; }
-    if (!forcar && info.escolhida) return;
+    if (!forcar && info.escolhida) { if (R.escolherNomeIa) R.escolherNomeIa(); return; }
     aberta = true;
     const fundo = document.createElement('div');
     fundo.className = 'pers-fundo';
@@ -44,7 +44,7 @@
           if (R.pintarPersonalidade) R.pintarPersonalidade();
         } catch (e) { bts.forEach((x) => { x.disabled = false; }); R.erro(e); return; }
         fundo.classList.add('saindo');
-        setTimeout(() => { fundo.remove(); aberta = false; }, 220);
+        setTimeout(() => { fundo.remove(); aberta = false; if (R.escolherNomeIa) R.escolherNomeIa(); }, 220);
       };
     });
   };
