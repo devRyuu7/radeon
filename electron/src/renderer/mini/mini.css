@@ -224,3 +224,20 @@ body.modo-doca.doca-baixo { padding: 10px 8px 0; align-items: flex-end; }
 .doca-baixo .dc-desce { animation-name: dcSobe; }
 @keyframes dcDesce { from { opacity: .3; transform: translateY(-24px) scaleY(.6) scaleX(.85); } }
 @keyframes dcSobe { from { opacity: .3; transform: translateY(24px) scaleY(.6) scaleX(.85); } }
+
+/* ilha nas laterais: encostada na borda esquerda/direita, no meio da altura; abre deslizando pro lado */
+body.modo-doca.doca-lado { padding: 8px 10px 8px 0; align-items: center; justify-content: flex-start; }
+body.modo-doca.doca-dir { padding: 8px 0 8px 10px; justify-content: flex-end; }
+.doca-lado .doca { align-items: flex-start; }
+.doca-dir .doca { align-items: flex-end; }
+.doca-lado .dc-mini { width: 12px; height: 56px; border-radius: 0 10px 10px 0; }
+.doca-lado .dc-mini:hover { width: 16px; height: 70px; }
+.doca-dir .dc-mini { border-radius: 10px 0 0 10px; }
+.doca-lado .dc-pilula { border: 1px solid rgba(255, 255, 255, .08); border-left: 0; border-radius: 0 20px 20px 0; padding: 8px 14px 8px 12px; }
+.doca-dir .dc-pilula { border-left: 1px solid rgba(255, 255, 255, .08); border-right: 0; border-radius: 20px 0 0 20px; padding: 8px 12px 8px 14px; }
+.doca-lado .ov-caixa { width: 340px; border: 1px solid rgba(255, 255, 255, .08); border-left: 0; border-radius: 0 26px 26px 0; transform-origin: left center; }
+.doca-dir .ov-caixa { border-left: 1px solid rgba(255, 255, 255, .08); border-right: 0; border-radius: 26px 0 0 26px; transform-origin: right center; }
+.doca-esq .dc-desce { animation-name: dcEsq; }
+.doca-dir .dc-desce { animation-name: dcDir; }
+@keyframes dcEsq { from { opacity: .3; transform: translateX(-24px) scaleX(.6) scaleY(.85); } }
+@keyframes dcDir { from { opacity: .3; transform: translateX(24px) scaleX(.6) scaleY(.85); } }

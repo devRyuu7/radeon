@@ -105,13 +105,18 @@ function criarMini(ctx) {
   }
   const fecharPopup = (tag) => { if (pp) pp.webContents.send('popupFechar', tag); };
 
-  // ---------------- ilha presa na borda (topo ou baixo, no meio da tela)
+  // ---------------- ilha presa na borda (topo, baixo, esquerda ou direita)
   const docaAtiva = () => (motor.cfg.overlay_estilo || 'topo') !== 'flutuante';
   function docaBounds(w, h) {
     const d = screen.getPrimaryDisplay();
     const a = d.workArea;
+    const e = motor.cfg.overlay_estilo;
+    if (e === 'esquerda' || e === 'direita') {     // nas laterais: no meio da altura, encostada na borda
+      const y = Math.round(a.y + (a.height - h) / 2);
+      return { x: e === 'esquerda' ? a.x : a.x + a.width - w, y, width: w, height: h };
+    }
     const x = Math.round(a.x + (a.width - w) / 2);
-    const y = motor.cfg.overlay_estilo === 'baixo' ? a.y + a.height - h : d.bounds.y;
+    const y = e === 'baixo' ? a.y + a.height - h : d.bounds.y;
     return { x, y, width: w, height: h };
   }
 

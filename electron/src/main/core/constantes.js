@@ -7,7 +7,7 @@ const TIPOS = ['modelo', 'rig', 'textura', 'render', 'animação', 'cenário', '
 const MODOS = ['perguntar', 'auto', 'ignorar'];
 
 const DEFAULT_CFG = {
-  overlay_pos: null, overlay_visivel: true, overlay_estilo: 'topo',   // 'topo'/'baixo' = ilha presa na borda; 'flutuante' = a antiga
+  overlay_pos: null, overlay_visivel: true, overlay_estilo: 'topo',   // 'topo'/'baixo'/'esquerda'/'direita' = ilha presa na borda; 'flutuante' = a antiga
   janela_pos: null,
   ocio_seg: 120, exigir_processo_blender: true, meta_minima_h: 0.0, horas_max_dia: 8.0,
   dias_trabalho: [0, 1, 2, 3, 4, 5],          // 0 = segunda ... 6 = domingo

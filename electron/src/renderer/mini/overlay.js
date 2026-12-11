@@ -18,13 +18,14 @@
 
   // ---- ilha presa na borda (topo/baixo): pontinho -> pilula com o tempo -> clicou, ela desce e mostra tudo
   const doca = $('#doca');
-  let modoDoca = null;                                     // null (flutuante) | 'topo' | 'baixo'
+  let modoDoca = null;                                     // null (flutuante) | 'topo' | 'baixo' | 'esquerda' | 'direita'
   let dcEstado = localStorage.getItem('doca-mini') === '1' ? 'mini' : 'pilula';   // 'mini' | 'pilula' | 'aberta'
   let dcVolta = dcEstado, tDcFechar = null;
   function medir() {
     if (modoDoca) {
       const r = doca.getBoundingClientRect();
-      acao('docaTamanho', Math.ceil(r.width) + 16, Math.ceil(r.height) + 10);
+      const lado = modoDoca === 'esquerda' || modoDoca === 'direita';   // folga pra sombra do lado de dentro da tela
+      acao('docaTamanho', Math.ceil(r.width) + (lado ? 10 : 16), Math.ceil(r.height) + (lado ? 16 : 10));
     } else acao('overlayTamanho', Math.ceil(document.body.scrollHeight));
   }
   function dcMostrar(st, animar = true) {
@@ -38,12 +39,15 @@
     requestAnimationFrame(medir);
   }
   function aplicarEstilo(est) {
-    const novo = est === 'flutuante' ? null : est === 'baixo' ? 'baixo' : 'topo';
+    const novo = est === 'flutuante' ? null : ['baixo', 'esquerda', 'direita'].includes(est) ? est : 'topo';
     if (novo === modoDoca && document.body.dataset.estilo) return;
     const era = modoDoca;
     modoDoca = novo; document.body.dataset.estilo = novo || 'flutuante';
     document.body.classList.toggle('modo-doca', !!novo);
     document.body.classList.toggle('doca-baixo', novo === 'baixo');
+    document.body.classList.toggle('doca-lado', novo === 'esquerda' || novo === 'direita');
+    document.body.classList.toggle('doca-esq', novo === 'esquerda');
+    document.body.classList.toggle('doca-dir', novo === 'direita');
     if (novo) {
       aberta = false; pilula.classList.add('escondido');
       doca.classList.remove('escondido');

@@ -30,7 +30,7 @@
       </div>
       <div class="cartao entra"><div class="kick">Avisos</div>
         ${linha('Overlay', 'mini timer por cima de tudo', '<div class="aj-par"><button class="btn peq" id="aj-recentrar" title="Volta o overlay flutuante pro canto">Centralizar</button><div class="toggle" id="aj-overlay"></div></div>')}
-        ${linha('Onde fica o overlay', 'ilha presa em cima ou embaixo da tela, ou solta pra arrastar', segm('overlay_estilo', [['topo', 'Ilha em cima'], ['baixo', 'Ilha embaixo'], ['flutuante', 'Flutuante']]))}
+        ${linha('Onde fica o overlay', 'ilha presa numa borda da tela, ou solta pra arrastar', segm('overlay_estilo', [['topo', 'Em cima'], ['baixo', 'Embaixo'], ['esquerda', 'Esquerda'], ['direita', 'Direita'], ['flutuante', 'Flutuante']]))}
         ${linha('Pop-ups', '', '<div class="aj-par"><button class="btn peq" id="aj-t-pop">Testar</button><div class="toggle" data-tog="notificacao_windows"></div></div>')}
         ${linha('Sons', '', '<div class="aj-par"><button class="btn peq" id="aj-t-som">Testar</button><div class="segm" id="aj-som"><button data-v="off">Off</button><button data-v="baixo">Baixo</button><button data-v="médio">Médio</button><button data-v="alto">Alto</button></div></div>')}
         ${linha('Som do chat da Comunidade', 'toca quando chega mensagem · 0 = sem som', '<div class="aj-par"><button class="btn peq" id="aj-chat-teste" title="Ouvir">▶</button><input type="range" min="0" max="100" id="aj-chat-vol"><span class="aj-status" id="aj-chat-vol-n"></span></div>')}
