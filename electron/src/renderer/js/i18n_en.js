@@ -1080,4 +1080,5 @@
 "Mandamos um código de # dígitos para":"We sent a #-digit code to",
 ". Ele vale por # minutos.":". It's valid for # minutes.",
 "Mandamos um código para":"We sent a code to",
-". Confirmando, você consegue recuperar a senha e a conta ganha verificação em # etapas.":". Once confirmed, you can recover your password and the account gets #-step verification."};
+". Confirmando, você consegue recuperar a senha e a conta ganha verificação em # etapas.":". Once confirmed, you can recover your password and the account gets #-step verification.",
+"Automático: mistura o sotaque e a gíria do Brasil todo":"Automatic: mixes accents and slang from all over Brazil"};

@@ -139,8 +139,8 @@ class Companheiro {
     return n.length && /\p{L}/u.test(n[0]) ? cap(n[0].toLowerCase()) : '';
   }
   get virg() { return this.nome ? `, ${this.nome}` : ''; }
-  /** Personalidade escolhida (gentil | agil | resenha); sem escolha ainda = gentil. */
-  get pers() { return P.valida(this.voz.cfg.personalidade); }
+  /** Personalidade: automatica pra todo mundo (mistura os sotaques do Brasil todo; ninguem escolhe). */
+  get pers() { return P.AUTO; }
   /** Fala pronta da personalidade, com nome/genero ja preenchidos. */
   /** nome do assistente (a pessoa escolhe; padrao Vertex) */
   get eu() { return String(this.voz.cfg.nome_ia || '').trim() || 'Vertex'; }
@@ -151,7 +151,7 @@ class Companheiro {
       : l === 'es' ? '\n\nIMPORTANTE: o dono usa o app em espanhol. Responda SEMPRE em espanhol (español), no mesmo tom.' : '';
   }
   f(chave, vars = {}) {
-    return P.fala(this.pers, chave, { eu: this.eu, virg: this.virg, mano: this.g('mano', 'mana'), bem: this.g('Bem-vindo', 'Bem-vinda'),
+    return P.fala(this.pers, chave, { eu: this.eu, virg: this.virg, genero: this.genero, mano: this.g('mano', 'mana'), bem: this.g('Bem-vindo', 'Bem-vinda'),
       orgulho: this.g('orgulhoso', 'orgulhosa'), ...vars });
   }
   pode(chave, intervalo) { return agoraS() - (this.mem.d.ultima[chave] || 0) >= intervalo; }
@@ -206,6 +206,12 @@ class Companheiro {
     } else {
       const dias = ult ? (agoraS() - ult) / 86400 : 0;
       partes.push(this.f(dias >= 3 ? 'ola_sumiu' : 'ola', { cumpr }));
+      // comentario da hora do dia (manha, tarde, noite, madrugada) e do dia da semana (segunda, sexta, fim de semana)
+      const periodo = h >= 5 && h < 12 ? 'manha' : h >= 12 && h < 18 ? 'tarde' : h >= 18 ? 'noite' : 'madrugada';
+      if (periodo === 'madrugada' || Math.random() < 0.6) partes.push(this.f(`periodo_${periodo}`));
+      const dsem = new Date().getDay();
+      const dia = dsem === 1 ? 'segunda' : dsem === 5 ? 'sexta' : dsem === 0 || dsem === 6 ? 'fim_de_semana' : '';
+      if (dia && this.mem.d.ultima.dia_semana !== isoHoje()) { this.mem.d.ultima.dia_semana = isoHoje(); partes.push(this.f(dia)); }
       const streak = this.motor.streak || 0;
       if (streak >= 2 && this.pers !== 'agil') partes.push(this.f('sequencia', { n: streak }));
       const pz = this.prazoMaisPerto();
@@ -251,7 +257,7 @@ class Companheiro {
     if (this.voz.cfg.ia_ligada && chave && !this.iaOcupada) {
       this.iaOcupada = true;
       const sistema = `Você é ${this.eu} (esse é o seu nome, quem escolheu foi o dono), ` + 'parceiro de trabalho de um artista 3D. Fale português do Brasil, informal, em no máximo 2 frases curtas faladas em voz alta, sem emojis. A pessoa saiu do trabalho para procrastinar: dê uma bronca bem-humorada e firme para ela voltar. Concorde com o gênero '
-        + (this.genero === 'F' ? 'feminino' : 'masculino') + '. ' + P.PERSONALIDADES[this.pers].estilo + this.idiomaIa;
+        + (this.genero === 'F' ? 'feminino' : 'masculino') + '. ' + P.estilo(this.pers) + this.idiomaIa;
       const msg = [{ role: 'user', content: `Nome: ${nome || 'sem nome'}. Está há ${mins} min em: ${onde}. Devia estar fazendo: ${o}. Esta é a bronca número ${vez}.` }];
       try { const r = await this.perguntarIa(chave, sistema, msg); if (r) texto = r.trim(); } catch (_) { /* usa a frase pronta */ }
       this.iaOcupada = false;
@@ -334,6 +340,19 @@ class Companheiro {
     if (meta && feito >= meta * 0.5 && feito < meta && this.metadeDia !== hoje && this.mem.d.ultima.metade !== hoje) {
       this.metadeDia = hoje; this.mem.d.ultima.metade = hoje;
       this.dizer(this.f('metade', { falta: hm(meta - feito) }));
+      return;
+    }
+    // trabalhando de madrugada (0h as 5h): manda dormir, no maximo 1 vez a cada 3 horas
+    const hora = new Date().getHours();
+    if (est === 'ativo' && hora < 5 && this.sessaoAtiva > 10 * 60 && this.pode('madrugada', 3 * 3600)) {
+      this.marcou('madrugada');
+      this.dizer(this.f('madrugada_trampo'));
+      return;
+    }
+    // meio-dia trabalhando: lembra do almoco, 1 vez por dia
+    if (est === 'ativo' && hora === 12 && this.mem.d.ultima.almoco !== hoje) {
+      this.mem.d.ultima.almoco = hoje;
+      this.dizer(this.f('almoco'));
       return;
     }
     if (this.sessaoAtiva > 100 * 60 && this.pode('pausa', 90 * 60)) {
@@ -496,7 +515,7 @@ class Companheiro {
       + 'Concorde com o gênero do dono ao se dirigir a ele/ela. Use os dados abaixo para falar de progresso, prazos, faturamento e ranking; não invente números. '
       + "Se o dono contar algo pessoal útil pra lembrar depois (gostos, objetivos, dificuldades), termine com uma linha separada no formato 'LEMBRAR: <fato curto>'.\n\nDADOS:\n"
       + JSON.stringify(dados) + '\n\nPERSONALIDADE ESCOLHIDA PELO DONO (siga sempre, ela manda no tom mais que o resto): '
-      + P.PERSONALIDADES[this.pers].estilo + this.idiomaIa;
+      + P.estilo(this.pers) + this.idiomaIa;
     const msgs = [];
     for (const x of this.mem.d.conversa.slice(-16)) {
       const papel = x.q === 'dono' ? 'user' : 'assistant';

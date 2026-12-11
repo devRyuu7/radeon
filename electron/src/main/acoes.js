@@ -137,7 +137,7 @@ function criarAcoes(ctx) {
     },
     testarVoz: () => { ctx.voz.calar(); ctx.voz.falar(ctx.comp.f('teste_voz'), true); return true; },
     apresentarNome: () => { ctx.voz.calar(); ctx.voz.falar(ctx.comp.f('novo_nome'), true); return true; },
-    personalidades: () => ({ escolhida: ctx.voz.cfg.personalidade || null, lista: require('./personalidades').lista() }),
+    personalidades: () => ({ escolhida: 'auto', lista: require('./personalidades').lista() }),   // automatica: nao pergunta mais
     calar: () => { ctx.voz.calar(); return true; },
     vozAcabou: (gen) => { const fn = ctx.tocando.get(gen); if (fn) fn(); return true; },
     conversaAberta: (v) => { ctx.setConversaAberta(!!v); return true; },

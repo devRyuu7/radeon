@@ -1080,4 +1080,5 @@
 "Mandamos um código de # dígitos para":"Te enviamos un código de # dígitos a",
 ". Ele vale por # minutos.":". Vale por # minutos.",
 "Mandamos um código para":"Te enviamos un código a",
-". Confirmando, você consegue recuperar a senha e a conta ganha verificação em # etapas.":". Al confirmarlo, puedes recuperar la contraseña y la cuenta gana verificación en # pasos."};
+". Confirmando, você consegue recuperar a senha e a conta ganha verificação em # etapas.":". Al confirmarlo, puedes recuperar la contraseña y la cuenta gana verificación en # pasos.",
+"Automático: mistura o sotaque e a gíria do Brasil todo":"Automático: mezcla acentos y jerga de todo Brasil"};

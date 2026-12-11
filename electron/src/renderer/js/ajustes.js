@@ -71,7 +71,7 @@
         ${linha('Nome do assistente', 'é assim que ele se apresenta e aparece na conversa', '<div class="aj-par"><input type="text" id="aj-nome-ia" maxlength="16" style="width:150px" spellcheck="false"><button class="btn peq" id="aj-nome-ia-ok">Salvar</button></div>')}
         ${linha('Falar comigo', '', '<div class="toggle" id="aj-voz-on"></div>')}
         ${linha('Voz', '', '<div class="aj-par"><select id="aj-voz-id" style="width:170px"></select><button class="btn peq" id="aj-voz-busca">Procurar</button><button class="btn peq" id="aj-voz-teste" title="Testar voz">▶</button></div>')}
-        ${linha('Jeito', '', '<div class="segm" id="aj-pers"><button data-v="gentil">Gentil</button><button data-v="agil">Ágil</button><button data-v="resenha">Resenha</button></div>')}
+        ${linha('Jeito', 'Automático: mistura o sotaque e a gíria do Brasil todo', '<button class="btn peq" id="aj-pers-ouvir">Ouvir</button>')}
         ${linha('Volume da voz', 'só a voz do Vertex, não mexe no resto do PC', '<div class="aj-par"><input type="range" min="0" max="100" id="aj-voz-vol"><span class="aj-status" id="aj-voz-vol-n"></span></div>')}
         ${linha('Quanto fala', '', '<div class="segm" id="aj-voz-freq"><button data-v="pouco">Pouco</button><button data-v="normal">Normal</button><button data-v="bastante">Bastante</button></div>')}
         ${linha('IA na conversa', '', '<div class="toggle" id="aj-ia-on"></div>')}
@@ -190,7 +190,6 @@
     }
     sel.value = v.cfg.voz_id || '';
     R.$$('#aj-voz-freq button').forEach((b) => b.classList.toggle('on', (v.cfg.frequencia || 'normal') === b.dataset.v));
-    R.$$('#aj-pers button').forEach((b) => b.classList.toggle('on', (v.cfg.personalidade || 'gentil') === b.dataset.v));
     if (document.activeElement !== R.$('#aj-nome-ia')) R.$('#aj-nome-ia').value = v.cfg.nome_ia || 'Vertex';
     st('#aj-voz-st', v.ultimoErro ? `último erro: ${v.ultimoErro}` : (v.realista ? '' : 'sem internet: voz do Windows'), v.ultimoErro ? 'laranja' : '');
   }
@@ -199,7 +198,7 @@
   R.$('#aj-ia-on').onclick = () => setVoz('ia_ligada', !R.$('#aj-ia-on').classList.contains('on'));
   R.$('#aj-voz-id').onchange = (e) => setVoz('voz_id', e.target.value);
   R.$$('#aj-voz-freq button').forEach((b) => { b.onclick = () => setVoz('frequencia', b.dataset.v); });
-  R.$$('#aj-pers button').forEach((b) => { b.onclick = () => setVoz('personalidade', b.dataset.v).then(() => R.acao('testarVoz')); });
+  R.$('#aj-pers-ouvir').onclick = () => R.acao('testarVoz').catch(R.erro);
   R.pintarPersonalidade = () => pintarVoz();
   R.$('#aj-nome-ia-ok').onclick = async () => {
     const nome = R.$('#aj-nome-ia').value.trim();
