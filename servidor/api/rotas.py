@@ -371,6 +371,27 @@ def r_com_enviar(s, h, m, u):
     return 201, s.enviar_msg(u, m.group(1), h.json())
 
 
+@rota("GET", "/api/v1/comunidade/figurinhas", auth="sessao", muda_conta=False)
+def r_com_figs(s, h, m, u):
+    return s.figurinhas(u)
+
+
+@rota("POST", "/api/v1/comunidade/figurinhas", auth="sessao", muda_conta=False)
+def r_com_fig_criar(s, h, m, u):
+    return 201, s.criar_figurinha(u, h.json())
+
+
+@rota("DELETE", r"/api/v1/comunidade/figurinhas/u:([0-9a-f]{24})", auth="sessao", muda_conta=False)
+def r_com_fig_apagar(s, h, m, u):
+    return s.apagar_figurinha(u, m.group(1))
+
+
+@rota("GET", r"/api/v1/comunidade/figs/([0-9a-f]{24})")
+def r_com_fig_img(s, h, m, u):
+    dados, mime = s.imagem_figurinha(m.group(1))
+    return ("raw", dados, mime)
+
+
 @rota("GET", r"/api/v1/comunidade/imgs/([0-9a-f]{24})")
 def r_com_img(s, h, m, u):
     dados, mime = s.imagem_chat(m.group(1))

@@ -234,11 +234,15 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
     comMsgs: (sala, depois) => guard(api().req('GET', `/api/v1/comunidade/${salaOk(sala)}/msgs?depois=${Math.max(0, Number(depois) || 0)}`)),
     comEnviar: (sala, texto, gif, extra) => {
       const x = extra && typeof extra === 'object' ? extra : {};
-      const figurinha = /^[a-z0-9_-]{1,30}$/.test(String(x.figurinha || '')) ? String(x.figurinha) : undefined;
+      const figurinha = /^([a-z0-9_-]{1,30}|u:[0-9a-f]{24})$/.test(String(x.figurinha || '')) ? String(x.figurinha) : undefined;
       const imagem = typeof x.imagem === 'string' && x.imagem.length < 1300000 ? x.imagem : undefined;
       return guard(api().req('POST', `/api/v1/comunidade/${salaOk(sala)}/msgs`,
         { body: { texto: String(texto || '').slice(0, 500), gif: gif ? String(gif) : undefined, figurinha, imagem } }));
     },
+    comFigs: () => guard(api().req('GET', '/api/v1/comunidade/figurinhas')),
+    comFigCriar: (nome, imagem) => guard(api().req('POST', '/api/v1/comunidade/figurinhas',
+      { body: { nome: String(nome || '').slice(0, 30), imagem: typeof imagem === 'string' && imagem.length < 440000 ? imagem : '' } })),
+    comFigApagar: (id) => guard(api().req('DELETE', `/api/v1/comunidade/figurinhas/${/^u:[0-9a-f]{24}$/.test(String(id)) ? id : 'u:0'}`)),
     comApagarMsg: (id) => guard(api().req('DELETE', `/api/v1/comunidade/msgs/${Math.trunc(Number(id)) || 0}`)),
     comCriarSala: (cfg) => guard(api().req('POST', '/api/v1/comunidade/salas', { body: cfg || {} })),
     comMudarSala: (sala, cfg) => guard(api().req('PATCH', `/api/v1/comunidade/salas/${salaOk(sala)}`, { body: cfg || {} })),

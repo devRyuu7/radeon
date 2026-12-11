@@ -1662,3 +1662,17 @@ body.wg-movendo, body.wg-movendo * { cursor: grabbing !important; user-select: n
 .cm-colada img { width: 120px; height: 90px; object-fit: cover; border-radius: 4px; border: 1px solid var(--linha); }
 .cm-colada > div { display: flex; flex-direction: column; gap: 4px; }
 .cm-colada small { color: var(--mudo); }
+
+/* figurinhas: abas Vertex / Comunidade / Minhas e importar */
+.cm-fig-abas { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+.cm-fig-abas [data-fig-aba] { background: none; border: 1px solid var(--linha); color: var(--mudo); padding: 4px 10px; border-radius: 999px; font: 700 11px var(--f-tit); letter-spacing: .5px; cursor: pointer; }
+.cm-fig-abas [data-fig-aba].on { color: var(--acc); border-color: var(--acc); background: color-mix(in srgb, var(--acc) 10%, transparent); }
+.cm-fig-abas [data-fig-importar] { margin-left: auto; }
+.cm-figs button { position: relative; }
+.cm-figs img { object-fit: contain; }
+.cm-fig-x { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%; background: var(--acc); color: #fff; font: 700 10px/18px sans-serif; font-style: normal; text-align: center; opacity: 0; transition: opacity .12s; }
+.cm-figs button:hover .cm-fig-x { opacity: 1; }
+.cm-figs .peq-txt { grid-column: 1 / -1; }
+
+.cm-link { color: var(--acc-claro, var(--acc)); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; word-break: break-all; }
+.cm-link:hover { color: var(--acc); }

@@ -98,7 +98,14 @@ class Motor extends EventEmitter {
     if (this.pausado) return;
     if (this.pausa) { this.tracker.last = null; return; }
     const { titulo, exe } = this.fontes.janela();
-    const idle = this.fontes.ocio();
+    let idle = this.fontes.ocio();
+    const sus = this.fontes.seguranca ? this.fontes.seguranca(agora, idle) : null;
+    if (sus) idle = Math.max(idle, 1e6);            // automacao/autoclicker: o tempo nao conta
+    if ((sus && sus.motivo) !== (this.suspeita && this.suspeita.motivo)) {
+      if (sus) { this.log(`🛡 Foco travado: ${sus.texto}`); this.emit('suspeita', sus); }
+      else if (this.suspeita) this.emit('suspeitaFim', this.suspeita);
+    }
+    this.suspeita = sus;
     this.lastIdle = idle;
     this.tracker.tick(agora, titulo, exe, idle);
     const antes = this.vigia.last;
@@ -197,7 +204,8 @@ class Motor extends EventEmitter {
       estado: this.pausa ? 'pausa' : this.vigia.distraido ? 'distraido' : t.estado,
       pausaSeg: this.pausa ? Math.floor((Date.now() - this.pausa.desde) / 1000) : 0,
       peloArquivo: t.peloArquivo, titulo: t.titulo, app: t.appNome, verbo: t.verbo, fase: t.fase,
-      onde: this.vigia.onde, procSeg: this.vigia.seg, ocio: Math.floor(this.lastIdle),
+      onde: this.vigia.onde, procSeg: this.vigia.seg, ocio: Math.floor(Math.min(this.lastIdle, 86400)),
+      suspeita: this.suspeita ? this.suspeita.texto : '',
       ocioLimite: Number(this.cfg.ocio_seg || 120),
       atual: c ? { ...c, segundos: (c.segundos || 0) + t.pendingFor(c.id) } : null,
       proximo: c ? this.store.proximo(c) : null,

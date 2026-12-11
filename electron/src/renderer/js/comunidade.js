@@ -84,7 +84,11 @@
   const RE_AT = /(^|[^\w@])@([A-Za-z0-9_.]{3,20})/g;
   const meMarca = (t) => { const e = eu(); if (!e || !t) return false; for (const x of t.matchAll(RE_AT)) if (x[2].toLowerCase() === e) return true; return false; };
   const textoHtml = (t) => R.esc(t).replace(/(^|[^\w@])@([A-Za-z0-9_.]{3,20})/g,
-    (_, a, u) => `${a}<span class="cm-at${u.toLowerCase() === eu() ? ' eu' : ''}">@${u}</span>`);
+    (_, a, u) => `${a}<span class="cm-at${u.toLowerCase() === eu() ? ' eu' : ''}">@${u}</span>`)
+    .replace(/\b(?:https?:\/\/|www\.)[^\s<>"']{2,300}/gi, (u) => {
+      const limpo = u.replace(/[.,;:!?)\]}]+$/, '');
+      return `<a class="cm-link" data-link-msg="${limpo}">${limpo}</a>${u.slice(limpo.length)}`;
+    });
   const msgHtml = (m, ant) => {
     const junto = ant && ant.usuario === m.usuario && m.em - ant.em < 300;
     return `<div class="cm-msg${junto ? ' junto' : ''}${meMarca(m.texto) ? ' me-marca' : ''}" data-id="${m.id}" data-u="${R.esc(m.usuario)}">
@@ -92,6 +96,7 @@
       <div class="cm-bolha">${junto ? '' : `<div class="cm-quem"><b style="color:${R.esc(m.cor || '#ddd')}">${R.esc(m.nome)}</b>${R.selo(m)}${m.dono ? ' <span class="tag-dono so-ic">👑</span>' : ''}<small>@${R.esc(m.usuario)} · ${horaDe(m.em)}</small></div>`}
         ${m.texto ? `<p>${textoHtml(m.texto)}</p>` : ''}${m.gif ? `<img class="cm-gifimg" src="${R.esc(m.gif)}" alt="GIF" loading="lazy">` : ''}${
   m.figurinha && FIGS.includes(m.figurinha) ? `<img class="cm-figimg" src="figurinhas/${m.figurinha}.svg" alt="figurinha" draggable="false">` : ''}${
+  m.figurinha_url ? `<img class="cm-figimg" src="${R.esc(R.url(m.figurinha_url))}" alt="figurinha" draggable="false" onerror="this.remove()">` : ''}${
   m.imagem ? `<img class="cm-imgmsg" src="${R.esc(R.url(m.imagem))}" alt="imagem" loading="lazy" data-zoom>` : ''}
       </div>${m.pode_apagar ? '<button class="cm-apagar" title="Apagar mensagem">🗑</button>' : ''}</div>`;
   };
@@ -112,6 +117,16 @@
     if (rolar || noFim) box.scrollTop = box.scrollHeight;
   }
   R.$('#cm-msgs').addEventListener('click', async (e) => {
+    const lk = e.target.closest('[data-link-msg]');
+    if (lk) {
+      let url = lk.dataset.linkMsg;
+      if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
+      let host = url;
+      try { host = new URL(url).hostname; } catch { /* fica o texto */ }
+      R.confirmar('Abrir link externo?', `Vai abrir ${host} no navegador. O Vertex barra os links perigosos que conhece, mas só abra se confiar em quem mandou.`, 'Abrir')
+        .then((ok) => { if (ok) R.acao('abrirLink', url); });
+      return;
+    }
     const a = e.target.closest('[data-link]');
     if (a) { R.acao('abrirLink', a.dataset.link); return; }
     const zoom = e.target.closest('[data-zoom]');
@@ -197,11 +212,61 @@
     pop.hidden = false;
     if (st.gifs) { procurarGifs(''); pop.querySelector('input').focus(); }
   });
+  // ---- figurinhas: as do Vertex, as da galera e as minhas (importo uma imagem e ela vira figurinha)
+  let abaFig = localStorage.getItem('cm-fig-aba') || 'vertex';
+  let figsServ = null;
+  const botaoFig = (id, src, nome, apagar) => `<button type="button" data-fig="${R.esc(id)}" title="${R.esc(nome)}"><img src="${R.esc(src)}" alt="" draggable="false" loading="lazy" onerror="this.parentNode.remove()">${
+    apagar ? `<i class="cm-fig-x" data-fig-x="${R.esc(id)}" title="Apagar esta figurinha">✕</i>` : ''}</button>`;
+  function pintarFigs() {
+    if (pop.hidden || pop.dataset.t !== 'fig') return;
+    const abas = [['vertex', 'Vertex'], ['comunidade', 'Comunidade'], ['minhas', 'Minhas']];
+    let corpo;
+    if (abaFig === 'vertex') corpo = FIGS.map((f) => botaoFig(f, `figurinhas/${f}.svg`, f)).join('');
+    else if (!figsServ) corpo = '<p class="mudo peq-txt">carregando…</p>';
+    else {
+      const l = figsServ[abaFig] || [];
+      corpo = l.map((f) => botaoFig(f.id, R.url(f.url), `${f.nome} · @${f.dono}`, f.minha)).join('')
+        || `<p class="mudo peq-txt">${abaFig === 'minhas' ? 'Você ainda não importou nenhuma. Clique em Importar.' : 'Ninguém importou figurinha ainda.'}</p>`;
+    }
+    pop.innerHTML = `<div class="cm-fig-abas">${abas.map(([k, t]) => `<button type="button" data-fig-aba="${k}" class="${k === abaFig ? 'on' : ''}">${t}</button>`).join('')}
+      <button type="button" class="btn peq" data-fig-importar>+ Importar</button></div><div class="cm-figs">${corpo}</div>`;
+  }
+  async function carregarFigs() {
+    try { figsServ = await R.acao('comFigs'); } catch (e) { figsServ = { minhas: [], comunidade: [] }; R.erro(e); }
+    pintarFigs();
+  }
+  async function importarFig() {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/png,image/jpeg,image/gif,image/webp';
+    inp.onchange = async () => {
+      const arq = inp.files && inp.files[0];
+      if (!arq) return;
+      try {
+        let blob = arq;
+        if (!(arq.type === 'image/gif' && arq.size <= 300 * 1024)) {      // GIF pequeno fica animado; o resto vira 256 px
+          const bmp = await createImageBitmap(arq);
+          const k = Math.min(1, 256 / Math.max(bmp.width, bmp.height));
+          const cv = document.createElement('canvas');
+          cv.width = Math.max(1, Math.round(bmp.width * k)); cv.height = Math.max(1, Math.round(bmp.height * k));
+          cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+          blob = await new Promise((ok) => cv.toBlob(ok, 'image/webp', 0.9));
+        }
+        if (!blob || blob.size > 320 * 1024) throw new Error('Figurinha grande demais (até 320 KB).');
+        const nome = arq.name.replace(/\.[^.]+$/, '').slice(0, 30);
+        await R.acao('comFigCriar', nome, await base64(blob));
+        R.som('clique'); R.aviso('Figurinha importada. Já dá pra mandar!');
+        abaFig = 'minhas'; localStorage.setItem('cm-fig-aba', abaFig);
+        await carregarFigs();
+      } catch (e) { R.erro(e); }
+    };
+    inp.click();
+  }
   R.$('#cm-fig').addEventListener('click', () => {
     if (!pop.hidden && pop.dataset.t === 'fig') return fecharPop();
     pop.dataset.t = 'fig';
-    pop.innerHTML = `<div class="cm-figs">${FIGS.map((f) => `<button type="button" data-fig="${f}" title="${f}"><img src="figurinhas/${f}.svg" alt="${f}" draggable="false"></button>`).join('')}</div>`;
     pop.hidden = false;
+    pintarFigs();
+    carregarFigs();
   });
 
   // ---- colar imagem (Ctrl+V com uma imagem copiada): mostra a previa e manda reduzida
@@ -270,6 +335,15 @@
       inp.value = inp.value.slice(0, p) + em.dataset.e + inp.value.slice(p); inp.focus(); inp.selectionStart = inp.selectionEnd = p + em.dataset.e.length; return; }
     const g = e.target.closest('[data-gif]');
     if (g) { fecharPop(); enviar('', g.dataset.gif); return; }
+    const aba = e.target.closest('[data-fig-aba]');
+    if (aba) { abaFig = aba.dataset.figAba; localStorage.setItem('cm-fig-aba', abaFig); pintarFigs(); return; }
+    if (e.target.closest('[data-fig-importar]')) { importarFig(); return; }
+    const fx = e.target.closest('[data-fig-x]');
+    if (fx) {
+      e.stopPropagation();
+      R.acao('comFigApagar', fx.dataset.figX).then(carregarFigs, R.erro);
+      return;
+    }
     const f = e.target.closest('[data-fig]');
     if (f) { fecharPop(); R.som('clique'); enviar('', null, { figurinha: f.dataset.fig }); return; }
     if (e.target.closest('[data-gif-link]')) {
@@ -277,7 +351,7 @@
       if (v) { fecharPop(); enviar('', v); }
     }
   });
-  document.addEventListener('click', (e) => { if (!pop.hidden && !e.target.closest('#cm-form')) fecharPop(); });
+  document.addEventListener('click', (e) => { if (!pop.hidden && e.target.isConnected && !e.target.closest('#cm-form')) fecharPop(); });   // isConnected: clique em aba que acabou de ser redesenhada
 
   // ---------------------------------------------------------------- criar / configurar sala (so o dono)
   function formSala(s) {

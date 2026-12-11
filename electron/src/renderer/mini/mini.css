@@ -184,3 +184,43 @@ html, body { margin: 0; background: transparent; color: var(--txt); font: 13px v
 .pp-x { z-index: 4; right: 8px; top: 6px; }
 .pp-tempo { border-radius: 0; height: 2px; z-index: 2; box-shadow: 0 0 6px var(--c); }
 @media (prefers-reduced-motion: reduce) { .pp-neon, .pp-coroa { animation: none; } }
+
+/* ---------------- ilha presa na borda da tela (topo/baixo): pontinho, pilula e aberta */
+body.modo-doca { padding: 0 8px 10px; display: flex; justify-content: center; align-items: flex-start; overflow: hidden; }
+body.modo-doca.doca-baixo { padding: 10px 8px 0; align-items: flex-end; }
+.doca { display: flex; flex-direction: column; align-items: center; width: max-content; }
+.doca-baixo .doca { flex-direction: column-reverse; }
+.dc-so { display: none; }
+.modo-doca .dc-so { display: grid; }
+.modo-doca .ov-caixa { width: 360px; border-radius: 0 0 26px 26px; border-top: 0; transform-origin: top center; }
+.doca-baixo .ov-caixa { border-radius: 26px 26px 0 0; border-top: 1px solid rgba(255, 255, 255, .08); border-bottom: 0; transform-origin: bottom center; }
+.modo-doca .ov-caixa > .risco-acc { display: none; }
+.dc-mini { width: 56px; height: 12px; border: 0; padding: 0; cursor: pointer; display: grid; place-items: center;
+  background: rgba(6, 6, 8, .96); border-radius: 0 0 10px 10px; box-shadow: 0 4px 12px rgba(0, 0, 0, .5); transition: height .2s var(--ease), width .2s var(--ease); }
+.dc-mini .ov-bola { width: 6px; height: 6px; }
+.dc-mini:hover { width: 70px; height: 16px; }
+.doca-baixo .dc-mini { border-radius: 10px 10px 0 0; }
+.dc-pilula { display: flex; align-items: center; gap: 9px; padding: 7px 16px 8px; cursor: pointer; user-select: none;
+  background: rgba(6, 6, 8, .96); border: 1px solid rgba(255, 255, 255, .08); border-top: 0; border-radius: 0 0 20px 20px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .6), inset 0 -1px 0 rgba(255, 255, 255, .04); transition: transform .15s var(--ease); }
+.doca-baixo .dc-pilula { border-radius: 20px 20px 0 0; border-top: 1px solid rgba(255, 255, 255, .08); border-bottom: 0; }
+.dc-pilula:hover { transform: scale(1.03); }
+.dc-pilula b { font: 700 15px var(--f-tit); letter-spacing: .5px; font-variant-numeric: tabular-nums; }
+.dc-pilula em { font: 700 9px var(--f-tit); letter-spacing: 1.4px; font-style: normal; color: var(--mudo); padding: 2px 7px; border-radius: 999px; background: var(--card2); }
+.dc-pilula em.focado { color: var(--verde); background: color-mix(in srgb, var(--verde) 14%, transparent); }
+.dc-pilula em.procrastinando, .dc-pilula em.travado { color: #fff; background: var(--acc); }
+.dc-pilula em.pausado { color: var(--laranja); background: color-mix(in srgb, var(--laranja) 14%, transparent); }
+.dc-pilula > span:last-child { font: 700 11px var(--f-tit); color: var(--mudo); }
+.dc-pilula > span:last-child:empty { display: none; }
+.dc-pilula > span.bom { color: var(--verde); } .dc-pilula > span.ruim { color: var(--acc-claro); }
+.dc-pilula.distraido { border-color: color-mix(in srgb, var(--acc) 60%, transparent); animation: alarme 1.2s infinite; }
+.dc-ondas { display: flex; align-items: center; gap: 2px; height: 14px; }
+.dc-ondas i { width: 2px; height: 4px; border-radius: 2px; background: var(--apagado); }
+.dc-ondas.vivo i { background: var(--acc); animation: dcOnda .9s ease-in-out infinite; }
+.dc-ondas.vivo i:nth-child(2) { animation-delay: -.7s; } .dc-ondas.vivo i:nth-child(3) { animation-delay: -.35s; }
+.dc-ondas.vivo i:nth-child(4) { animation-delay: -.55s; } .dc-ondas.vivo i:nth-child(5) { animation-delay: -.15s; }
+@keyframes dcOnda { 0%, 100% { height: 3px; } 50% { height: 13px; } }
+.dc-desce { animation: dcDesce .38s cubic-bezier(.2, 1.2, .35, 1); }
+.doca-baixo .dc-desce { animation-name: dcSobe; }
+@keyframes dcDesce { from { opacity: .3; transform: translateY(-24px) scaleY(.6) scaleX(.85); } }
+@keyframes dcSobe { from { opacity: .3; transform: translateY(24px) scaleY(.6) scaleX(.85); } }

@@ -11,6 +11,7 @@ const APPS_TRABALHO = [
   [['substance 3d designer', 'substance designer'], 'Substance Designer', 'materiais', 'criando materiais'],
   [['substance 3d sampler', 'substance sampler'], 'Substance Sampler', 'materiais', 'criando materiais'],
   [['zbrush'], 'ZBrush', 'escultura', 'esculpindo o high poly'],
+  [['3dcoat', '3d-coat'], '3D-Coat', 'textura', 'texturizando no 3D-Coat'],
   [['mudbox'], 'Mudbox', 'escultura', 'esculpindo'],
   [['toolbag', 'marmoset'], 'Marmoset Toolbag', 'render', 'renderizando'],
   [['rizomuv'], 'RizomUV', 'uv', 'abrindo as UVs'],
@@ -56,14 +57,16 @@ function classificar(titulo, exe, cfg = {}) {
   for (const [trechos, nome, fase, verbo] of APPS_TRABALHO) {
     if (base && trechos.some((x) => base.includes(x))) return { tipo: 'trabalho', nome, fase, verbo };
   }
+  const navegador = base in NAVEGADORES || base in APPS_CONHECIDOS || base === 'applicationframehost';
   for (const x of lista(cfg.apps_trabalho_extra)) {
+    if (navegador || x in NAVEGADORES || x in APPS_CONHECIDOS) continue;     // "chrome" como app de trabalho nao vale
     if (base.includes(x) || (x && tl.includes(x))) return { tipo: 'trabalho', nome: titleCase(x), fase: 'outro', verbo: 'trabalhando' };
   }
   if (isBlender(t, exe, cfg.exigir_processo_blender ?? true)) {
     return { tipo: 'trabalho', nome: 'Blender', fase: 'modelagem', verbo: 'modelando' };
   }
   for (const x of lista(cfg.apps_liberados ?? 'discord')) {
-    if (base.includes(x) || tl.includes(x)) {
+    if (base.includes(x) || (!navegador && tl.includes(x))) {
       const nome = !base.includes(x) ? titleCase(x) : (t || base).split(' - ').pop().slice(0, 30);
       return { tipo: 'liberado', nome, fase: '', verbo: '' };
     }

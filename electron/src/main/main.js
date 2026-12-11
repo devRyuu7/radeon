@@ -6,6 +6,8 @@ const { app, BrowserWindow, ipcMain, Tray, Menu, globalShortcut, powerMonitor, N
 const fs = require('fs');
 const path = require('path');
 const win = require('./win');
+const { Seguranca } = require('./seguranca');
+let seguranca = null;
 const core = require('./core');
 const { criarAcoes } = require('./acoes');
 const { Motor } = require('./motor');
@@ -310,7 +312,19 @@ function ligarMotor() {
   motor.on('procrastinando', (p) => {
     enviar('procrastinando', p);
     comp.aoProcrastinar(p.onde, p.seg, p.aviso);
+    // da 2a bronca em diante: poe o app de 3D de volta na frente (da pra desligar nos Ajustes)
+    if (p.aviso >= 2 && (motor.cfg.trazer_blender ?? true)) {
+      setTimeout(() => {
+        const app3d = seguranca.trazerApp3D();
+        if (app3d) notificar(`Abri o ${app3d} de volta pra você`, `${Math.floor(p.seg / 60)} min em ${p.onde}. Bora terminar o que falta.`, 'aviso', { sempre: true, seg: 10 });
+      }, 4000);
+    }
   });
+  motor.on('suspeita', (s) => {
+    enviar('suspeita', s);
+    notificar('Foco travado 🛡', s.texto, 'aviso', { sempre: true, seg: 14, tag: 'suspeita' });
+  });
+  motor.on('suspeitaFim', () => enviar('suspeita', null));
   motor.on('voltou', (p) => comp.aoVoltar(p.onde, p.seg, p.app));
   motor.on('fase', ({ classe, c }) => comp.aoMudarFase(classe, c));
 }
@@ -617,9 +631,11 @@ app.whenReady().then(() => {
   // teste da tela ao vivo: transmite e assiste no mesmo processo (sem servidor, sem login) e fecha sozinho
   if (process.env.RADEON_TELA_TESTE) { require('./tela_teste').rodar(pastaDados(), ICONE); return; }
   const pasta = pastaDados();
+  seguranca = new Seguranca({ log: (m) => motor && motor.log(m) });
   motor = new Motor(pasta, {
     janela: () => win.janelaEmFoco(),
     ocio: () => powerMonitor.getSystemIdleTime(),
+    seguranca: (agora, idle) => seguranca.checar(agora, idle),
   });
   motor.log(`Vertex (Electron) iniciado · dados em ${pasta}`);
   if (!win.disponivel()) motor.log('⚠ não consegui ler a janela em foco (koffi) — o timer não vai contar.');

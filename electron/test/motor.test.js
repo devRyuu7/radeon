@@ -138,5 +138,6 @@ test('ocio, metas e apps liberados ficam fixos: config.json e Ajustes nao trocam
   const p = path.join(pasta, 'config.json');
   fs.writeFileSync(p, JSON.stringify({ ocio_seg: 28800, meta_minima_h: 0, horas_max_dia: 99, apps_liberados: 'youtube' }));
   const cfg = core.loadCfg(p);
-  assert.deepStrictEqual([cfg.ocio_seg, cfg.horas_max_dia, cfg.apps_liberados], [50, 8, 'discord']);
+  assert.deepStrictEqual([cfg.ocio_seg, cfg.horas_max_dia, cfg.apps_liberados], [50, 8, core.CFG_FIXA.apps_liberados]);
+  assert.ok(!cfg.apps_liberados.includes('youtube'));
 });

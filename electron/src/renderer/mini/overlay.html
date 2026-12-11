@@ -8,10 +8,18 @@
 </head>
 <body class="ov">
   <div class="ov-pilula" id="pilula"><i class="ov-bola" id="p-bola"></i><b id="p-tempo">0m00s</b><span id="p-foco"></span></div>
+  <div class="doca escondido" id="doca">
+    <button class="dc-mini" id="dc-mini" title="Mostrar o Vertex"><i class="ov-bola" id="dc-bola-m"></i></button>
+    <div class="dc-pilula" id="dc-pilula" title="Clique pra abrir">
+      <i class="ov-bola" id="dc-bola"></i><b id="dc-tempo">0m00s</b>
+      <span class="dc-ondas" id="dc-ondas"><i></i><i></i><i></i><i></i><i></i></span>
+      <em id="dc-estado">FORA</em><span id="dc-foco"></span>
+    </div>
+  </div>
   <div class="ov-caixa escondido" id="caixa">
     <div class="ov-foco escondido" id="foco"><b id="foco-pct">FOCO 0%</b><span id="foco-txt"></span></div>
     <i class="risco-acc"></i>
-    <div class="ov-topo"><span id="st" class="ov-st">○ FORA DO TRABALHO</span><button id="menu" class="ov-menu" title="Menu">≡</button></div>
+    <div class="ov-topo"><span id="st" class="ov-st">○ FORA DO TRABALHO</span><button id="dc-recolher" class="ov-menu dc-so" title="Recolher">⌃</button><button id="dc-esconder" class="ov-menu dc-so" title="Esconder (vira um pontinho)">–</button><button id="menu" class="ov-menu" title="Menu">≡</button></div>
     <div class="ov-rot" id="rot">ATUAL</div>
     <div class="ov-cur" id="cur">—</div>
     <div class="ov-tempo"><b id="tempo">0m00s</b><span id="est"></span></div>

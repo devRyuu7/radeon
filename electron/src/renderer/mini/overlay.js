@@ -16,10 +16,57 @@
   const caixa = $('#caixa');
   const pilula = $('#pilula');
 
+  // ---- ilha presa na borda (topo/baixo): pontinho -> pilula com o tempo -> clicou, ela desce e mostra tudo
+  const doca = $('#doca');
+  let modoDoca = null;                                     // null (flutuante) | 'topo' | 'baixo'
+  let dcEstado = localStorage.getItem('doca-mini') === '1' ? 'mini' : 'pilula';   // 'mini' | 'pilula' | 'aberta'
+  let dcVolta = dcEstado, tDcFechar = null;
+  function medir() {
+    if (modoDoca) {
+      const r = doca.getBoundingClientRect();
+      acao('docaTamanho', Math.ceil(r.width) + 16, Math.ceil(r.height) + 10);
+    } else acao('overlayTamanho', Math.ceil(document.body.scrollHeight));
+  }
+  function dcMostrar(st, animar = true) {
+    dcEstado = st;
+    if (st !== 'aberta') { dcVolta = st; localStorage.setItem('doca-mini', st === 'mini' ? '1' : '0'); }
+    $('#dc-mini').classList.toggle('escondido', st !== 'mini');
+    $('#dc-pilula').classList.toggle('escondido', st !== 'pilula');
+    caixa.classList.toggle('escondido', st !== 'aberta');
+    caixa.classList.remove('entra', 'sai', 'dc-desce');
+    if (animar) { const alvo = st === 'aberta' ? caixa : st === 'pilula' ? $('#dc-pilula') : $('#dc-mini'); alvo.classList.remove('dc-desce'); void alvo.offsetWidth; alvo.classList.add('dc-desce'); }
+    requestAnimationFrame(medir);
+  }
+  function aplicarEstilo(est) {
+    const novo = est === 'flutuante' ? null : est === 'baixo' ? 'baixo' : 'topo';
+    if (novo === modoDoca && document.body.dataset.estilo) return;
+    const era = modoDoca;
+    modoDoca = novo; document.body.dataset.estilo = novo || 'flutuante';
+    document.body.classList.toggle('modo-doca', !!novo);
+    document.body.classList.toggle('doca-baixo', novo === 'baixo');
+    if (novo) {
+      aberta = false; pilula.classList.add('escondido');
+      doca.classList.remove('escondido');
+      if (caixa.parentNode !== doca) doca.appendChild(caixa);
+      dcMostrar(dcEstado === 'aberta' ? dcVolta : dcEstado, false);
+    } else {
+      doca.classList.add('escondido');
+      if (caixa.parentNode !== document.body) document.body.insertBefore(caixa, doca.nextSibling);
+      caixa.classList.add('escondido'); pilula.classList.remove('escondido'); aberta = false;
+      if (era) acao('overlayVoltar');
+      requestAnimationFrame(medir);
+    }
+  }
+  $('#dc-mini').onclick = () => dcMostrar('pilula');
+  $('#dc-pilula').addEventListener('click', () => dcMostrar('aberta'));
+  $('#dc-recolher').onclick = () => dcMostrar('pilula');
+  $('#dc-esconder').onclick = () => dcMostrar('mini');
+
   // ---- ilha: fica recolhida no canto (pilula). Abre ao passar o mouse, com aviso ou foco bom; fecha deslizando pro lado
   let aberta = false, segura = 0, tFechar = null, mouseDentro = false;
   function abrir() {
     clearTimeout(tFechar);
+    if (modoDoca) { clearTimeout(tDcFechar); if (dcEstado !== 'aberta') dcMostrar('aberta'); return; }
     if (aberta) return;
     aberta = true;
     acao('overlayModo', 'aberta');
@@ -29,6 +76,11 @@
   }
   function fechar(daqui = 0) {
     clearTimeout(tFechar);
+    if (modoDoca) {                 // aberta por aviso/foco bom ou clique: volta sozinha depois que o mouse sai
+      clearTimeout(tDcFechar);
+      tDcFechar = setTimeout(() => { if (dcEstado === 'aberta' && segura <= 0 && !mouseDentro) dcMostrar(dcVolta); }, Math.max(daqui, 900));
+      return;
+    }
     tFechar = setTimeout(() => {
       if (!aberta || segura > 0 || mouseDentro || drag) return;
       caixa.classList.remove('entra');
@@ -42,8 +94,8 @@
       }, 380);
     }, daqui);
   }
-  document.documentElement.addEventListener('mouseenter', () => { mouseDentro = true; abrir(); });
-  document.documentElement.addEventListener('mouseleave', () => { mouseDentro = false; fechar(700); });
+  document.documentElement.addEventListener('mouseenter', () => { mouseDentro = true; clearTimeout(tDcFechar); if (!modoDoca) abrir(); });
+  document.documentElement.addEventListener('mouseleave', () => { mouseDentro = false; fechar(modoDoca ? 5000 : 700); });
   window.radeon.on('focoBom', (f) => {
     $('#foco-pct').textContent = `FOCO ${f.pct}%`;
     $('#foco-txt').textContent = `${f.min} min no foco sem se distrair. Tá voando 🔥`;
@@ -53,13 +105,14 @@
   });
 
   // ---- tamanho: a janela acompanha a altura do conteudo
-  new ResizeObserver(() => acao('overlayTamanho', Math.ceil(document.body.scrollHeight))).observe(document.body);
+  const ro = new ResizeObserver(() => medir());
+  ro.observe(document.body); ro.observe(doca);
 
   // ---- arrastar (a janela nao pega foco: o Blender continua na frente)
   let drag = null;
-  pilula.addEventListener('mousedown', (e) => { if (e.button === 0) drag = { x: e.screenX, y: e.screenY, moveu: false }; });
+  pilula.addEventListener('mousedown', (e) => { if (e.button === 0 && !modoDoca) drag = { x: e.screenX, y: e.screenY, moveu: false }; });
   caixa.addEventListener('mousedown', (e) => {
-    if (e.button !== 0 || e.target.closest('button')) return;
+    if (e.button !== 0 || e.target.closest('button') || modoDoca) return;
     drag = { x: e.screenX, y: e.screenY, moveu: false };
   });
   window.addEventListener('mousemove', (e) => {
@@ -81,6 +134,7 @@
 
   // ---- estado ao vivo
   window.radeon.on('estado', (e) => {
+    aplicarEstilo(e.ovEstilo || 'topo');
     const st = $('#st');
     const fora = e.antigoAberto ? 'RADEON ANTIGO ABERTO · PAUSADO' : e.semConta ? 'ENTRE NA CONTA · PAUSADO' : null;
     const txt = fora || {
@@ -116,8 +170,20 @@
     $('#p-foco').className = e.foco == null ? '' : e.foco >= 80 ? 'bom' : e.foco < 50 ? 'ruim' : '';
     pilula.classList.toggle('distraido', e.estado === 'distraido' && !fora);
     const al = $('#alerta');
-    al.textContent = (e.alertas || []).join(' · ');
-    al.classList.toggle('escondido', !(e.alertas || []).length);
+    const alertas = [...(e.suspeita ? [`🛡 ${e.suspeita}`] : []), ...(e.alertas || [])];
+    al.textContent = alertas.join(' · ');
+    al.classList.toggle('escondido', !alertas.length);
+    // ilha presa: tempo contando + o que esta acontecendo do lado
+    const travado = !!e.suspeita && !fora;
+    const fase = fora ? 'fora' : travado ? 'travado' : e.estado === 'ativo' ? 'focado' : e.estado === 'distraido' ? 'procrastinando'
+      : ['ocioso', 'pausa'].includes(e.estado) ? 'pausado' : e.estado === 'sem_comissao' ? 'fila vazia' : 'fora';
+    const em = $('#dc-estado');
+    em.textContent = fase.toUpperCase(); em.className = fase.replace(' ', '-');
+    $('#dc-tempo').textContent = $('#p-tempo').textContent;
+    $('#dc-bola').className = $('#dc-bola-m').className = $('#p-bola').className;
+    $('#dc-foco').textContent = $('#p-foco').textContent; $('#dc-foco').className = $('#p-foco').className;
+    $('#dc-ondas').classList.toggle('vivo', fase === 'focado');
+    $('#dc-pilula').classList.toggle('distraido', fase === 'procrastinando' || travado);
   });
 
   // ---- aviso dentro do overlay

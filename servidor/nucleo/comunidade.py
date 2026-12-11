@@ -9,6 +9,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from html import unescape
 
+from nucleo import links
 from nucleo.constantes import ADMIN_USUARIO
 from nucleo.erros import ApiErro
 from nucleo.utilitarios import agora
@@ -28,6 +29,10 @@ RE_FIG = re.compile(r"^[a-z0-9_-]{1,30}$")
 # imagem colada no chat: o app ja manda reduzida (max 1280 px); aqui so confere tipo e tamanho
 MAX_IMG = 900 * 1024
 MAX_IMGS_HORA = 30
+# figurinha da galera: a pessoa importa a imagem (o app manda ja em 256 px) e todo mundo pode usar
+RE_FIG_U = re.compile(r"^u:[0-9a-f]{24}$")
+MAX_FIG = 320 * 1024
+MAX_FIGS_PESSOA = 30
 TIPOS_IMG = ((b"\x89PNG\r\n\x1a\n", "image/png"), (b"\xff\xd8\xff", "image/jpeg"), (b"GIF87a", "image/gif"), (b"GIF89a", "image/gif"))
 
 
@@ -178,11 +183,61 @@ class ComunidadeMixin:
     @staticmethod
     def _anexo_json(g):
         g = g or ""
+        if g.startswith("fig:u:"):
+            return {"gif": None, "figurinha_url": f"/api/v1/comunidade/figs/{g[6:]}"}
         if g.startswith("fig:"):
             return {"gif": None, "figurinha": g[4:]}
         if g.startswith("img:"):
             return {"gif": None, "imagem": f"/api/v1/comunidade/imgs/{g[4:]}"}
         return {"gif": g or None}
+
+    # ---------------------------------------------------------------- figurinhas da galera
+    def _fig_json(self, r, u):
+        return {"id": f"u:{r['id']}", "nome": r["nome"], "url": f"/api/v1/comunidade/figs/{r['id']}",
+                "dono": r["usuario"], "minha": r["usuario_id"] == u["id"]}
+
+    def figurinhas(self, u):
+        sql = ("SELECT f.id, f.nome, f.usuario_id, x.usuario FROM com_figs f JOIN usuarios x ON x.id=f.usuario_id "
+               "WHERE {} ORDER BY f.em DESC LIMIT {}")
+        minhas = self._q(sql.format("f.usuario_id=?", MAX_FIGS_PESSOA), (u["id"],))
+        galera = self._q(sql.format("f.usuario_id<>?", 120), (u["id"],))
+        return {"minhas": [self._fig_json(r, u) for r in minhas], "comunidade": [self._fig_json(r, u) for r in galera],
+                "limite": MAX_FIGS_PESSOA}
+
+    def criar_figurinha(self, u, body):
+        img = body.get("imagem")
+        if not isinstance(img, str) or len(img) > MAX_FIG * 4 // 3 + 8:
+            raise ApiErro(413, "Figurinha grande demais (até 320 KB).")
+        try:
+            dados = base64.b64decode(img, validate=True)
+        except ValueError:
+            raise ApiErro(400, "Imagem inválida.")
+        mime = _tipo_img(dados)
+        if not mime or len(dados) > MAX_FIG:
+            raise ApiErro(400, "Figurinha tem que ser PNG, JPG, GIF ou WEBP de até 320 KB.")
+        n = self._q("SELECT COUNT(*) n FROM com_figs WHERE usuario_id=?", (u["id"],), um=True)
+        if n and n["n"] >= MAX_FIGS_PESSOA:
+            raise ApiErro(400, f"Você já tem {MAX_FIGS_PESSOA} figurinhas. Apague alguma pra importar outra.")
+        nome = _texto_limpo(body.get("nome"), 30) or "figurinha"
+        fid = secrets.token_hex(12)
+        self._q("INSERT INTO com_figs(id, usuario_id, nome, dados, mime, em) VALUES(?,?,?,?,?,?)",
+                (fid, u["id"], nome, dados, mime, time.time()))
+        return {"ok": True, "id": f"u:{fid}", "url": f"/api/v1/comunidade/figs/{fid}"}
+
+    def apagar_figurinha(self, u, fid):
+        r = self._q("SELECT usuario_id FROM com_figs WHERE id=?", (fid,), um=True)
+        if not r:
+            raise ApiErro(404, "Essa figurinha não existe mais.")
+        if r["usuario_id"] != u["id"] and not self._eh_dono_vertex(u):
+            raise ApiErro(403, "Só quem importou apaga a figurinha.")
+        self._q("DELETE FROM com_figs WHERE id=?", (fid,))
+        return {"ok": True}
+
+    def imagem_figurinha(self, fid):
+        r = self._q("SELECT dados, mime FROM com_figs WHERE id=?", (fid,), um=True)
+        if not r:
+            raise ApiErro(404, "Essa figurinha não existe mais.")
+        return bytes(r["dados"]), r["mime"]
 
     def imagem_chat(self, img_id):
         r = self._q("SELECT dados, mime FROM com_imgs WHERE id=?", (img_id,), um=True)
@@ -223,7 +278,10 @@ class ComunidadeMixin:
             raise ApiErro(400, "Esse GIF não é do GIPHY/Tenor.")
         fig = str(body.get("figurinha") or "").strip().lower() or None
         if fig:
-            if not RE_FIG.match(fig):
+            if RE_FIG_U.match(fig):
+                if not self._q("SELECT 1 FROM com_figs WHERE id=?", (fig[2:],), um=True):
+                    raise ApiErro(404, "Essa figurinha foi apagada.")
+            elif not RE_FIG.match(fig):
                 raise ApiErro(400, "Figurinha inválida.")
             gif = "fig:" + fig
         img = body.get("imagem")
@@ -251,6 +309,12 @@ class ComunidadeMixin:
         t = time.time()
         if t - ult.get(u["id"], 0) < 0.8:
             raise ApiErro(429, "Calma: uma mensagem por vez.")
+        self._anti_spam(u, sala_id, texto, t)
+        if texto:
+            try:
+                links.conferir(texto)
+            except ValueError as e:
+                raise ApiErro(400, str(e))
         ult[u["id"]] = t
         if img_dados:
             img_id = secrets.token_hex(12)
@@ -277,6 +341,28 @@ class ComunidadeMixin:
     def _limpar_imgs(self):
         """Imagem que ficou sem mensagem (apagada ou que saiu das ultimas 500) some do banco."""
         self._q("DELETE FROM com_imgs WHERE id NOT IN (SELECT substr(gif, 5) FROM com_msgs WHERE gif LIKE 'img:%')")
+
+    def _anti_spam(self, u, sala_id, texto, t):
+        """Mais de 6 mensagens em 20 s, ou a mesma mensagem 3x em 2 min: segura a pessoa um pouco."""
+        reg = getattr(self, "_com_spam", None)
+        if reg is None:
+            reg = self._com_spam = {}
+        r = reg.setdefault(u["id"], {"ts": [], "txt": [], "ate": 0})
+        if t < r["ate"]:
+            raise ApiErro(429, f"Muitas mensagens seguidas. Espera {int(r['ate'] - t) + 1} s.")
+        r["ts"] = [x for x in r["ts"] if t - x < 20] + [t]
+        chave = (sala_id, texto.strip().lower()) if texto else None
+        r["txt"] = [x for x in r["txt"] if t - x[0] < 120]
+        if chave and sum(1 for x in r["txt"] if x[1] == chave) >= 2:
+            r["ate"] = t + 30
+            raise ApiErro(429, "Mensagem repetida. Sem spam: espera 30 s.")
+        if chave:
+            r["txt"].append((t, chave))
+        if len(r["ts"]) > 6:
+            r["ate"] = t + 30
+            raise ApiErro(429, "Muitas mensagens seguidas. Espera 30 s.")
+        if len(reg) > 5000:
+            reg.clear()
 
     def apagar_msg(self, u, msg_id):
         r = self._q("SELECT m.usuario_id, m.sala, s.dono_id FROM com_msgs m LEFT JOIN com_salas s ON 's' || s.id = m.sala WHERE m.id=?",

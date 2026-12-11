@@ -512,6 +512,38 @@ class Servidor(unittest.TestCase):
         self.assertEqual(self.req("GET", "/api/v1/comunidade/imgs/" + "0" * 24)[0], 404)
         self.assertEqual(self.req("DELETE", f"/api/v1/comunidade/msgs/{im['id']}", token=b)[0], 200)
         self.assertEqual(self.req("GET", im["imagem"])[0], 404)       # apagou a mensagem: a imagem some junto
+        # figurinha da galera: importa, todo mundo ve e usa, so o dono apaga
+        time.sleep(0.9)
+        st, fg = self.req("POST", "/api/v1/comunidade/figurinhas", {"imagem": _b64.b64encode(png).decode(), "nome": "meu gato"}, token=a)
+        self.assertEqual(st, 201, fg)
+        self.assertEqual(self.req("POST", "/api/v1/comunidade/figurinhas", {"imagem": _b64.b64encode(b"MZ" + b"0" * 40).decode()}, token=a)[0], 400)
+        lista_b = self.req("GET", "/api/v1/comunidade/figurinhas", token=b)[1]
+        self.assertIn(fg["id"], [x["id"] for x in lista_b["comunidade"]])
+        self.assertEqual(self.req("GET", "/api/v1/comunidade/figurinhas", token=a)[1]["minhas"][0]["nome"], "meu gato")
+        self.assertEqual(self.req("POST", "/api/v1/comunidade/geral/msgs", {"figurinha": fg["id"]}, token=b)[0], 201)
+        ult_fig = self.req("GET", "/api/v1/comunidade/geral/msgs", token=c)[1]["msgs"][-1]
+        self.assertEqual(ult_fig["figurinha_url"], fg["url"])
+        st, dados = self.req("GET", fg["url"])
+        self.assertEqual((st, dados), (200, png))
+        self.assertEqual(self.req("DELETE", f"/api/v1/comunidade/figurinhas/{fg['id']}", token=b)[0], 403)
+        self.assertEqual(self.req("DELETE", f"/api/v1/comunidade/figurinhas/{fg['id']}", token=a)[0], 200)
+        time.sleep(0.9)
+        self.assertEqual(self.req("POST", "/api/v1/comunidade/geral/msgs", {"figurinha": fg["id"]}, token=b)[0], 404)
+        # link perigoso e barrado; link normal passa
+        time.sleep(0.9)
+        st, r = self.req("POST", "/api/v1/comunidade/geral/msgs", {"texto": "pega nitro https://discord-nitro.gift/claim"}, token=c)
+        self.assertEqual(st, 400, r)
+        self.assertIn("Link bloqueado", r.get("erro", ""))
+        self.assertEqual(self.req("POST", "/api/v1/comunidade/geral/msgs", {"texto": "olha www.artstation.com/x"}, token=c)[0], 201)
+        # anti-spam: a mesma mensagem 3x seguida segura a pessoa
+        for i in range(2):
+            time.sleep(0.85)
+            self.assertEqual(self.req("POST", "/api/v1/comunidade/geral/msgs", {"texto": "compra meu curso"}, token=c)[0], 201)
+        time.sleep(0.85)
+        self.assertEqual(self.req("POST", "/api/v1/comunidade/geral/msgs", {"texto": "compra meu curso"}, token=c)[0], 429)
+        time.sleep(0.85)
+        self.assertEqual(self.req("POST", "/api/v1/comunidade/geral/msgs", {"texto": "outra coisa"}, token=c)[0], 429)
+        self.serv._com_spam.clear()
         # sala criada: o dono escolhe quem ve, oculta e apaga
         st, sala = self.req("POST", "/api/v1/comunidade/salas", {"nome": "Blender BR", "quem": "convidados", "convidados": ["com_b3d"]}, token=a)
         self.assertEqual(st, 201, sala)
