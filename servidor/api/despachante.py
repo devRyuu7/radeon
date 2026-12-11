@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from nucleo.constantes import MAX_BODY, TAXAS_PADRAO, VERSAO
 from nucleo.erros import ApiErro
+from nucleo.escudo import Escudo
 from nucleo.servico import Servico
 
 PASTA_SERVIDOR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -29,6 +30,8 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "RADEON-Ranking/" + VERSAO
     servico = None      # definido em criar_servidor
     corpo = b""
+    escudo = Escudo()   # limite por IP + teto de requisicoes ao mesmo tempo (contra enxurrada/DDoS de aplicacao)
+    timeout = 30        # conexao parada/lenta demais (slowloris) cai sozinha em vez de segurar uma thread
 
     def log_message(self, fmt, *args):
         if not getattr(self.server, "silencioso", False):
@@ -37,6 +40,9 @@ class Handler(BaseHTTPRequestHandler):
     def ip(self):
         # atras do proxy do Render (ou outro com CONFIAR_PROXY=1) o IP real vem no X-Forwarded-For
         if os.environ.get("RENDER") or os.environ.get("CONFIAR_PROXY"):
+            cf = self.headers.get("CF-Connecting-IP", "").strip()     # o Cloudflare na frente do Render: nao da pra forjar
+            if cf:
+                return cf
             xf = self.headers.get("X-Forwarded-For", "").split(",")[0].strip()
             if xf:
                 return xf
@@ -77,6 +83,8 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(dados)
 
     def do_OPTIONS(self):
+        if self._barrar():
+            return
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
@@ -84,7 +92,46 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Max-Age", "86400")
         self.end_headers()
 
+    def _barrar(self):
+        """Escudo: True = ja respondeu (429/503) e a requisicao para aqui."""
+        if not self.escudo:
+            return False
+        ip = self.ip()
+        if ip in ("127.0.0.1", "::1") and not os.environ.get("RENDER"):
+            return False                     # rodando local (testes, app no mesmo PC)
+        r = self.escudo.entrar(ip)
+        if r:
+            status, msg, seg = r
+            dados = json.dumps({"erro": msg}, ensure_ascii=False).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(dados)))
+            self.send_header("Retry-After", str(seg))
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(dados)
+            self.close_connection = True
+            return True
+        return False
+
     def _tratar(self):
+        if self._barrar():
+            return None
+        # long-poll (fica parado esperando sinal, ate 25 s) nao conta no teto: senao poucos usuarios online lotavam tudo
+        conta = bool(self.escudo) and "espera=" not in self.path
+        if conta and not self.escudo.ocupar():
+            self._enviar(503, {"erro": "Servidor lotado agora. Tente de novo em instantes."})
+            self.close_connection = True
+            return None
+        try:
+            return self._tratar_dentro()
+        finally:
+            if conta:
+                self.escudo.soltar()
+
+    def _tratar_dentro(self):
         try:
             n = int(self.headers.get("Content-Length") or 0)
             if n > MAX_BODY:

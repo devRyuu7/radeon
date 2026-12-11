@@ -954,5 +954,63 @@ class ReservaSupabase(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+class EscudoDDoS(unittest.TestCase):
+    """Limite por IP, castigo pra quem insiste e teto de requisicoes simultaneas."""
+
+    def test_rajada_depois_429_e_volta_com_o_tempo(self):
+        from nucleo.escudo import Escudo
+        e = Escudo(por_minuto=60, rajada=5, estouros_pro_castigo=1000)
+        for _ in range(5):
+            self.assertIsNone(e.entrar("1.1.1.1", agora=100.0))
+        r = e.entrar("1.1.1.1", agora=100.0)
+        self.assertEqual(r[0], 429)
+        self.assertIsNone(e.entrar("2.2.2.2", agora=100.0))       # outro IP nao paga pelo primeiro
+        self.assertIsNone(e.entrar("1.1.1.1", agora=101.5))       # 1 ficha por segundo voltou
+
+    def test_quem_insiste_fica_de_castigo(self):
+        from nucleo.escudo import Escudo
+        e = Escudo(por_minuto=60, rajada=2, estouros_pro_castigo=3, castigo_seg=600)
+        for _ in range(2):
+            e.entrar("9.9.9.9", agora=0.0)
+        for _ in range(3):
+            self.assertEqual(e.entrar("9.9.9.9", agora=0.0)[0], 429)
+        self.assertEqual(e.entrar("9.9.9.9", agora=120.0)[0], 429)   # mesmo com o balde cheio de novo
+        self.assertIsNone(e.entrar("9.9.9.9", agora=700.0))          # castigo acabou
+
+    def test_teto_de_simultaneas(self):
+        from nucleo.escudo import Escudo
+        e = Escudo(simultaneas=2)
+        self.assertTrue(e.ocupar()); self.assertTrue(e.ocupar())
+        self.assertFalse(e.ocupar())
+        e.soltar()
+        self.assertTrue(e.ocupar())
+
+    def test_servidor_responde_429_com_retry_after(self):
+        import http.client
+        from api.despachante import Handler
+        from nucleo.escudo import Escudo
+        os.environ["CONFIAR_PROXY"] = "1"
+        antigo = Handler.escudo
+        Handler.escudo = Escudo(por_minuto=60, rajada=3, estouros_pro_castigo=1000)
+        tmp = tempfile.mkdtemp()
+        srv = rs.criar_servidor("127.0.0.1", 0, rs.Servico(os.path.join(tmp, "r.db")), silencioso=True)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            codigos = []
+            for _ in range(5):
+                c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=10)
+                c.request("GET", "/api/v1/status", headers={"X-Forwarded-For": "203.0.113.7"})
+                r = c.getresponse(); r.read()
+                codigos.append((r.status, r.getheader("Retry-After")))
+                c.close()
+            self.assertEqual([x[0] for x in codigos[:3]], [200, 200, 200])
+            self.assertEqual(codigos[3][0], 429)
+            self.assertTrue(codigos[3][1])
+        finally:
+            srv.shutdown(); srv.server_close()
+            Handler.escudo = antigo
+            del os.environ["CONFIAR_PROXY"]
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
