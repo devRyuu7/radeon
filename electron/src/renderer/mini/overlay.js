@@ -167,12 +167,73 @@
   const soma = (v) => v.reduce((a, b) => a + b, 0);
   const rend = () => { const f = soma(an.f), p = soma(an.p); return f + p > 0 ? Math.round((f / (f + p)) * 100) : null; };
   const mins = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}h${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}` : `${Math.round(s / 60)}m`);
+  // jeito de mostrar o analitico: grafico, barras, quadrados, pontos ou numeros (fica salvo)
+  let anModo = localStorage.getItem('an-modo') || 'grafico';
+  function pintarModos() { document.querySelectorAll('#g-modos button').forEach((b) => b.classList.toggle('on', b.dataset.m === anModo)); }
+  document.querySelectorAll('#g-modos button').forEach((b) => {
+    b.onclick = (ev) => { ev.stopPropagation(); anModo = b.dataset.m; localStorage.setItem('an-modo', anModo); pintarModos(); if (an) desenharAn(); requestAnimationFrame(medir); };
+  });
+  pintarModos();
+  function svgModo(modo, horas, agora) {
+    const w = 240 / 8, x0 = (i) => i * w + (8 - horas.length) * w;
+    const f = (hr) => Math.min(3600, an.f[hr] || 0), p = (hr) => Math.min(3600, an.p[hr] || 0);
+    const rot = horas.map((hr, i) => `<text x="${x0(i) + w / 2}" y="60" class="g-h">${hr}h</text>`).join('');
+    if (modo === 'quadrados') {           // cada hora = coluna de 6 quadradinhos de 10 min: laranja foco, vermelho perdido
+      return horas.map((hr, i) => {
+        const nf = Math.round(f(hr) / 600), np = Math.min(6 - nf, Math.round(p(hr) / 600));
+        return Array.from({ length: 6 }, (_, k) => {
+          const cls = k < nf ? 'g-qf' : k < nf + np ? 'g-qp' : 'g-q0';
+          return `<rect x="${x0(i) + 8}" y="${44 - k * 8}" width="14" height="6.5" rx="1.5" class="${cls}${hr === agora && k < nf ? ' agora' : ''}"/>`;
+        }).join('');
+      }).join('') + rot;
+    }
+    if (modo === 'pontos') {              // ponto de foco em cima, perdido embaixo; tamanho = minutos
+      let s = '<line x1="0" y1="30" x2="240" y2="30" class="g-meio"/>';
+      horas.forEach((hr, i) => {
+        const cx = x0(i) + w / 2;
+        if (f(hr)) s += `<circle cx="${cx}" cy="${28 - (f(hr) / 3600) * 20}" r="${2 + (f(hr) / 3600) * 4}" class="g-f${hr === agora ? ' agora' : ''}"/>`;
+        else s += `<circle cx="${cx}" cy="30" r="1.2" class="g-q0"/>`;
+        if (p(hr)) s += `<circle cx="${cx}" cy="${32 + (p(hr) / 3600) * 16}" r="${2 + (p(hr) / 3600) * 3}" class="g-p"/>`;
+      });
+      return s + rot;
+    }
+    if (modo === 'grafico') {             // linha com area: foco sobe, perdido desce
+      const pts = (fn, sinal, alt) => horas.map((hr, i) => [x0(i) + w / 2, 30 + sinal * (fn(hr) / 3600) * alt]);
+      const linha = (ps) => ps.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+      const pf = pts(f, -1, 26), pp = pts(p, 1, 20);
+      const area = (ps) => `${linha(ps)} L${ps[ps.length - 1][0]},30 L${ps[0][0]},30 Z`;
+      return `<defs><linearGradient id="g-gf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a1a" stop-opacity=".55"/><stop offset="1" stop-color="#ff7a1a" stop-opacity="0"/></linearGradient>
+        <linearGradient id="g-gp" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#e5484d" stop-opacity=".5"/><stop offset="1" stop-color="#e5484d" stop-opacity="0"/></linearGradient></defs>
+        <line x1="0" y1="30" x2="240" y2="30" class="g-meio"/>
+        <path d="${area(pf)}" fill="url(#g-gf)"/><path d="${area(pp)}" fill="url(#g-gp)"/>
+        <path d="${linha(pf)}" class="g-lf"/><path d="${linha(pp)}" class="g-lp"/>
+        ${pf.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${horas[i] === agora ? 2.6 : 1.6}" class="g-f${horas[i] === agora ? ' agora' : ''}"/>`).join('')}${rot}`;
+    }
+    return null;                          // barras: desenho classico abaixo
+  }
+  function numerosHtml(agora) {
+    const f = soma(an.f), p = soma(an.p), r = rend();
+    const melhor = an.f.reduce((m, v, i) => (v > an.f[m] ? i : m), 0);
+    const pior = an.p.reduce((m, v, i) => (v > an.p[m] ? i : m), 0);
+    const ativas = an.f.filter((v) => v > 60).length;
+    const n = (rot, val, cls = '') => `<div class="${cls}"><small>${rot}</small><b>${val}</b></div>`;
+    return n('RENDIMENTO', r == null ? '—' : `${r}%`, r == null ? '' : r >= 80 ? 'bom' : r < 60 ? 'ruim' : 'meh')
+      + n('FOCO', mins(f)) + n('PERDIDO', mins(p), p ? 'ruim' : '')
+      + n('MELHOR HORA', an.f[melhor] ? `${melhor}h · ${mins(an.f[melhor])}` : '—')
+      + n('HORAS COM FOCO', String(ativas))
+      + n('ONDE MAIS VACILOU', an.p[pior] ? `${pior}h · ${mins(an.p[pior])}` : 'nada 👊', an.p[pior] ? 'ruim' : 'bom')
+      + n('AGORA', `${agora}h · ${mins(an.f[agora] || 0)}`);
+  }
   function desenharAn() {
     const agora = new Date().getHours();
     const horas = Array.from({ length: 8 }, (_, i) => agora - 7 + i).filter((x) => x >= 0);
     const w = 240 / 8;
+    const num = anModo === 'numeros';
+    $('#g-svg').classList.toggle('escondido', num); $('#g-num').classList.toggle('escondido', !num);
+    if (num) { $('#g-num').innerHTML = numerosHtml(agora); }
+    const outro = num ? '' : svgModo(anModo, horas, agora);
     let svg = '<line x1="0" y1="30" x2="240" y2="30" class="g-meio"/>';
-    horas.forEach((hr, i) => {
+    if (!num && outro == null) horas.forEach((hr, i) => {
       const x = i * w + (8 - horas.length) * w + 7;
       const hf = an.f[hr] > 0 ? Math.max(1.5, (Math.min(3600, an.f[hr]) / 3600) * 27) : 0;
       const hp = an.p[hr] > 0 ? Math.max(1.5, (Math.min(3600, an.p[hr]) / 3600) * 22) : 0;
@@ -180,7 +241,7 @@
       svg += `<rect x="${x}" y="30" width="16" height="${hp}" rx="2" class="g-p"/>`;
       svg += `<text x="${x + 8}" y="60" class="g-h">${hr}h</text>`;
     });
-    $('#g-svg').innerHTML = svg;
+    if (!num) $('#g-svg').innerHTML = outro == null ? svg : outro;
     const r = rend();
     $('#g-rend').textContent = r == null ? '—' : `${r}%`;
     $('#g-rend').className = r == null ? '' : r >= 80 ? 'bom' : r < 60 ? 'ruim' : 'meh';

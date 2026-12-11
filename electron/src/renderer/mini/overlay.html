@@ -34,7 +34,11 @@
     </div>
     <div class="ov-graf" id="graf">
       <div class="ov-graf-top"><span>ANALÍTICO · HOJE</span><b id="g-rend">—</b></div>
+      <div class="ov-graf-modos" id="g-modos">
+        <button data-m="grafico" title="Gráfico de linha">Gráfico</button><button data-m="barras" title="Barras por hora">Barras</button><button data-m="quadrados" title="Quadradinhos (cada um = 10 min)">Quadrados</button><button data-m="pontos" title="Pontos por hora">Pontos</button><button data-m="numeros" title="Os números do dia">Números</button>
+      </div>
       <svg id="g-svg" viewBox="0 0 240 62"></svg>
+      <div class="ov-graf-num escondido" id="g-num"></div>
       <div class="ov-graf-leg"><span class="f">▲ foco <b id="g-foco">0m</b></span><span class="p">▼ perdido <b id="g-perd">0m</b></span></div>
     </div>
     <div class="ov-alerta escondido" id="alerta"></div>
