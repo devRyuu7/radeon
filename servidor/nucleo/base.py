@@ -69,6 +69,7 @@ class ServicoBase:
         d["dois_fatores"] = bool(e and e["verificado"] and e["dois_fatores"])
         d["blender_steam"] = self.blender_steam(u["id"])
         d["competitivo"] = self.competitivo_de(u["id"])
+        d["ocio_seg"] = self.ocio_de(u["id"])          # tempo de ocio definido pelo admin (null = padrao do app)
         return d
 
     def competitivo_de(self, uid):

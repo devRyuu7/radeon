@@ -124,6 +124,31 @@ def r_admin_reiniciar(s, h, m, u):
     return s.forcar_reinicio(u, h.ip())
 
 
+@rota("POST", "/api/v1/admin/banir", auth="sessao")
+def r_admin_banir(s, h, m, u):
+    return s.admin_banir(u, h.ip(), h.json())
+
+
+@rota("POST", "/api/v1/admin/desbanir", auth="sessao")
+def r_admin_desbanir(s, h, m, u):
+    return s.admin_desbanir(u, h.ip(), h.json())
+
+
+@rota("POST", "/api/v1/admin/renomear", auth="sessao")
+def r_admin_renomear(s, h, m, u):
+    return s.admin_renomear(u, h.ip(), h.json())
+
+
+@rota("POST", "/api/v1/admin/ocio", auth="sessao")
+def r_admin_ocio(s, h, m, u):
+    return s.admin_ocio(u, h.ip(), h.json())
+
+
+@rota("POST", "/api/v1/admin/comunidade", auth="sessao")
+def r_admin_comunidade(s, h, m, u):
+    return s.admin_comunidade(u, h.ip(), h.json())
+
+
 @rota("POST", "/api/v1/admin/trocar_senha", auth="sessao")
 def r_admin_trocar_senha(s, h, m, u):
     return s.admin_trocar_senha(u, h.ip(), h.json())

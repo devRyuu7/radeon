@@ -18,6 +18,49 @@
       <div class="campo mt"><label>Senha nova</label><input type="password" id="ad-ts-senha" placeholder="mínimo 6 caracteres" spellcheck="false" autocomplete="off"></div>
       <div class="aj-bts mt"><button class="btn peq primario" id="ad-ts-ok">Trocar senha</button></div>
       <div class="aj-status" id="ad-ts-st"></div>
+    </div>
+    <div class="ad-grade mt">
+      <div class="cartao entra ad-cartao ad-vermelho">
+        <div class="ad-tag">BAN</div>
+        <div class="kick">Banir alguém</div>
+        <p class="mudo peq-txt">Tira a pessoa de todos os dispositivos e ela não entra até o fim do prazo. O motivo aparece quando ela tentar logar.</p>
+        <div class="campo"><label>Usuário</label><input type="text" id="ad-ban-u" placeholder="usuario" spellcheck="false" autocomplete="off"></div>
+        <div class="campo mt"><label>Por quanto tempo</label>
+          <div class="segm ad-segm" id="ad-ban-h"><button data-v="1">1h</button><button data-v="24" class="on">24h</button><button data-v="168">7 dias</button><button data-v="720">30 dias</button><button data-v="0">Pra sempre</button></div></div>
+        <div class="campo mt"><label>Motivo</label><input type="text" id="ad-ban-m" maxlength="200" placeholder="ex.: autoclicker no foco" spellcheck="false"></div>
+        <div class="aj-bts mt"><button class="btn peq ad-perigo" id="ad-ban-ok">Banir</button><button class="btn peq" id="ad-ban-tira">Desbanir</button></div>
+        <div class="aj-status" id="ad-ban-st"></div>
+      </div>
+      <div class="cartao entra ad-cartao">
+        <div class="ad-tag">@</div>
+        <div class="kick">Trocar o nome de usuário</div>
+        <p class="mudo peq-txt">Muda o @ de alguém (nome ofensivo, pedido da pessoa…). Ela passa a entrar com o nome novo.</p>
+        <div class="campo"><label>Usuário atual</label><input type="text" id="ad-nome-u" placeholder="usuario" spellcheck="false" autocomplete="off"></div>
+        <div class="campo mt"><label>Nome novo</label><input type="text" id="ad-nome-n" placeholder="novo_nome" maxlength="21" spellcheck="false" autocomplete="off"></div>
+        <div class="aj-bts mt"><button class="btn peq primario" id="ad-nome-ok">Trocar nome</button></div>
+        <div class="aj-status" id="ad-nome-st"></div>
+      </div>
+      <div class="cartao entra ad-cartao">
+        <div class="ad-tag">ZZ</div>
+        <div class="kick">Tempo de ócio</div>
+        <p class="mudo peq-txt">Quanto tempo parado até o foco pausar. Padrão do sistema: 50 s. Vale no app da pessoa em até 10 min (ou ao abrir).</p>
+        <div class="campo"><label>Usuário</label><div class="ad-linha"><input type="text" id="ad-ocio-u" placeholder="usuario" spellcheck="false" autocomplete="off"><button class="btn peq" id="ad-ocio-eu" title="Colocar o meu usuário">eu</button></div></div>
+        <div class="campo mt"><label>Segundos <span class="mudo">(vazio = padrão)</span></label>
+          <div class="ad-linha"><input type="number" id="ad-ocio-s" min="15" max="3600" placeholder="50">
+            <div class="segm ad-segm" id="ad-ocio-atalho"><button data-v="30">30s</button><button data-v="120">2min</button><button data-v="300">5min</button></div></div></div>
+        <div class="aj-bts mt"><button class="btn peq primario" id="ad-ocio-ok">Salvar</button></div>
+        <div class="aj-status" id="ad-ocio-st"></div>
+      </div>
+      <div class="cartao entra ad-cartao ad-fita">
+        <div class="ad-tag">!!</div>
+        <div class="kick">Fechar a Comunidade</div>
+        <p class="mudo peq-txt">Ninguém manda mensagem enquanto estiver fechada (só você). Todo mundo vê o aviso com o motivo e quando volta.</p>
+        <div class="campo"><label>Motivo</label><input type="text" id="ad-com-m" maxlength="240" placeholder="ex.: manutenção, evento, limpeza de spam" spellcheck="false"></div>
+        <div class="campo mt"><label>Por quanto tempo</label>
+          <div class="segm ad-segm" id="ad-com-h"><button data-v="1" class="on">1h</button><button data-v="6">6h</button><button data-v="24">24h</button><button data-v="0">Até eu reabrir</button></div></div>
+        <div class="aj-bts mt"><button class="btn peq ad-perigo" id="ad-com-fecha">Fechar agora</button><button class="btn peq" id="ad-com-abre">Reabrir</button></div>
+        <div class="aj-status" id="ad-com-st"></div>
+      </div>
     </div>`;
 
   R.$('#ad-forcar-reinicio').onclick = async () => {
@@ -49,6 +92,56 @@
       R.$('#ad-ts-senha').value = '';
     } catch (e) { st.textContent = e.message; st.className = 'aj-status laranja'; } finally { bt.disabled = false; }
   };
+
+  // ---- ban, nome, ocio e comunidade fechada
+  const status = (id, txt, cor) => { const el = R.$(id); el.textContent = txt; el.className = `aj-status ${cor}`; };
+  const segmV = (id) => (R.$(`${id} button.on`) || {}).dataset?.v;
+  R.$$('.ad-segm').forEach((s) => R.$$('button', s).forEach((b) => {
+    b.onclick = () => { R.som('clique'); R.$$('button', s).forEach((x) => x.classList.toggle('on', x === b));
+      if (s.id === 'ad-ocio-atalho') R.$('#ad-ocio-s').value = b.dataset.v; };
+  }));
+  const usuarioDe = (id) => R.$(id).value.trim().replace(/^@/, '');
+  async function rodar(bt, fn) { bt.disabled = true; try { await fn(); } finally { bt.disabled = false; } }
+
+  R.$('#ad-ban-ok').onclick = () => rodar(R.$('#ad-ban-ok'), async () => {
+    const u = usuarioDe('#ad-ban-u'), h = Number(segmV('#ad-ban-h') || 24), m = R.$('#ad-ban-m').value.trim();
+    if (!u) return status('#ad-ban-st', 'Digita o usuário.', 'laranja');
+    const quanto = h === 0 ? 'pra sempre' : h >= 24 ? `${h / 24} dia(s)` : `${h}h`;
+    if (!(await R.confirmar('Banir', `Banir @${u} ${quanto}? A pessoa sai de todos os dispositivos agora.`, 'Banir'))) return;
+    try { const r = await R.acao('adminBanir', u, h, m); status('#ad-ban-st', `@${r.usuario} banido ${quanto}.`, 'verde'); }
+    catch (e) { status('#ad-ban-st', e.message, 'laranja'); }
+  });
+  R.$('#ad-ban-tira').onclick = () => rodar(R.$('#ad-ban-tira'), async () => {
+    const u = usuarioDe('#ad-ban-u');
+    if (!u) return status('#ad-ban-st', 'Digita o usuário.', 'laranja');
+    try { const r = await R.acao('adminDesbanir', u); status('#ad-ban-st', `@${r.usuario} pode entrar de novo.`, 'verde'); }
+    catch (e) { status('#ad-ban-st', e.message, 'laranja'); }
+  });
+  R.$('#ad-nome-ok').onclick = () => rodar(R.$('#ad-nome-ok'), async () => {
+    const u = usuarioDe('#ad-nome-u'), n = usuarioDe('#ad-nome-n');
+    if (!u || !n) return status('#ad-nome-st', 'Preenche os dois nomes.', 'laranja');
+    if (!(await R.confirmar('Trocar nome', `Trocar @${u} para @${n}?`, 'Trocar'))) return;
+    try { const r = await R.acao('adminRenomear', u, n); status('#ad-nome-st', `@${r.antes} agora é @${r.usuario}.`, 'verde'); R.$('#ad-nome-u').value = ''; R.$('#ad-nome-n').value = ''; }
+    catch (e) { status('#ad-nome-st', e.message, 'laranja'); }
+  });
+  R.$('#ad-ocio-eu').onclick = () => { R.$('#ad-ocio-u').value = (R.conta && R.conta.usuario) || ''; };
+  R.$('#ad-ocio-ok').onclick = () => rodar(R.$('#ad-ocio-ok'), async () => {
+    const u = usuarioDe('#ad-ocio-u'), s = R.$('#ad-ocio-s').value.trim();
+    if (!u) return status('#ad-ocio-st', 'Digita o usuário.', 'laranja');
+    try { const r = await R.acao('adminOcio', u, s || null); status('#ad-ocio-st', r.ocio_seg ? `Ócio de @${r.usuario}: ${r.ocio_seg}s.` : `@${r.usuario} voltou pro padrão.`, 'verde'); }
+    catch (e) { status('#ad-ocio-st', e.message, 'laranja'); }
+  });
+  R.$('#ad-com-fecha').onclick = () => rodar(R.$('#ad-com-fecha'), async () => {
+    const m = R.$('#ad-com-m').value.trim(), h = Number(segmV('#ad-com-h') || 0);
+    if (!m) return status('#ad-com-st', 'Escreve o motivo: é o que a galera vai ver.', 'laranja');
+    if (!(await R.confirmar('Fechar a Comunidade', `Fechar ${h ? `por ${h}h` : 'até você reabrir'}? Ninguém manda mensagem enquanto isso.`, 'Fechar'))) return;
+    try { await R.acao('adminComunidade', true, m, h); status('#ad-com-st', 'Comunidade fechada. A galera já vê o aviso.', 'verde'); }
+    catch (e) { status('#ad-com-st', e.message, 'laranja'); }
+  });
+  R.$('#ad-com-abre').onclick = () => rodar(R.$('#ad-com-abre'), async () => {
+    try { await R.acao('adminComunidade', false); status('#ad-com-st', 'Comunidade aberta de novo.', 'verde'); }
+    catch (e) { status('#ad-com-st', e.message, 'laranja'); }
+  });
 
   R.paginas.admin = {};
 })();

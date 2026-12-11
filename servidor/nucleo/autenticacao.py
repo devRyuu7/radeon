@@ -27,6 +27,8 @@ class AutenticacaoMixin:
         if not row:
             self.sessoes.pop(h, None)
             return None, None
+        if self.ban_de(row["id"]):
+            return None, None
         gravado = c[3] if c else 0
         if t - gravado >= self.USADO_GRAVAR_S:
             self._q("UPDATE tokens SET usado=? WHERE id=?", (agora(), row["tid"]))
@@ -93,6 +95,10 @@ class AutenticacaoMixin:
         if not ok:
             self.falhas.setdefault(ip, []).append(time.time())
             raise ApiErro(401, "Usuário ou senha errados.")
+        ban = self.ban_de(u["id"])
+        if ban:
+            quando = "pra sempre" if ban["ate"] == self.BAN_SEMPRE else "até " + time.strftime("%d/%m %H:%M", time.localtime(ban["ate"]))
+            raise ApiErro(403, f"Conta banida {quando}." + (f" Motivo: {ban['motivo']}" if ban["motivo"] else ""))
         disp = str(body.get("dispositivo") or "app")[:40]
         e = self._email_de(u["id"])
         if e and e["verificado"] and e["dois_fatores"] and self.correio.ligado:

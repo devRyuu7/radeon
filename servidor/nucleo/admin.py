@@ -1,8 +1,9 @@
 import datetime as dt
+import json
 import secrets
 import time
 
-from nucleo.constantes import ADMIN_IPS, ADMIN_USUARIO
+from nucleo.constantes import ADMIN_IPS, ADMIN_USUARIO, RE_USUARIO
 from nucleo.erros import ApiErro
 from nucleo.utilitarios import agora, hash_senha, mes_atual
 
@@ -25,6 +26,124 @@ class AdminMixin:
     def comando_app(self):
         r = self._q("SELECT valor FROM admin_cmd WHERE chave='reiniciar_apos'", um=True)
         return {"reiniciar_apos": r["valor"] if r else None}
+
+    # ------------------------------------------------------------ ban, nome, tempo de ocio, comunidade fechada
+    BAN_SEMPRE = -1.0
+
+    def _alvo_admin(self, u, ip, body, pode_admin=False):
+        if not self._eh_admin(u, ip):
+            raise ApiErro(403, "Essa ação é só para o admin.")
+        usuario = str(body.get("usuario") or "").strip().lstrip("@")
+        alvo = self._usuario_por_nome(usuario) if RE_USUARIO.fullmatch(usuario) else None
+        if not alvo:
+            raise ApiErro(404, "Esse usuário não existe.")
+        if not pode_admin and str(alvo["usuario"]).strip().lower() == ADMIN_USUARIO:
+            raise ApiErro(400, "Isso não dá pra fazer na conta do admin.")
+        return alvo
+
+    def _admin_usuario(self, uid):
+        return self._q("SELECT * FROM admin_usuario WHERE usuario_id=?", (uid,), um=True)
+
+    def _admin_usuario_set(self, uid, **campos):
+        atual = self._admin_usuario(uid)
+        d = {"ban_ate": None, "ban_motivo": None, "ocio_seg": None}
+        if atual:
+            d.update({k: atual[k] for k in d})
+        d.update(campos)
+        self._q("INSERT OR REPLACE INTO admin_usuario(usuario_id, ban_ate, ban_motivo, ocio_seg, em) VALUES(?,?,?,?,?)",
+                (uid, d["ban_ate"], d["ban_motivo"], d["ocio_seg"], agora()))
+
+    def ban_de(self, uid):
+        """None se nao esta banido; senao {ate (epoch, -1 = pra sempre), motivo}."""
+        r = self._admin_usuario(uid)
+        if not r or r["ban_ate"] is None:
+            return None
+        ate = float(r["ban_ate"])
+        if ate != self.BAN_SEMPRE and ate <= time.time():
+            return None
+        return {"ate": ate, "motivo": r["ban_motivo"] or ""}
+
+    def ocio_de(self, uid):
+        r = self._admin_usuario(uid)
+        return int(r["ocio_seg"]) if r and r["ocio_seg"] else None
+
+    def admin_banir(self, u, ip, body):
+        alvo = self._alvo_admin(u, ip, body)
+        horas = float(body.get("horas") or 0)
+        motivo = str(body.get("motivo") or "").strip()[:200]
+        if horas < 0:
+            raise ApiErro(400, "Duração inválida.")
+        ate = self.BAN_SEMPRE if horas == 0 else time.time() + horas * 3600
+        self._admin_usuario_set(alvo["id"], ban_ate=ate, ban_motivo=motivo)
+        self._q("DELETE FROM tokens WHERE usuario_id=?", (alvo["id"],))      # sai de todo lugar na hora
+        self.esquecer_sessoes(alvo["id"])
+        for h, c in list(self.sessoes.items()):
+            if c[0]["id"] == alvo["id"]:
+                self.sessoes.pop(h, None)
+        print(f"[admin] {u['usuario']} baniu @{alvo['usuario']} ({'pra sempre' if horas == 0 else f'{horas}h'}) em {agora()}")
+        return {"ok": True, "usuario": alvo["usuario"], "ban": self.ban_de(alvo["id"])}
+
+    def admin_desbanir(self, u, ip, body):
+        alvo = self._alvo_admin(u, ip, body)
+        self._admin_usuario_set(alvo["id"], ban_ate=None, ban_motivo=None)
+        print(f"[admin] {u['usuario']} desbaniu @{alvo['usuario']} em {agora()}")
+        return {"ok": True, "usuario": alvo["usuario"]}
+
+    def admin_renomear(self, u, ip, body):
+        alvo = self._alvo_admin(u, ip, body)
+        novo = str(body.get("novo") or "").strip().lstrip("@")
+        if not RE_USUARIO.fullmatch(novo):
+            raise ApiErro(400, "Nome de usuário: 3 a 20 letras, números, _ ou .")
+        if novo.lower() == ADMIN_USUARIO:
+            raise ApiErro(400, "Esse nome é reservado.")
+        outro = self._usuario_por_nome(novo)
+        if outro and outro["id"] != alvo["id"]:
+            raise ApiErro(409, "Já existe alguém com esse nome.")
+        antigo = alvo["usuario"]
+        self._q("UPDATE usuarios SET usuario=? WHERE id=?", (novo, alvo["id"]))
+        self.esquecer_sessoes(alvo["id"])
+        print(f"[admin] {u['usuario']} renomeou @{antigo} para @{novo} em {agora()}")
+        return {"ok": True, "antes": antigo, "usuario": novo}
+
+    def admin_ocio(self, u, ip, body):
+        alvo = self._alvo_admin(u, ip, body, pode_admin=True)
+        seg = body.get("segundos")
+        seg = None if seg in (None, "", 0, "0") else int(seg)
+        if seg is not None and not 15 <= seg <= 3600:
+            raise ApiErro(400, "Tempo de ócio: de 15 segundos a 60 minutos (ou vazio pro padrão).")
+        self._admin_usuario_set(alvo["id"], ocio_seg=seg)
+        self.esquecer_sessoes(alvo["id"])
+        print(f"[admin] {u['usuario']} pos o ocio de @{alvo['usuario']} em {seg or 'padrao'} em {agora()}")
+        return {"ok": True, "usuario": alvo["usuario"], "ocio_seg": seg}
+
+    def comunidade_fechada(self):
+        """None se aberta; senao {motivo, ate (epoch ou null = ate reabrir)}."""
+        r = self._q("SELECT valor FROM admin_cmd WHERE chave='com_fechada'", um=True)
+        if not r:
+            return None
+        try:
+            d = json.loads(r["valor"])
+        except ValueError:
+            return None
+        if d.get("ate") and float(d["ate"]) <= time.time():
+            return None
+        return {"motivo": d.get("motivo") or "", "ate": d.get("ate")}
+
+    def admin_comunidade(self, u, ip, body):
+        if not self._eh_admin(u, ip):
+            raise ApiErro(403, "Essa ação é só para o admin.")
+        if not body.get("fechar"):
+            self._q("DELETE FROM admin_cmd WHERE chave='com_fechada'")
+            print(f"[admin] {u['usuario']} reabriu a comunidade em {agora()}")
+            return {"ok": True, "fechada": None}
+        horas = float(body.get("horas") or 0)
+        motivo = str(body.get("motivo") or "").strip()[:240]
+        if not motivo:
+            raise ApiErro(400, "Escreve o motivo: é o que a galera vai ver.")
+        valor = json.dumps({"motivo": motivo, "ate": time.time() + horas * 3600 if horas > 0 else None})
+        self._q("INSERT OR REPLACE INTO admin_cmd(chave, valor, em) VALUES('com_fechada', ?, ?)", (valor, agora()))
+        print(f"[admin] {u['usuario']} fechou a comunidade ({horas or 'sem prazo'}h) em {agora()}")
+        return {"ok": True, "fechada": self.comunidade_fechada()}
 
     def admin_trocar_senha(self, u, ip, body):
         if not self._eh_admin(u, ip):

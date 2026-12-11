@@ -609,6 +609,48 @@ class Servidor(unittest.TestCase):
                               if i["usuario"] != rs.ADMIN_USUARIO))
 
 
+    def test_23_admin_ban_nome_ocio_e_comunidade_fechada(self):
+        st, d = self.req("POST", "/api/v1/sessoes", {"usuario": rs.ADMIN_USUARIO, "senha": "segredo1"})
+        admin = d["token"] if st == 200 else self.conta(rs.ADMIN_USUARIO)
+        normal = self.conta("bia_3d")
+        alvo = self.conta("leo_3d")
+        # so o admin
+        self.assertEqual(self.req("POST", "/api/v1/admin/banir", {"usuario": "leo_3d"}, token=normal)[0], 403)
+        # tempo de ocio: aparece no /eu da pessoa; vazio volta pro padrao
+        self.assertEqual(self.req("POST", "/api/v1/admin/ocio", {"usuario": "leo_3d", "segundos": 5}, token=admin)[0], 400)
+        self.assertEqual(self.req("POST", "/api/v1/admin/ocio", {"usuario": "leo_3d", "segundos": 300}, token=admin)[0], 200)
+        self.assertEqual(self.req("GET", "/api/v1/eu", token=alvo)[1]["ocio_seg"], 300)
+        self.assertEqual(self.req("POST", "/api/v1/admin/ocio", {"usuario": rs.ADMIN_USUARIO, "segundos": 90}, token=admin)[0], 200)
+        self.req("POST", "/api/v1/admin/ocio", {"usuario": "leo_3d", "segundos": None}, token=admin)
+        self.assertIsNone(self.req("GET", "/api/v1/eu", token=alvo)[1]["ocio_seg"])
+        # trocar nome: livre, ocupado, invalido; o login passa a ser o nome novo
+        self.assertEqual(self.req("POST", "/api/v1/admin/renomear", {"usuario": "leo_3d", "novo": "bia_3d"}, token=admin)[0], 409)
+        self.assertEqual(self.req("POST", "/api/v1/admin/renomear", {"usuario": "leo_3d", "novo": "a b"}, token=admin)[0], 400)
+        st, d = self.req("POST", "/api/v1/admin/renomear", {"usuario": "@leo_3d", "novo": "leozin_3d"}, token=admin)
+        self.assertEqual((st, d["usuario"]), (200, "leozin_3d"))
+        self.assertEqual(self.req("GET", "/api/v1/eu", token=alvo)[1]["usuario"], "leozin_3d")
+        # ban: sai na hora, nao loga, mostra o motivo; desbanir volta tudo
+        self.assertEqual(self.req("POST", "/api/v1/admin/banir", {"usuario": rs.ADMIN_USUARIO}, token=admin)[0], 400)
+        st, d = self.req("POST", "/api/v1/admin/banir", {"usuario": "leozin_3d", "horas": 24, "motivo": "autoclicker"}, token=admin)
+        self.assertEqual(st, 200)
+        self.assertEqual(self.req("GET", "/api/v1/eu", token=alvo)[0], 401)
+        st, d = self.req("POST", "/api/v1/sessoes", {"usuario": "leozin_3d", "senha": "segredo1"})
+        self.assertEqual(st, 403); self.assertIn("autoclicker", d["erro"])
+        self.req("POST", "/api/v1/admin/desbanir", {"usuario": "leozin_3d"}, token=admin)
+        self.assertEqual(self.req("POST", "/api/v1/sessoes", {"usuario": "leozin_3d", "senha": "segredo1"})[0], 200)
+        # comunidade fechada: precisa de motivo; a galera ve e nao manda; o admin manda; reabrir libera
+        self.assertEqual(self.req("POST", "/api/v1/admin/comunidade", {"fechar": True}, token=admin)[0], 400)
+        st, d = self.req("POST", "/api/v1/admin/comunidade", {"fechar": True, "motivo": "manutenção", "horas": 2}, token=admin)
+        self.assertEqual((st, d["fechada"]["motivo"]), (200, "manutenção"))
+        self.assertEqual(self.req("GET", "/api/v1/comunidade", token=normal)[1]["fechada"]["motivo"], "manutenção")
+        self.assertEqual(self.req("POST", "/api/v1/comunidade/geral/msgs", {"texto": "oi"}, token=normal)[0], 423)
+        self.assertEqual(self.req("POST", "/api/v1/comunidade/geral/msgs", {"texto": "volto já"}, token=admin)[0], 201)
+        self.req("POST", "/api/v1/admin/comunidade", {"fechar": False}, token=admin)
+        self.assertIsNone(self.req("GET", "/api/v1/comunidade", token=normal)[1]["fechada"])
+        self.assertEqual(self.req("POST", "/api/v1/comunidade/geral/msgs", {"texto": "oi"}, token=normal)[0], 201)
+        self.serv._com_spam.clear()
+
+
 class TursoFalsa:
     """Imita a API HTTP /v2/pipeline da Turso usando um SQLite local (para testar o backend Turso sem internet)."""
 

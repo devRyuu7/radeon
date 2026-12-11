@@ -18,6 +18,7 @@
         <header class="cm-topo"><div><b id="cm-nome">—</b><small id="cm-desc"></small></div>
           <button class="btn peq" id="cm-cfg" style="display:none">Configurar sala</button></header>
         <div class="cm-msgs" id="cm-msgs"></div>
+        <div class="cm-fechada escondido" id="cm-fechada"></div>
         <form class="cm-escrever" id="cm-form" autocomplete="off">
           <div class="cm-barra">
             <button type="button" class="cm-ic" id="cm-emoji" title="Emoji">😊</button>
@@ -59,10 +60,26 @@
   pintarSeta();
   R.$('#cm-salas').addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (b) abrirSala(b.dataset.s); });
 
+  // admin fechou a Comunidade: aviso estilo fita de interdicao com o motivo e quando volta
+  function pintarFechada(f) {
+    const box = R.$('#cm-fechada');
+    box.classList.toggle('escondido', !f);
+    R.$('#cm-corpo').classList.toggle('fechada', !!f && !st.admin);
+    if (!f) return;
+    const volta = f.ate ? `volta ${new Date(f.ate * 1000).toLocaleString('pt-BR', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : 'volta quando o admin reabrir';
+    box.classList.toggle('admin', st.admin);
+    box.innerHTML = `<i class="cm-fita a">FECHADO · FECHADO · FECHADO · FECHADO · FECHADO · FECHADO · FECHADO · FECHADO ·</i>
+      <i class="cm-fita b">VOLTA LOGO · VOLTA LOGO · VOLTA LOGO · VOLTA LOGO · VOLTA LOGO · VOLTA LOGO ·</i>
+      <div class="cm-fechada-meio"><small>COMUNIDADE</small><b>FECHADA</b>
+        <p>${R.esc(f.motivo || 'O admin fechou por um tempo.')}</p><em>${R.esc(volta)}</em>
+        ${st.admin ? '<span class="cm-fechada-adm">você é o admin: dá pra mandar mesmo assim</span>' : ''}</div>`;
+  }
+
   async function carregarSalas() {
     try {
       const d = await R.acao('comunidade');
       st.salas = d.salas || []; st.admin = !!d.admin; st.gifs = !!d.gifs;
+      pintarFechada(d.fechada);
       if (!st.salas.some((s) => s.id === st.sala)) st.sala = 'geral';
       pintarSalas(); pintarTopo(); pintarPing();
     } catch (e) { R.$('#cm-salas').innerHTML = `<p class="mudo peq-txt">${R.esc(e.message)}</p>`; }

@@ -112,7 +112,8 @@ class ComunidadeMixin:
             s["nao_lida"] = (ult.get(s["id"]) or 0) > (lidas.get(s["id"]) or 0)
             s["mencoes"] = menc.get(s["id"], 0)
         self.noticias()          # ja comeca a buscar as noticias em segundo plano
-        return {"salas": salas, "admin": self._eh_dono_vertex(u), "gifs": bool(os.environ.get("GIPHY_KEY"))}
+        return {"salas": salas, "admin": self._eh_dono_vertex(u), "gifs": bool(os.environ.get("GIPHY_KEY")),
+                "fechada": self.comunidade_fechada()}
 
     def _ler_config_sala(self, body, sala=None):
         campos = {}
@@ -270,6 +271,9 @@ class ComunidadeMixin:
         s = self._sala(sala_id)
         if not self._pode_ver(s, u):
             raise ApiErro(403, "Você não tem acesso a essa sala.")
+        fechada = self.comunidade_fechada()
+        if fechada and not self._eh_dono_vertex(u):
+            raise ApiErro(423, "A Comunidade está fechada agora." + (f" Motivo: {fechada['motivo']}" if fechada["motivo"] else ""))
         if sala_id == "anuncios":          # so leitura pra todo mundo: quem posta e o bot de noticias
             raise ApiErro(403, "Os anúncios são só pra ler: quem posta é o bot.")
         texto = _texto_limpo(body.get("texto"), 500)

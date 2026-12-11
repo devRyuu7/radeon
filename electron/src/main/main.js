@@ -745,8 +745,14 @@ app.whenReady().then(() => {
   const tentarAtt = async (n = 0) => { if ((await conferirAtualizacao(false)) === null && n < 4) setTimeout(() => tentarAtt(n + 1), 20000); };
   setTimeout(() => tentarAtt(), 1500);
   loops.push(setInterval(() => conferirAtualizacao(false), Math.max(5, Math.min(10, Number(ATT.verificar_a_cada_min) || 10)) * 60000));
+  // o admin pode escolher o tempo de ocio de cada pessoa (vem no /eu); sem isso vale o fixo do sistema
+  const aplicarOcio = (p) => {
+    const s = p && Number(p.ocio_seg) >= 15 ? Number(p.ocio_seg) : core.CFG_FIXA.ocio_seg;
+    if (motor.cfg.ocio_seg !== s) { motor.cfg.ocio_seg = s; motor.log(`tempo de ócio: ${s}s`); }
+  };
+  loops.push(setInterval(() => { if (social.conta.logado) social.conta.api().eu().then(aplicarOcio).catch(() => {}); }, 10 * 60000));
   if (social.conta.logado) {
-    social.conta.api().eu().then((p) => comp.definirDono(p)).catch(() => comp.definirDono({}))
+    social.conta.api().eu().then((p) => { aplicarOcio(p); comp.definirDono(p); }).catch(() => comp.definirDono({}))
       .finally(() => setTimeout(() => { if (!segPlano.dormindo) comp.boasVindas(); }, 2500));
   }
   janela.setOpacity(Math.max(60, Math.min(100, Number(motor.cfg.janela_opacidade) || 100)) / 100);
