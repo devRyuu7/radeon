@@ -8,6 +8,7 @@ from nucleo.erros import ApiErro
 from nucleo.utilitarios import agora, hash_senha, hash_token
 
 import correio
+from nucleo import turnstile
 
 
 class AutenticacaoMixin:
@@ -66,6 +67,8 @@ class AutenticacaoMixin:
         nome = str(body.get("nome") or usuario).strip()[:40]
         self._checar_dono("nome", self.chave_nome(nome), None)
         self._checar_limite(ip)
+        if not turnstile.conferir(body.get("turnstile"), ip):
+            raise ApiErro(403, "Não deu pra confirmar que você é gente. Tente criar a conta de novo.")
         sal = secrets.token_bytes(16)
         try:
             self._q("INSERT INTO usuarios(usuario, senha_hash, sal, nome, criado) VALUES(?,?,?,?,?)",

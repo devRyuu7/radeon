@@ -6,6 +6,7 @@ import pacote
 from api.despachante import PASTA_SERVIDOR, rota
 from nucleo.constantes import ADMIN_USUARIO, MOEDAS, NO_AR_DESDE, RANKINGS, REPO_GITHUB, VERSAO
 from nucleo.erros import ApiErro
+from nucleo import turnstile
 from nucleo.utilitarios import agora, mes_atual
 
 PASTA_SITE = os.path.join(os.path.dirname(PASTA_SERVIDOR), "site")     # site de download (a mesma pasta sobe em qualquer hospedagem)
@@ -25,7 +26,18 @@ def r_indice(s, h, m, u):
 def r_status(s, h, m, u):
     """Estado do servidor para a pagina de download (online, versao do app publicada, voz)."""
     return {"online": True, "servidor": VERSAO, "app": pacote.versao(), "voz": s.fala.ligada,
-            "no_ar_desde": NO_AR_DESDE, "agora": agora()}
+            "no_ar_desde": NO_AR_DESDE, "agora": agora(), "turnstile": turnstile.ligado()}
+
+
+@rota("GET", "/humano")
+def r_humano(s, h, m, u):
+    """Pagina do anti-robo (Cloudflare Turnstile) que o app abre antes de criar a conta."""
+    return ("raw", turnstile.pagina().encode(), "text/html; charset=utf-8")
+
+
+@rota("GET", "/humano/ok")
+def r_humano_ok(s, h, m, u):
+    return ("raw", "<!doctype html><meta charset=utf-8><body style='background:#0b0b0d'></body>".encode(), "text/html; charset=utf-8")
 
 
 @rota("GET", "/api/v1/galera")

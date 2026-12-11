@@ -48,9 +48,11 @@ class Api {
   }
 
   // conta
-  registrar(usuario, senha, nome = '', email = '') {
+  status() { return this.req('GET', '/api/v1/status', { timeout: 20 }); }
+  registrar(usuario, senha, nome = '', email = '', turnstile = '') {
     const body = { usuario, senha, nome: nome || usuario };
     if (email) body.email = email;
+    if (turnstile) body.turnstile = turnstile;
     return this.req('POST', '/api/v1/contas', { body });
   }
   entrar(usuario, senha) { return this.req('POST', '/api/v1/sessoes', { body: { usuario, senha, dispositivo: 'app' } }); }

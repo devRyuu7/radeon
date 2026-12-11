@@ -3,6 +3,26 @@
 
 const core = require('./core');
 const { Api, Conta, descreverAtividade } = require('./conta');
+
+/** Abre a pagina /humano do servidor (Cloudflare Turnstile) e devolve o token quando a pessoa passa. */
+function provarQueEGente(servidor) {
+  const { BrowserWindow } = require('electron');
+  return new Promise((ok, falhou) => {
+    const w = new BrowserWindow({ width: 420, height: 320, resizable: false, minimizable: false, autoHideMenuBar: true,
+      title: 'Vertex', backgroundColor: '#0b0b0d', webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
+    let feito = false;
+    const ver = (url) => {
+      const m = /\/humano\/ok#(.+)$/.exec(String(url || ''));
+      if (!m || feito) return;
+      feito = true; ok(decodeURIComponent(m[1])); w.close();
+    };
+    w.webContents.on('did-navigate', (_e, url) => ver(url));
+    w.webContents.on('did-navigate-in-page', (_e, url) => ver(url));
+    w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    w.on('closed', () => { if (!feito) falhou(new Error('Verificação cancelada. Tente criar a conta de novo.')); });
+    w.loadURL(`${String(servidor).replace(/\/+$/, '')}/humano`);
+  });
+}
 const ADMIN_USUARIO = (process.env.RADEON_ADMIN_USUARIO || 'yRyuu3D').trim().toLowerCase();
 
 const STATS_MS = 5 * 60 * 1000;
@@ -262,7 +282,11 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
     },
     entrarCodigo: async (desafio, codigo) => depoisDeEntrar('', await new Api(conta.servidor).entrarCodigo(desafio, codigo)),
     registrar: async (usuario, senha, nome, email) => {
-      const res = await new Api(conta.servidor).registrar(usuario, senha, nome, email);
+      const a = new Api(conta.servidor);
+      // anti-robo do Cloudflare: so quando o servidor estiver com ele ligado
+      const st = await a.status().catch(() => ({}));
+      const token = st.turnstile ? await provarQueEGente(conta.servidor) : '';
+      const res = await a.registrar(usuario, senha, nome, email, token);
       const r = await depoisDeEntrar(usuario, res);
       return { ...r, verificar_email: !!res.verificar_email, aviso: res.aviso || '', email: (res.perfil || {}).email || email };
     },
