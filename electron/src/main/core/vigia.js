@@ -58,6 +58,10 @@ function classificar(titulo, exe, cfg = {}) {
     if (base && trechos.some((x) => base.includes(x))) return { tipo: 'trabalho', nome, fase, verbo };
   }
   const navegador = base in NAVEGADORES || base in APPS_CONHECIDOS || base === 'applicationframehost';
+  // No navegador, so o Pinterest vale (pegar referencia, igual o PureRef). Qualquer outro site e distracao.
+  if ((base in NAVEGADORES || base === 'applicationframehost') && tl.includes('pinterest')) {
+    return { tipo: 'trabalho', nome: 'Pinterest', fase: 'referencias', verbo: 'pegando referências no Pinterest' };
+  }
   for (const x of lista(cfg.apps_trabalho_extra)) {
     if (navegador || x in NAVEGADORES || x in APPS_CONHECIDOS) continue;     // "chrome" como app de trabalho nao vale
     if (base.includes(x) || (x && tl.includes(x))) return { tipo: 'trabalho', nome: titleCase(x), fase: 'outro', verbo: 'trabalhando' };
@@ -66,6 +70,7 @@ function classificar(titulo, exe, cfg = {}) {
     return { tipo: 'trabalho', nome: 'Blender', fase: 'modelagem', verbo: 'modelando' };
   }
   for (const x of lista(cfg.apps_liberados ?? 'discord')) {
+    if (base in NAVEGADORES) break;                                         // navegador inteiro nunca fica liberado: so o Pinterest
     if (base.includes(x) || (!navegador && tl.includes(x))) {
       const nome = !base.includes(x) ? titleCase(x) : (t || base).split(' - ').pop().slice(0, 30);
       return { tipo: 'liberado', nome, fase: '', verbo: '' };
