@@ -314,3 +314,8 @@ body.arrastando, body.arrastando * { cursor: grabbing !important; }
 #vacilo-svg .v-linha { fill: none; stroke: #ff5a5f; stroke-width: 2; filter: drop-shadow(0 0 3px #e5484d); }
 #vacilo-svg .v-area { fill: rgba(229, 72, 77, .18); }
 @keyframes vaciloEntra { from { transform: scale(.9) rotate(-2deg); opacity: 0; } }
+
+/* a sombra da ilha cabe na folga da janela (antes era maior e a janela cortava ela em quadrado) */
+.modo-doca .ov-caixa { box-shadow: 0 3px 9px rgba(0, 0, 0, .5), inset 0 0 0 1px rgba(0, 0, 0, .5); }
+.modo-doca .dc-pilula { box-shadow: 0 3px 8px rgba(0, 0, 0, .5), inset 0 -1px 0 rgba(255, 255, 255, .04); }
+.modo-doca .dc-mini { box-shadow: 0 2px 6px rgba(0, 0, 0, .45); }

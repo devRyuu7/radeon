@@ -122,6 +122,17 @@ class Motor extends EventEmitter {
     } else if (ev && ev[0] === 'voltou') {
       this.emit('voltou', { onde: ev[1], seg: ev[2], app: this.tracker.appNome });
     }
+    // foco e tempo perdido por hora do dia (grafico analitico do overlay); fica salvo no dia
+    const dtH = this._tickAnt ? Math.min(5, agora - this._tickAnt) : 0;
+    this._tickAnt = agora;
+    if (dtH > 0 && (sus || this.vigia.distraido || this.tracker.estado === 'ativo')) {
+      const r = this.store.dia(null, true);
+      if (!r.horas || !Array.isArray(r.horas.f)) r.horas = { f: Array(24).fill(0), p: Array(24).fill(0) };
+      const h = new Date(agora * 1000).getHours();
+      if (sus || this.vigia.distraido) r.horas.p[h] = Math.round((r.horas.p[h] + dtH) * 10) / 10;
+      else r.horas.f[h] = Math.round((r.horas.f[h] + dtH) * 10) / 10;
+      this.store.dirty = true;
+    }
     const fase = this.tracker.estado === 'ativo' ? this.tracker.fase : '';
     if (fase && fase !== this.faseAntes && this.tracker.cid) this.emit('fase', { classe: this.tracker.classe, c: this.store.get(this.tracker.cid) });
     if (fase) this.faseAntes = fase;
@@ -211,6 +222,7 @@ class Motor extends EventEmitter {
       proximo: c ? this.store.proximo(c) : null,
       hoje: hojeRec.total + t.pendingTotal(), hojePor: hojeRec.por, hojeFases: hojeRec.fases || {},
       procrastinacaoHoje: hojeRec.procrastinacao || 0,
+      hojeHoras: hojeRec.horas || null,
       meta: m.meta, folga: m.folga, streak: this.streak, alertas,
       snack: this.snack && this.snack.ate > Date.now() ? { msg: this.snack.msg, desfazer: !!this.snack.snap } : null,
     };

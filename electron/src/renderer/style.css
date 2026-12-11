@@ -1765,3 +1765,9 @@ body.wg-movendo, body.wg-movendo * { cursor: grabbing !important; user-select: n
 .cm-fechada.admin .cm-fechada-meio { transform: none; padding: 10px 18px; box-shadow: 4px 4px 0 #000; }
 .cm-fechada.admin .cm-fechada-meio b { font-size: 22px; display: inline; margin-left: 6px; }
 .cm-corpo.fechada .cm-escrever { pointer-events: none; opacity: .35; filter: grayscale(1); }
+
+/* botoes de tamanho dos widgets: visiveis sempre (antes sumiam no canto) */
+.wg-tam { opacity: 1; border-color: color-mix(in srgb, var(--acc) 35%, var(--linha)); }
+.wg-tam button { width: 26px; height: 22px; font-size: 10px; color: var(--txt, #fff); opacity: .6; }
+.wg-tam button:hover { opacity: 1; background: color-mix(in srgb, var(--acc) 12%, transparent); }
+.wg-tam button.on { opacity: 1; background: var(--acc); color: #fff; }

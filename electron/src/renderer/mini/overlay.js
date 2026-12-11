@@ -25,7 +25,7 @@
     if (modoDoca) {
       const r = doca.getBoundingClientRect();
       const lado = modoDoca === 'esquerda' || modoDoca === 'direita';   // folga pra sombra do lado de dentro da tela
-      acao('docaTamanho', Math.ceil(r.width) + (lado ? 10 : 16), Math.ceil(r.height) + (lado ? 16 : 10));
+      acao('docaTamanho', Math.ceil(r.width) + (lado ? 14 : 28), Math.ceil(r.height) + (lado ? 28 : 14));   // folga = a sombra inteira
     } else acao('overlayTamanho', Math.ceil(document.body.scrollHeight));
   }
   function dcMostrar(st, animar = true) {
@@ -187,12 +187,17 @@
     $('#g-foco').textContent = mins(soma(an.f)); $('#g-perd').textContent = mins(soma(an.p));
   }
   function contarAn(e, ruim) {
-    carregarAn();
-    const t = Date.now(), dt = anUlt ? Math.min(5, (t - anUlt) / 1000) : 0;
-    anUlt = t;
-    const hr = new Date().getHours();
-    if (ruim) an.p[hr] += dt; else if (e.estado === 'ativo') an.f[hr] += dt;
-    if (t - anSalvo > 10000) { anSalvo = t; localStorage.setItem(anK, JSON.stringify(an)); }
+    const t = Date.now();
+    if (e.hojeHoras && Array.isArray(e.hojeHoras.f)) {       // o app guarda o dia inteiro: o grafico ja abre cheio
+      an = { f: e.hojeHoras.f, p: e.hojeHoras.p };
+    } else {                                                  // app sem o dado por hora: conta aqui mesmo
+      carregarAn();
+      const dt = anUlt ? Math.min(5, (t - anUlt) / 1000) : 0;
+      anUlt = t;
+      const hr = new Date().getHours();
+      if (ruim) an.p[hr] += dt; else if (e.estado === 'ativo') an.f[hr] += dt;
+      if (t - anSalvo > 10000) { anSalvo = t; localStorage.setItem(anK, JSON.stringify(an)); }
+    }
     if (t - histUlt > 30000 || !hist.length) { histUlt = t; const r = rend(); if (r != null) { hist.push(r); if (hist.length > 40) hist.shift(); } }
     desenharAn();
   }

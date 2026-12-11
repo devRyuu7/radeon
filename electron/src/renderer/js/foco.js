@@ -187,6 +187,10 @@
     return '';
   }
 
+  const NOMES_TAM = { focos: { m: 'Focos dos últimos 6 meses', g: 'Focos do último ano' }, horas: { m: 'Horas por dia · 30 dias', g: 'Horas por dia · 60 dias' },
+    rank: { m: 'Meu elo · últimas entregas', g: 'Meu elo · histórico de RR' } };
+  const nomeDe = (w, t) => (NOMES_TAM[w.id] && NOMES_TAM[w.id][t]) || w.nome;
+
   function pintarWidgets(forcar) {
     const d = ultimosDados;
     if (!d || (R.movendoWidget && R.movendoWidget())) return;   // nao refaz a grade no meio do arrasto
@@ -201,7 +205,7 @@
     }
     const html = meus.map((id) => {
       const w = WIDGETS.find((x) => x.id === id);
-      return `<div class="cartao wg t-${tamDe(id)}" data-id="${id}"><div class="kick wg-pega" title="Segure e arraste pra mudar de lugar"><span class="wg-alca" aria-hidden="true">⠿</span>${R.esc(w.nome)} <span class="wg-tipo">${w.tipo}</span>
+      return `<div class="cartao wg t-${tamDe(id)}" data-id="${id}"><div class="kick wg-pega" title="Segure e arraste pra mudar de lugar"><span class="wg-alca" aria-hidden="true">⠿</span>${R.esc(nomeDe(w, tamDe(id)))} <span class="wg-tipo">${w.tipo}</span>
         <span class="wg-tam" title="Tamanho do widget">${['p', 'm', 'g'].map((x) => `<button data-t="${x}" class="${tamDe(id) === x ? 'on' : ''}">${x.toUpperCase()}</button>`).join('')}</span>
         <button class="wg-x" title="Tirar este widget">✕</button></div><div class="wg-corpo">${corpoWidget(id, d, tamDe(id))}</div></div>`;
     }).join('');

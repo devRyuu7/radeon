@@ -154,3 +154,14 @@ test('punicao por programa de terceiro tira uma patente (125 RR) e nunca deixa o
   assert.ok(antes.rr >= cp.RR_PUNICAO, `precisa de RR pra testar: ${antes.rr}`);
   assert.ok(Math.floor(depois.rr / cp.RR_DIV) < Math.floor(antes.rr / cp.RR_DIV), `caiu de patente: ${antes.rr} -> ${depois.rr}`);
 });
+
+test('guarda o foco por hora do dia (grafico analitico do overlay ja abre com o dia todo)', () => {
+  const { m, f } = novo();
+  m.adicionarRapido('Ana dragao 850 sexta 12h');
+  f.titulo = 'dragao.blend - Blender 4.5'; f.exe = BL;
+  const t0 = Date.now() / 1000;
+  for (let t = 0; t <= 60; t++) m.tick(t0 + t);
+  const hh = m.estado().hojeHoras;
+  assert.ok(hh && hh.f.length === 24 && hh.p.length === 24);
+  assert.ok(Math.abs(hh.f.reduce((a, b) => a + b, 0) - 60) <= 1, `foco por hora: ${hh.f.reduce((a, b) => a + b, 0)}`);
+});

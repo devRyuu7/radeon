@@ -173,8 +173,8 @@ function criarMini(ctx) {
   const acoes = {
     docaTamanho: (w, h) => {
       if (!ov || !docaAtiva() || arrastando) return;
-      w = Math.max(30, Math.min(460, Math.ceil(Number(w) || 0)));
-      h = Math.max(8, Math.min(600, Math.ceil(Number(h) || 0)));
+      w = Math.max(30, Math.min(640, Math.ceil(Number(w) || 0)));
+      h = Math.max(8, Math.min(800, Math.ceil(Number(h) || 0)));
       mudarBounds(ov, docaBounds(w, h));
     },
     overlayVoltar: () => {           // saiu da ilha presa: volta pra onde a flutuante estava
