@@ -32,9 +32,9 @@ MUDO = "#8c8c92"
 APAGADO = "#5a5a62"
 SUB = "#6e6e75"
 CRUZ = "#6e6e75"
-ACC = "#ff1f3d"
-ACC_CLARO = "#ff5a6e"
-ACC_FUNDO = "#2a0f14"          # rgba(255,31,61,.12) sobre o fundo
+ACC = "#ff7a1a"
+ACC_CLARO = "#ffa860"
+ACC_FUNDO = "#2a170c"          # laranja do Vertex a 12% sobre o fundo
 MEDALHA = {1: "#ffcc33", 2: "#c9d1dc", 3: "#d08a4a"}
 CORES = ["#ff1f3d", "#ff7a1a", "#c2185b", "#7c4dff", "#00a88f", "#2979ff", "#b8860b"]
 
@@ -486,7 +486,7 @@ def renderizar(dados):
     t.cruz(W - 12, H - 12)
     # cabecalho: kicker vermelho + titulo grande em caixa alta
     t.cruz(M + 4, 36, 4, ACC)
-    t.texto(M + 14, 40, "RADEON · SOCIAL", 10.5, ACC, True, 3)
+    t.texto(M + 14, 40, "VERTEX · SOCIAL", 10.5, ACC, True, 3)
     nome_aba = dict(ABAS).get(aba, aba)
     t.texto(M, 82, "RANKING", 34, TXT, True, 1)
     xt = M + t.largura("RANKING", 34, True, 1) + 12
@@ -510,7 +510,7 @@ def renderizar(dados):
         t.tracejado(M, y, W - M, y + VAZIO_H, LINHA)
         t.texto(W / 2, y + 52, "Ninguém pontuou ainda" if aba != "competitivo" else "Ninguém ranqueado ainda",
                 19, TXT, True, ancora="ms")
-        t.texto(W / 2, y + 76, "Os números sobem sozinhos pelo app do RADEON.", 13, MUDO, ancora="ms")
+        t.texto(W / 2, y + 76, "Os números sobem sozinhos pelo app do Vertex.", 13, MUDO, ancora="ms")
     topo = max([x.get("valor") or 0 for x in itens] + [1])
     larg_val = 210
     for x in itens:
@@ -562,7 +562,7 @@ def renderizar(dados):
     # rodape
     yr = H - RODAPE_H + 22
     t.ret(M, yr, W - M, yr + 1, BORDA)
-    t.texto(M, yr + 26, "RADEON · RANKING", 10.5, MUDO, True, 2)
+    t.texto(M, yr + 26, "VERTEX · RANKING", 10.5, MUDO, True, 2)
     quando = dados.get("atualizado") or ""
     t.texto(W - M, yr + 26, (f"ATUALIZADO {quando}" if quando else "").upper(), 10.5, APAGADO, True, 1.5, "rs")
     return t.png()

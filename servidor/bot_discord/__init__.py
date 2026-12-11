@@ -1,4 +1,4 @@
-"""Ranking do RADEON no Discord (bot com botoes). Passo a passo para ligar: docs/DISCORD_BOT.md.
+"""Ranking do Vertex no Discord (bot com botoes). Passo a passo para ligar: docs/DISCORD_BOT.md.
 
 Tudo aqui e OPCIONAL: sem as variaveis DISCORD_* ou sem o Pillow instalado, o bot fica desligado e o resto do
 servidor funciona exatamente como antes (nada daqui e importado no caminho normal das outras rotas).
@@ -28,7 +28,7 @@ def iniciar(servico, log=print, cfg=None, comecar_painel=True):
         servico.bot_discord = bot
         if comecar_painel:
             bot.iniciar_painel()
-            if cfg.token:                                   # bolinha verde: "Assistindo o ranking do RADEON"
+            if cfg.token:                                   # bolinha verde: "Assistindo o ranking do Vertex"
                 from bot_discord.gateway import Online
                 bot.online = Online(cfg.token, log=log)
                 bot.online.iniciar()

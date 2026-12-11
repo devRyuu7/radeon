@@ -35,7 +35,7 @@ CACHE_TXT_SEG = 150          # o ciclo (2 min) renova antes de vencer
 ARQUIVO = "ranking.png"
 BRT = dt.timezone(dt.timedelta(hours=-3))       # Brasilia (sem horario de verao desde 2019)
 FLAG_EFEMERA = 64
-COR_EMBED = 0xFF1F3D          # vermelho do RADEON na barrinha do embed
+COR_EMBED = 0xFF7A1A          # laranja do Vertex na barrinha do embed
 
 
 # ------------------------------------------------------------------ funcoes puras (testaveis sem Discord)
@@ -154,12 +154,12 @@ def embed_ranking(d, quando_iso=None):
                       f"{'　' if pos <= 3 else '　 '}{barra(x.get('valor'), maximo)} "
                       f"{texto_seguro(detalhe(x, aba), 60)}")
     if not linhas:
-        linhas = ["Ninguém no ranking ainda. Abra o RADEON e comece a trabalhar! 🚀"]
+        linhas = ["Ninguém no ranking ainda. Abra o Vertex e comece a trabalhar! 🚀"]
     per = "geral" if aba == "competitivo" else ("este mês" if d.get("periodo_rel") == "mes" else d.get("periodo_nome"))
     n = int(d.get("participantes") or 0)
     e = {"color": COR_EMBED, "title": f"{emoji} RANKING · {nome.upper()}",
          "description": "\n".join(linhas)[:4000],
-         "footer": {"text": f"RADEON · {per} · {n} pessoa{'s' if n != 1 else ''} no ranking · atualiza sozinho"}}
+         "footer": {"text": f"Vertex · {per} · {n} pessoa{'s' if n != 1 else ''} no ranking · atualiza sozinho"}}
     if quando_iso:
         e["timestamp"] = quando_iso
     return e
@@ -275,10 +275,10 @@ class BotDiscord:
     def conteudo(self, aba, per, carregando=False):
         nome, emoji = ABAS[aba]
         if carregando:
-            return f"{emoji} **RADEON · Ranking {nome}** · ⏳ carregando…"
+            return f"{emoji} **Vertex · Ranking {nome}** · ⏳ carregando…"
         quando = int(self.relogio())
         extra = "" if aba == "competitivo" else f" · {PERIODOS[per].lower()}"
-        return f"{emoji} **RADEON · Ranking {nome}**{extra} · atualizado <t:{quando}:R>"
+        return f"{emoji} **Vertex · Ranking {nome}**{extra} · atualizado <t:{quando}:R>"
 
     def texto(self, aba, per, usar_cache=True):
         """(embed, assinatura). Cache em memoria: o clique responde na hora com o texto ja pronto."""
@@ -388,7 +388,7 @@ class BotDiscord:
         aba = opcoes.get("aba") if opcoes.get("aba") in ABAS else "competitivo"
         per = opcoes.get("periodo") if opcoes.get("periodo") in PERIODOS else "mes"
         self._agendar(lambda: self._editar_original(it, aba, per))
-        return {"type": 5}                             # "RADEON esta pensando..." e a mensagem chega em seguida
+        return {"type": 5}                             # "Vertex esta pensando..." e a mensagem chega em seguida
 
     def _editar_original(self, it, aba, per):
         app = str(it.get("application_id") or self.cfg.app_id)
@@ -463,8 +463,8 @@ class BotDiscord:
             embeds.append({"color": COR_EMBED, "title": f"{emoji} {nome_aba}" + ("" if aba == "competitivo" else " · este mês"),
                            "image": {"url": f"attachment://{nome}"}})
         quando = int(self.relogio())
-        payload = {"content": f"🏆 **RADEON · Ranking** · atualizado <t:{quando}:R>",
-                   "username": "RADEON", "embeds": embeds, "attachments": anexos, "allowed_mentions": {"parse": []}}
+        payload = {"content": f"🏆 **Vertex · Ranking** · atualizado <t:{quando}:R>",
+                   "username": "Vertex", "embeds": embeds, "attachments": anexos, "allowed_mentions": {"parse": []}}
         return payload, arquivos, hashlib.sha256("|".join(assins).encode()).hexdigest()
 
     def atualizar_painel_webhook(self, forcar=False):
@@ -493,7 +493,7 @@ class BotDiscord:
 
     def _postar(self, payload):
         if self._usa_webhook:
-            self.rest.pedir("POST", self._wh(), {**payload, "username": "RADEON"}, com_token=False)
+            self.rest.pedir("POST", self._wh(), {**payload, "username": "Vertex"}, com_token=False)
         else:
             self.rest.pedir("POST", f"/channels/{self.cfg.canal}/messages", payload)
 

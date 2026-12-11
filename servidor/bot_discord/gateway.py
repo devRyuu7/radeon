@@ -1,4 +1,4 @@
-"""Conexao com o Gateway do Discord so para o bot aparecer ONLINE ("Assistindo o ranking do RADEON").
+"""Conexao com o Gateway do Discord so para o bot aparecer ONLINE ("Assistindo o ranking do Vertex").
 
 So biblioteca padrao: WebSocket feito aqui (TLS + handshake + quadros), JSON sem compressao, intents = 0
 (o bot nao le mensagem nenhuma). Os botoes continuam chegando pelo endpoint HTTP (/api/v1/discord/interacoes).
@@ -83,7 +83,7 @@ class Conexao:
         sock = ssl.create_default_context().wrap_socket(cru, server_hostname=host)
         chave = base64.b64encode(os.urandom(16)).decode()
         pedido = (f"GET {caminho} HTTP/1.1\r\nHost: {host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-                  f"Sec-WebSocket-Key: {chave}\r\nSec-WebSocket-Version: 13\r\nUser-Agent: RADEON-bot\r\n\r\n")
+                  f"Sec-WebSocket-Key: {chave}\r\nSec-WebSocket-Version: 13\r\nUser-Agent: Vertex-bot\r\n\r\n")
         sock.sendall(pedido.encode())
         c = cls(sock)
         cab = c._ate(b"\r\n\r\n")
@@ -153,7 +153,7 @@ class Online:
     FATAIS = {4004: "token do bot inválido (DISCORD_BOT_TOKEN)", 4010: "shard inválido", 4011: "precisa de shards",
               4012: "versão da API inválida", 4013: "intents inválidos", 4014: "intents não permitidos"}
 
-    def __init__(self, token, texto="o ranking do RADEON", log=print, abrir=None):
+    def __init__(self, token, texto="o ranking do Vertex", log=print, abrir=None):
         self.token = token
         self.texto = texto
         self.log = log
