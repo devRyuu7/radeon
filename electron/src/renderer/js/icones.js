@@ -137,7 +137,8 @@
       if (b.querySelector(':scope > svg.ic') || b.closest('.cores') || b.classList.contains('sem-ic')) return;
       const t = b.textContent.trim();
       if (!t || t.length > 40) return;
-      poeIcone(b, ESCOLHER(t));
+      // "✕" de fechar (painel, gaveta) e X, nao lixeira: so o ✕ de remover vira lixeira
+      poeIcone(b, /^fechar/i.test(b.title || '') ? 'x' : ESCOLHER(t));
     });
   }
   R.decorarIcones = decorar;

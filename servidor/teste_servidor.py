@@ -492,6 +492,26 @@ class Servidor(unittest.TestCase):
         self.assertEqual(len(self.req("GET", f"/api/v1/comunidade/geral/msgs?depois={ult['id']}", token=b)[1]["msgs"]), 0)
         self.assertEqual(self.req("DELETE", f"/api/v1/comunidade/msgs/{ult['id']}", token=b)[0], 403)
         self.assertEqual(self.req("DELETE", f"/api/v1/comunidade/msgs/{ult['id']}", token=a)[0], 200)
+        # figurinha (so o nome) e imagem colada (PNG/JPG/GIF/WEBP, guardada e servida por id aleatorio)
+        import base64 as _b64
+        time.sleep(0.9)
+        self.assertEqual(self.req("POST", "/api/v1/comunidade/geral/msgs", {"figurinha": "../x"}, token=a)[0], 400)
+        self.assertEqual(self.req("POST", "/api/v1/comunidade/geral/msgs", {"figurinha": "gg"}, token=a)[0], 201)
+        png = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082")
+        self.assertEqual(self.req("POST", "/api/v1/comunidade/geral/msgs", {"imagem": _b64.b64encode(b"MZ" + b"0" * 50).decode()}, token=b)[0], 400)
+        self.assertEqual(self.req("POST", "/api/v1/comunidade/geral/msgs", {"imagem": "nao-e-base64!!"}, token=b)[0], 400)
+        st, r = self.req("POST", "/api/v1/comunidade/geral/msgs", {"imagem": _b64.b64encode(png).decode(), "texto": "olha"}, token=b)
+        self.assertEqual(st, 201, r)
+        msgs = self.req("GET", "/api/v1/comunidade/geral/msgs", token=c)[1]["msgs"]
+        fig, im = msgs[-2], msgs[-1]
+        self.assertEqual((fig["figurinha"], fig["gif"]), ("gg", None))
+        self.assertTrue(im["imagem"].startswith("/api/v1/comunidade/imgs/"))
+        self.assertEqual(im["texto"], "olha")
+        st, dados = self.req("GET", im["imagem"])
+        self.assertEqual((st, dados), (200, png))
+        self.assertEqual(self.req("GET", "/api/v1/comunidade/imgs/" + "0" * 24)[0], 404)
+        self.assertEqual(self.req("DELETE", f"/api/v1/comunidade/msgs/{im['id']}", token=b)[0], 200)
+        self.assertEqual(self.req("GET", im["imagem"])[0], 404)       # apagou a mensagem: a imagem some junto
         # sala criada: o dono escolhe quem ve, oculta e apaga
         st, sala = self.req("POST", "/api/v1/comunidade/salas", {"nome": "Blender BR", "quem": "convidados", "convidados": ["com_b3d"]}, token=a)
         self.assertEqual(st, 201, sala)

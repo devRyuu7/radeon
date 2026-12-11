@@ -158,7 +158,7 @@
 
   function pintarWidgets(forcar) {
     const d = ultimosDados;
-    if (!d) return;
+    if (!d || (R.movendoWidget && R.movendoWidget())) return;   // nao refaz a grade no meio do arrasto
     if (meus.includes('rank') && Date.now() - compEm > 60000) {
       compEm = Date.now();
       R.acao('competitivo').then((r) => { comp = r; pintarWidgets(true); }).catch(() => {});
@@ -170,7 +170,7 @@
     }
     const html = meus.map((id) => {
       const w = WIDGETS.find((x) => x.id === id);
-      return `<div class="cartao wg" data-id="${id}"><div class="kick">${R.esc(w.nome)} <span class="wg-tipo">${w.tipo}</span>
+      return `<div class="cartao wg" data-id="${id}"><div class="kick wg-pega" title="Segure e arraste pra mudar de lugar"><span class="wg-alca" aria-hidden="true">⠿</span>${R.esc(w.nome)} <span class="wg-tipo">${w.tipo}</span>
         <button class="wg-x" title="Tirar este widget">✕</button></div><div class="wg-corpo">${corpoWidget(id, d)}</div></div>`;
     }).join('');
     if (!forcar && grade.dataset.h === html) return;
@@ -181,6 +181,72 @@
     });
     R.$$('.prox', grade).forEach((el) => { el.onclick = () => { R.som('clique'); R.acao('trabalharEm', el.dataset.id).catch(R.erro); }; });
   }
+
+  // ---- mover: segura pelo titulo e arrasta; os outros abrem espaco na hora (animado) e ao soltar ele encaixa
+  let arrasto = null;   // { el, fantasma, dx, dy, pid }
+  const cartoes = () => R.$$('.wg', grade);
+  function flip(mudar) {
+    const antes = new Map(cartoes().map((c) => [c, c.getBoundingClientRect()]));
+    mudar();
+    for (const c of cartoes()) {
+      const a = antes.get(c);
+      if (!a || c === (arrasto && arrasto.el)) continue;
+      const b = c.getBoundingClientRect();
+      const dx = a.left - b.left, dy = a.top - b.top;
+      if (dx || dy) c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    }
+  }
+  grade.addEventListener('pointerdown', (e) => {
+    const pega = e.target.closest('.wg-pega');
+    if (!pega || e.button !== 0 || e.target.closest('.wg-x')) return;
+    const el = pega.closest('.wg');
+    const r = el.getBoundingClientRect();
+    e.preventDefault();
+    const fantasma = el.cloneNode(true);
+    fantasma.classList.add('wg-fantasma');
+    Object.assign(fantasma.style, { width: `${r.width}px`, height: `${r.height}px`, left: `${r.left}px`, top: `${r.top}px` });
+    document.body.appendChild(fantasma);
+    el.classList.add('wg-vaga');
+    arrasto = { el, fantasma, dx: e.clientX - r.left, dy: e.clientY - r.top, pid: e.pointerId };
+    try { grade.setPointerCapture(e.pointerId); } catch { /* evento sintetico */ }
+    document.body.classList.add('wg-movendo');
+  });
+  grade.addEventListener('pointermove', (e) => {
+    if (!arrasto || e.pointerId !== arrasto.pid) return;
+    const { el, fantasma } = arrasto;
+    fantasma.style.left = `${e.clientX - arrasto.dx}px`;
+    fantasma.style.top = `${e.clientY - arrasto.dy}px`;
+    // cartao embaixo do mouse (o fantasma nao conta: pointer-events none)
+    const sob = document.elementFromPoint(e.clientX, e.clientY);
+    const alvo = sob && sob.closest('.wg');
+    if (!alvo || alvo === el || !grade.contains(alvo) || alvo.getAnimations().length) return;
+    const lista = cartoes();
+    const iEl = lista.indexOf(el), iAlvo = lista.indexOf(alvo);
+    flip(() => grade.insertBefore(el, iEl < iAlvo ? alvo.nextSibling : alvo));
+  });
+  function soltar(e) {
+    if (!arrasto || (e && e.pointerId !== arrasto.pid)) return;
+    const { el, fantasma } = arrasto;
+    const r = el.getBoundingClientRect();
+    const fr = fantasma.getBoundingClientRect();
+    arrasto = null;
+    document.body.classList.remove('wg-movendo');
+    let feito = false;
+    const fim = () => { if (feito) return; feito = true; fantasma.remove(); el.classList.remove('wg-vaga'); };
+    setTimeout(fim, 260);          // garantia: janela escondida/minimizada pode nao rodar a animacao
+    fantasma.animate([{ left: `${fr.left}px`, top: `${fr.top}px` }, { left: `${r.left}px`, top: `${r.top}px` }], { duration: 180, easing: 'ease-out', fill: 'forwards' })
+      .finished.then(fim, fim);
+    const ordem = cartoes().map((c) => c.dataset.id);
+    if (ordem.join() !== meus.join()) {
+      meus = ordem;
+      localStorage.setItem('foco-widgets', JSON.stringify(meus));
+      grade.dataset.h = '';          // a proxima pintura refaz o html na ordem nova
+      R.som('clique');
+    }
+  }
+  grade.addEventListener('pointerup', soltar);
+  grade.addEventListener('pointercancel', soltar);
+  R.movendoWidget = () => !!arrasto;
 
   R.$('#wg-add').onclick = () => {
     R.modal(`<h3 class="fs-tit">Widgets do Foco<small>escolha o que aparece embaixo do timer</small></h3>

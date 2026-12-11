@@ -32,6 +32,7 @@
         ${linha('Overlay no canto', 'mini timer por cima de tudo', '<div class="aj-par"><button class="btn peq" id="aj-recentrar" title="Volta o overlay pro meio da tela">Centralizar</button><div class="toggle" id="aj-overlay"></div></div>')}
         ${linha('Pop-ups', '', '<div class="aj-par"><button class="btn peq" id="aj-t-pop">Testar</button><div class="toggle" data-tog="notificacao_windows"></div></div>')}
         ${linha('Sons', '', '<div class="aj-par"><button class="btn peq" id="aj-t-som">Testar</button><div class="segm" id="aj-som"><button data-v="off">Off</button><button data-v="baixo">Baixo</button><button data-v="médio">Médio</button><button data-v="alto">Alto</button></div></div>')}
+        ${linha('Som do chat da Comunidade', 'toca quando chega mensagem · 0 = sem som', '<div class="aj-par"><button class="btn peq" id="aj-chat-teste" title="Ouvir">▶</button><input type="range" min="0" max="100" id="aj-chat-vol"><span class="aj-status" id="aj-chat-vol-n"></span></div>')}
         ${linha('Bronca ao procrastinar', 'YouTube, TikTok… no meio do trabalho', `<div class="aj-par"><span class="aj-min">após ${num('procrastinacao_min', 1)} min</span>${tog('vigiar_procrastinacao')}</div>`)}
         ${linha('O X só minimiza', 'fica na bandeja contando', tog('x_minimiza'))}
         ${linha('Abrir com o Windows', 'só aparece quando abre Blender, ZBrush ou Substance', tog('iniciar_com_windows'))}
@@ -194,6 +195,14 @@
     const pintar = () => { vol.value = String(Math.round(R.volumeVoz() * 100)); n.textContent = vol.value + '%'; };
     pintar();
     vol.oninput = () => { R.setVolumeVoz(Number(vol.value) / 100); n.textContent = vol.value + '%'; };
+  }
+  {
+    const vol = R.$('#aj-chat-vol'), n = R.$('#aj-chat-vol-n');
+    const txt = () => (Number(vol.value) ? vol.value + '%' : 'mudo');
+    vol.value = String(Math.round(R.volumeChat() * 100)); n.textContent = txt();
+    vol.oninput = () => { R.setVolumeChat(Number(vol.value) / 100); n.textContent = txt(); };
+    vol.onchange = () => R.somChat(true);
+    R.$('#aj-chat-teste').onclick = () => R.somChat(true);
   }
   R.$('#aj-voz-teste').onclick = () => R.acao('testarVoz').then(() => setTimeout(() => pintarVoz(), 4000));
   R.$('#aj-conversar').onclick = () => R.abrirConversa();

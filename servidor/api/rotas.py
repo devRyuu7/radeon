@@ -371,6 +371,12 @@ def r_com_enviar(s, h, m, u):
     return 201, s.enviar_msg(u, m.group(1), h.json())
 
 
+@rota("GET", r"/api/v1/comunidade/imgs/([0-9a-f]{24})")
+def r_com_img(s, h, m, u):
+    dados, mime = s.imagem_chat(m.group(1))
+    return ("raw", dados, mime)
+
+
 @rota("DELETE", r"/api/v1/comunidade/msgs/(\d{1,12})", auth="sessao", muda_conta=False)
 def r_com_apagar_msg(s, h, m, u):
     return s.apagar_msg(u, m.group(1))

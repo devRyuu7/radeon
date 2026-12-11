@@ -1,5 +1,7 @@
+import base64
 import os
 import re
+import secrets
 import threading
 import time
 import urllib.parse
@@ -21,6 +23,21 @@ SALAS_FIXAS = (
 QUEM = ("todos", "amigos", "convidados")
 RE_MENCAO = re.compile(r"(?<![\w@])@([A-Za-z0-9_.]{3,20})")
 MAX_MSGS_SALA = 500
+# figurinhas: o desenho mora no app (renderer/figurinhas/<id>.svg); aqui so o nome
+RE_FIG = re.compile(r"^[a-z0-9_-]{1,30}$")
+# imagem colada no chat: o app ja manda reduzida (max 1280 px); aqui so confere tipo e tamanho
+MAX_IMG = 900 * 1024
+MAX_IMGS_HORA = 30
+TIPOS_IMG = ((b"\x89PNG\r\n\x1a\n", "image/png"), (b"\xff\xd8\xff", "image/jpeg"), (b"GIF87a", "image/gif"), (b"GIF89a", "image/gif"))
+
+
+def _tipo_img(dados):
+    for magica, mime in TIPOS_IMG:
+        if dados.startswith(magica):
+            return mime
+    if dados[:4] == b"RIFF" and dados[8:12] == b"WEBP":
+        return "image/webp"
+    return None
 
 
 def _texto_limpo(s, n):
@@ -147,6 +164,7 @@ class ComunidadeMixin:
         s = self._minha_sala(u, sala_id)
         self._q("DELETE FROM com_msgs WHERE sala=?", (f"s{s['id']}",))
         self._q("DELETE FROM com_salas WHERE id=?", (s["id"],))
+        self._limpar_imgs()
         return {"ok": True}
 
     # ---------------------------------------------------------------- mensagens
@@ -154,8 +172,23 @@ class ComunidadeMixin:
         autor = {"usuario": r["usuario"], "nome": r["nome"] or r["usuario"], "cor": r["cor"], "id": r["usuario_id"]}
         return {"id": r["id"], "usuario": r["usuario"], "nome": autor["nome"], "cor": r["cor"],
                 "avatar": self.avatar_url(r), "verificado": self.verificado(autor), "dono": self._eh_dono_vertex(r),
-                "texto": r["texto"], "gif": r["gif"], "em": r["em"],
+                "texto": r["texto"], "em": r["em"], **self._anexo_json(r["gif"]),
                 "pode_apagar": r["usuario_id"] == u["id"] or self._eh_dono_vertex(u)}
+
+    @staticmethod
+    def _anexo_json(g):
+        g = g or ""
+        if g.startswith("fig:"):
+            return {"gif": None, "figurinha": g[4:]}
+        if g.startswith("img:"):
+            return {"gif": None, "imagem": f"/api/v1/comunidade/imgs/{g[4:]}"}
+        return {"gif": g or None}
+
+    def imagem_chat(self, img_id):
+        r = self._q("SELECT dados, mime FROM com_imgs WHERE id=?", (img_id,), um=True)
+        if not r:
+            raise ApiErro(404, "Essa imagem não existe mais.")
+        return bytes(r["dados"]), r["mime"]
 
     def mensagens(self, u, sala_id, depois=0):
         s = self._sala(sala_id)
@@ -188,7 +221,27 @@ class ComunidadeMixin:
         gif = str(body.get("gif") or "").strip() or None
         if gif and not RE_GIF.match(gif):
             raise ApiErro(400, "Esse GIF não é do GIPHY/Tenor.")
-        if not texto and not gif:
+        fig = str(body.get("figurinha") or "").strip().lower() or None
+        if fig:
+            if not RE_FIG.match(fig):
+                raise ApiErro(400, "Figurinha inválida.")
+            gif = "fig:" + fig
+        img = body.get("imagem")
+        img_dados = img_mime = None
+        if img:
+            if not isinstance(img, str) or len(img) > MAX_IMG * 4 // 3 + 8:
+                raise ApiErro(413, "Imagem grande demais.")
+            try:
+                img_dados = base64.b64decode(img, validate=True)
+            except ValueError:
+                raise ApiErro(400, "Imagem inválida.")
+            img_mime = _tipo_img(img_dados)
+            if not img_mime or len(img_dados) > MAX_IMG:
+                raise ApiErro(400, "Só dá pra mandar imagem PNG, JPG, GIF ou WEBP de até 900 KB.")
+            n = self._q("SELECT COUNT(*) n FROM com_imgs WHERE usuario_id=? AND em>?", (u["id"], time.time() - 3600), um=True)
+            if n and n["n"] >= MAX_IMGS_HORA:
+                raise ApiErro(429, "Muitas imagens em pouco tempo. Espera um pouco.")
+        if not texto and not gif and not img_dados:
             raise ApiErro(400, "Mensagem vazia.")
         if "arquivo" in body or "anexo" in body:
             raise ApiErro(400, "Aqui não dá para mandar arquivo.")
@@ -199,6 +252,10 @@ class ComunidadeMixin:
         if t - ult.get(u["id"], 0) < 0.8:
             raise ApiErro(429, "Calma: uma mensagem por vez.")
         ult[u["id"]] = t
+        if img_dados:
+            img_id = secrets.token_hex(12)
+            self._q("INSERT INTO com_imgs(id, usuario_id, dados, mime, em) VALUES(?,?,?,?,?)", (img_id, u["id"], img_dados, img_mime, t))
+            gif = "img:" + img_id
         r = self._q("INSERT INTO com_msgs(sala, usuario_id, texto, gif, em) VALUES(?,?,?,?,?) RETURNING id",
                     (sala_id, u["id"], texto, gif, t), um=True)
         marcados = []
@@ -214,7 +271,12 @@ class ComunidadeMixin:
         if r["id"] % 50 == 0:     # guarda so as ultimas 500 de cada sala
             self._q("DELETE FROM com_msgs WHERE sala=? AND id <= (SELECT id FROM com_msgs WHERE sala=? ORDER BY id DESC LIMIT 1 OFFSET ?)",
                     (sala_id, sala_id, MAX_MSGS_SALA))
+            self._limpar_imgs()
         return {"ok": True, "id": r["id"], "marcados": marcados}
+
+    def _limpar_imgs(self):
+        """Imagem que ficou sem mensagem (apagada ou que saiu das ultimas 500) some do banco."""
+        self._q("DELETE FROM com_imgs WHERE id NOT IN (SELECT substr(gif, 5) FROM com_msgs WHERE gif LIKE 'img:%')")
 
     def apagar_msg(self, u, msg_id):
         r = self._q("SELECT m.usuario_id, m.sala, s.dono_id FROM com_msgs m LEFT JOIN com_salas s ON 's' || s.id = m.sala WHERE m.id=?",
@@ -224,6 +286,7 @@ class ComunidadeMixin:
         if r["usuario_id"] != u["id"] and r["dono_id"] != u["id"] and not self._eh_dono_vertex(u):
             raise ApiErro(403, "Você só apaga as suas mensagens (ou as da sua sala).")
         self._q("DELETE FROM com_msgs WHERE id=?", (int(msg_id),))
+        self._limpar_imgs()
         return {"ok": True}
 
     def avisos_comunidade(self, u, depois=0):

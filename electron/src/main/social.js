@@ -232,8 +232,13 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
   const acoesComunidade = {
     comunidade: () => guard(api().req('GET', '/api/v1/comunidade')),
     comMsgs: (sala, depois) => guard(api().req('GET', `/api/v1/comunidade/${salaOk(sala)}/msgs?depois=${Math.max(0, Number(depois) || 0)}`)),
-    comEnviar: (sala, texto, gif) => guard(api().req('POST', `/api/v1/comunidade/${salaOk(sala)}/msgs`,
-      { body: { texto: String(texto || '').slice(0, 500), gif: gif ? String(gif) : undefined } })),
+    comEnviar: (sala, texto, gif, extra) => {
+      const x = extra && typeof extra === 'object' ? extra : {};
+      const figurinha = /^[a-z0-9_-]{1,30}$/.test(String(x.figurinha || '')) ? String(x.figurinha) : undefined;
+      const imagem = typeof x.imagem === 'string' && x.imagem.length < 1300000 ? x.imagem : undefined;
+      return guard(api().req('POST', `/api/v1/comunidade/${salaOk(sala)}/msgs`,
+        { body: { texto: String(texto || '').slice(0, 500), gif: gif ? String(gif) : undefined, figurinha, imagem } }));
+    },
     comApagarMsg: (id) => guard(api().req('DELETE', `/api/v1/comunidade/msgs/${Math.trunc(Number(id)) || 0}`)),
     comCriarSala: (cfg) => guard(api().req('POST', '/api/v1/comunidade/salas', { body: cfg || {} })),
     comMudarSala: (sala, cfg) => guard(api().req('PATCH', `/api/v1/comunidade/salas/${salaOk(sala)}`, { body: cfg || {} })),

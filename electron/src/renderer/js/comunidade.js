@@ -22,6 +22,7 @@
           <div class="cm-barra">
             <button type="button" class="cm-ic" id="cm-emoji" title="Emoji">😊</button>
             <button type="button" class="cm-ic cm-gif-bt" id="cm-gif" title="GIF">GIF</button>
+            <button type="button" class="cm-ic cm-fig-bt" id="cm-fig" title="Figurinhas"><svg viewBox="0 0 24 24"><path d="M4 5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v9l-6 6H5a1 1 0 0 1-1-1z"/><path d="M14 20v-5a1 1 0 0 1 1-1h5"/><path d="M9 10h.01M15 10h.01M9 14c1.5 1.2 3.5 1.2 5 0"/></svg></button>
             <input type="text" id="cm-txt" maxlength="500" placeholder="Mensagem… use @ para marcar alguém">
             <span class="cm-conta" id="cm-conta"></span>
             <button class="cm-env" id="cm-env" title="Enviar (Enter)"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z"/><path d="M11.5 13.5L20 4"/></svg></button>
@@ -78,6 +79,7 @@
     R.$('#cm-txt').disabled = leitura;
     R.$('#cm-txt').placeholder = leitura ? 'Aqui só o bot e o Vertex postam. Comente no Geral 3D!' : `Mensagem em ${s.nome || 'sala'}… (@ marca alguém)`;
   }
+  const FIGS = ["gg", "bora", "entreguei", "prazo", "kkkk", "fogo", "rei", "cafe", "crash", "render", "top", "vx"];   // renderer/figurinhas/<nome>.svg
   const eu = () => String((R.conta && R.conta.usuario) || '').toLowerCase();
   const RE_AT = /(^|[^\w@])@([A-Za-z0-9_.]{3,20})/g;
   const meMarca = (t) => { const e = eu(); if (!e || !t) return false; for (const x of t.matchAll(RE_AT)) if (x[2].toLowerCase() === e) return true; return false; };
@@ -85,10 +87,12 @@
     (_, a, u) => `${a}<span class="cm-at${u.toLowerCase() === eu() ? ' eu' : ''}">@${u}</span>`);
   const msgHtml = (m, ant) => {
     const junto = ant && ant.usuario === m.usuario && m.em - ant.em < 300;
-    return `<div class="cm-msg${junto ? ' junto' : ''}${meMarca(m.texto) ? ' me-marca' : ''}" data-id="${m.id}">
+    return `<div class="cm-msg${junto ? ' junto' : ''}${meMarca(m.texto) ? ' me-marca' : ''}" data-id="${m.id}" data-u="${R.esc(m.usuario)}">
       ${junto ? '<span class="cm-av-vazio"></span>' : R.avatarDe(m, 'mini')}
       <div class="cm-bolha">${junto ? '' : `<div class="cm-quem"><b style="color:${R.esc(m.cor || '#ddd')}">${R.esc(m.nome)}</b>${R.selo(m)}${m.dono ? ' <span class="tag-dono so-ic">👑</span>' : ''}<small>@${R.esc(m.usuario)} · ${horaDe(m.em)}</small></div>`}
-        ${m.texto ? `<p>${textoHtml(m.texto)}</p>` : ''}${m.gif ? `<img class="cm-gifimg" src="${R.esc(m.gif)}" alt="GIF" loading="lazy">` : ''}
+        ${m.texto ? `<p>${textoHtml(m.texto)}</p>` : ''}${m.gif ? `<img class="cm-gifimg" src="${R.esc(m.gif)}" alt="GIF" loading="lazy">` : ''}${
+  m.figurinha && FIGS.includes(m.figurinha) ? `<img class="cm-figimg" src="figurinhas/${m.figurinha}.svg" alt="figurinha" draggable="false">` : ''}${
+  m.imagem ? `<img class="cm-imgmsg" src="${R.esc(R.url(m.imagem))}" alt="imagem" loading="lazy" data-zoom>` : ''}
       </div>${m.pode_apagar ? '<button class="cm-apagar" title="Apagar mensagem">🗑</button>' : ''}</div>`;
   };
   const noticiaHtml = (n) => `<div class="cm-noticia"><span class="cm-fonte f-${R.esc(n.fonte.toLowerCase().replace(/\W+/g, ''))}">${R.esc(n.fonte)}</span>
@@ -110,6 +114,11 @@
   R.$('#cm-msgs').addEventListener('click', async (e) => {
     const a = e.target.closest('[data-link]');
     if (a) { R.acao('abrirLink', a.dataset.link); return; }
+    const zoom = e.target.closest('[data-zoom]');
+    if (zoom) { R.modal(`<img class="cm-zoom" src="${R.esc(zoom.src)}" alt="">`, (cx) => cx.classList.add('larga')); return; }
+    // nome ou foto: abre o mini perfil (o mesmo do Ranking)
+    const quem = e.target.closest('.cm-msg > .avatar, .cm-quem b, .cm-quem small');
+    if (quem) { const u = quem.closest('[data-u]').dataset.u; if (u) { R.som('clique'); R.abrirPerfil(u); } return; }
     const b = e.target.closest('.cm-apagar');
     if (!b) return;
     const id = Number(b.closest('[data-id]').dataset.id);
@@ -125,6 +134,8 @@
       if (sala !== st.sala) return;
       if (d.noticias) st.noticias = d.noticias;
       const novas = (d.msgs || []).filter((m) => m.id > st.ult);
+      // mensagem nova de outra pessoa (nao na primeira carga da sala): plim
+      if (!rolar && st.ult && novas.some((m) => String(m.usuario).toLowerCase() !== eu())) R.somChat();
       if (novas.length || rolar || d.noticias) {
         st.msgs = st.msgs.concat(novas).slice(-200);
         st.ult = st.msgs.length ? st.msgs[st.msgs.length - 1].id : st.ult;
@@ -145,9 +156,9 @@
   }
 
   // ---------------------------------------------------------------- enviar (texto, emoji, GIF)
-  async function enviar(texto, gif) {
+  async function enviar(texto, gif, extra) {
     try {
-      await R.acao('comEnviar', st.sala, texto, gif);
+      await R.acao('comEnviar', st.sala, texto, gif, extra);
       await buscar(true);
     } catch (e) { R.erro(e); }
   }
@@ -186,6 +197,62 @@
     pop.hidden = false;
     if (st.gifs) { procurarGifs(''); pop.querySelector('input').focus(); }
   });
+  R.$('#cm-fig').addEventListener('click', () => {
+    if (!pop.hidden && pop.dataset.t === 'fig') return fecharPop();
+    pop.dataset.t = 'fig';
+    pop.innerHTML = `<div class="cm-figs">${FIGS.map((f) => `<button type="button" data-fig="${f}" title="${f}"><img src="figurinhas/${f}.svg" alt="${f}" draggable="false"></button>`).join('')}</div>`;
+    pop.hidden = false;
+  });
+
+  // ---- colar imagem (Ctrl+V com uma imagem copiada): mostra a previa e manda reduzida
+  async function reduzir(arq) {
+    if (arq.type === 'image/gif' && arq.size <= 880 * 1024) return arq;          // GIF pequeno vai como esta (continua animado)
+    const bmp = await createImageBitmap(arq);
+    const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(bmp.width * k)); cv.height = Math.max(1, Math.round(bmp.height * k));
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    for (const q of [0.86, 0.75, 0.6, 0.45]) {
+      const b = await new Promise((ok) => cv.toBlob(ok, 'image/webp', q));
+      if (b && b.size <= 880 * 1024) return b;
+    }
+    throw new Error('Imagem grande demais mesmo depois de reduzir.');
+  }
+  const base64 = (blob) => new Promise((ok, erro) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).split(',')[1] || '');
+    r.onerror = () => erro(r.error);
+    r.readAsDataURL(blob);
+  });
+  async function prepararImagem(arq) {
+    let blob;
+    try { blob = await reduzir(arq); } catch (e) { R.erro(e); return; }
+    const url = URL.createObjectURL(blob);
+    pop.dataset.t = 'img';
+    pop.innerHTML = `<div class="cm-colada"><img src="${url}" alt=""><div><b>Mandar esta imagem?</b><small>${Math.round(blob.size / 1024)} KB · o texto da caixa vai junto</small>
+      <div class="aj-bts"><button type="button" class="btn peq primario" data-img-ok>Mandar</button><button type="button" class="btn peq" data-img-nao>Cancelar</button></div></div></div>`;
+    pop.hidden = false;
+    pop.querySelector('[data-img-nao]').onclick = () => { URL.revokeObjectURL(url); fecharPop(); };
+    pop.querySelector('[data-img-ok]').onclick = async (ev) => {
+      ev.target.disabled = true;
+      const inp = R.$('#cm-txt');
+      const t = inp.value.trim();
+      try {
+        const dados = await base64(blob);
+        inp.value = ''; R.$('#cm-form').classList.remove('tem-txt');
+        URL.revokeObjectURL(url); fecharPop();
+        await enviar(t, null, { imagem: dados });
+      } catch (e) { ev.target.disabled = false; R.erro(e); }
+    };
+  }
+  R.$('#cm-txt').addEventListener('paste', (e) => {
+    const item = [...((e.clipboardData && e.clipboardData.items) || [])].find((x) => x.kind === 'file' && /^image\//.test(x.type));
+    if (!item) return;                       // texto normal: cola como sempre
+    e.preventDefault();
+    const arq = item.getAsFile();
+    if (arq) prepararImagem(arq);
+  });
+
   let tGif = null;
   async function procurarGifs(q) {
     try {
@@ -203,6 +270,8 @@
       inp.value = inp.value.slice(0, p) + em.dataset.e + inp.value.slice(p); inp.focus(); inp.selectionStart = inp.selectionEnd = p + em.dataset.e.length; return; }
     const g = e.target.closest('[data-gif]');
     if (g) { fecharPop(); enviar('', g.dataset.gif); return; }
+    const f = e.target.closest('[data-fig]');
+    if (f) { fecharPop(); R.som('clique'); enviar('', null, { figurinha: f.dataset.fig }); return; }
     if (e.target.closest('[data-gif-link]')) {
       const v = pop.querySelector('.cm-gif-link').value.trim();
       if (v) { fecharPop(); enviar('', v); }
@@ -269,7 +338,9 @@
     if (b) { b.textContent = n ? '?' : ''; b.title = n ? `${n} ${n > 1 ? 'mensagens' : 'mensagem'} marcando você que você não viu` : ''; }
   }
   window.radeon.on('comAvisos', (d) => {
+    const antes = mencoesFora;
     mencoesFora = (d && d.total) || 0;
+    if (mencoesFora > antes && R.aba !== 'comunidade') R.somChat();   // fora da aba: toca quando alguem te marca
     if (R.aba === 'comunidade') { carregarSalas(); return; }
     st.salas = [];               // fora da aba: vale o numero do servidor
     pintarPing();

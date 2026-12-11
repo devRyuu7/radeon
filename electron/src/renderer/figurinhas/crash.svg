@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+<defs>
+<filter id="s" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="4" stdDeviation="3" flood-color="#000" flood-opacity=".45"/></filter>
+<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb066"/><stop offset="1" stop-color="#ff7a1a"/></linearGradient>
+<pattern id="ht" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.3" fill="#000" opacity=".18"/></pattern>
+</defs>
+<g filter="url(#s)"><g transform="rotate(3 80 80)"><rect x="10.0" y="40.0" width="140" height="80" rx="10" fill="#fff"/><rect x="16.0" y="46.0" width="128" height="68" rx="6" fill="#141416"/><rect x="16.0" y="46.0" width="128" height="68" rx="6" fill="url(#ht)"/></g><path d="M30 52 L130 108 M130 52 L30 108" stroke="#ff3b55" stroke-width="5" opacity=".55"/><text x="80" y="76" text-anchor="middle" font-size="24" font-family="'Arial Black','Segoe UI Black',Impact,sans-serif" font-weight="900" fill="#fff"  transform="rotate(3 80 76)">BLENDER</text><text x="80" y="104" text-anchor="middle" font-size="26" font-family="'Arial Black','Segoe UI Black',Impact,sans-serif" font-weight="900" fill="#ff3b55"  transform="rotate(3 80 104)">CRASHOU</text><path d="M24 21 L26.5 27.5 L33 30 L26.5 32.5 L24 39 L21.5 32.5 L15 30 L21.5 27.5Z" fill="#fff" stroke="#ff7a1a" stroke-width="2"/><path d="M140 125 L142.5 131.5 L149 134 L142.5 136.5 L140 143 L137.5 136.5 L131 134 L137.5 131.5Z" fill="#fff" stroke="#ff7a1a" stroke-width="2"/></g></svg>

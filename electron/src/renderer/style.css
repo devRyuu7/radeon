@@ -1631,3 +1631,34 @@ input[type=text], input[type=number], input[type=password], input[type=date], se
 .wg-op.on .wg-marca { background: var(--acc); border-color: var(--acc); box-shadow: 0 0 10px color-mix(in srgb, var(--acc) 55%, transparent); }
 .wg-op.on .wg-marca::after { content: '✓'; display: block; text-align: center; line-height: 20px; font-weight: 800; color: #111; }
 .fl-rapido { margin-bottom: 14px; }
+
+/* widgets: mover arrastando pelo titulo (os outros abrem espaco na hora) */
+.wg-pega { cursor: grab; user-select: none; touch-action: none; }
+.wg-alca { color: var(--mudo); font-size: 13px; letter-spacing: -1px; margin-right: 2px; opacity: .45; transition: opacity .15s, color .15s; }
+.wg:hover .wg-alca { opacity: 1; color: var(--acc); }
+.wg.wg-vaga { border-style: dashed; border-color: color-mix(in srgb, var(--acc) 55%, transparent); background: color-mix(in srgb, var(--acc) 5%, transparent); box-shadow: none; }
+.wg.wg-vaga > * { visibility: hidden; }
+.wg-fantasma { position: fixed; z-index: 9999; margin: 0; pointer-events: none; cursor: grabbing;
+  transform: rotate(-1.2deg) scale(1.02); box-shadow: 0 18px 40px rgba(0,0,0,.55), 0 0 0 1px var(--acc), 0 0 24px color-mix(in srgb, var(--acc) 35%, transparent); }
+body.wg-movendo, body.wg-movendo * { cursor: grabbing !important; user-select: none; }
+
+/* Comunidade: nome e foto abrem o mini perfil */
+.cm-msg > .avatar, .cm-quem b, .cm-quem small { cursor: pointer; }
+.cm-msg > .avatar { transition: transform .15s, box-shadow .15s; }
+.cm-msg > .avatar:hover { transform: scale(1.06); box-shadow: 0 0 0 2px var(--acc); }
+.cm-quem b:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Comunidade: figurinhas e imagem colada */
+.cm-fig-bt svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cm-figs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; max-height: 260px; overflow: auto; }
+.cm-figs button { background: var(--sup); border: 1px solid var(--linha); border-radius: 4px; padding: 6px; cursor: pointer; transition: transform .12s, border-color .12s; }
+.cm-figs button:hover { transform: translateY(-2px) rotate(-3deg); border-color: var(--acc); }
+.cm-figs img { width: 100%; aspect-ratio: 1; display: block; }
+.cm-figimg { display: block; width: 132px; height: 132px; margin-top: 4px; animation: cmFig .35s cubic-bezier(.2,1.4,.4,1); }
+@keyframes cmFig { from { transform: scale(.6) rotate(-8deg); opacity: 0; } }
+.cm-imgmsg { display: block; max-width: min(360px, 100%); max-height: 300px; margin-top: 6px; border-radius: 4px; border: 1px solid var(--linha); cursor: zoom-in; object-fit: contain; background: var(--sup); }
+.cm-zoom { display: block; max-width: 100%; max-height: 74vh; margin: 0 auto; border-radius: 4px; position: relative; }
+.cm-colada { display: flex; gap: 12px; align-items: center; }
+.cm-colada img { width: 120px; height: 90px; object-fit: cover; border-radius: 4px; border: 1px solid var(--linha); }
+.cm-colada > div { display: flex; flex-direction: column; gap: 4px; }
+.cm-colada small { color: var(--mudo); }
