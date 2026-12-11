@@ -460,6 +460,15 @@ const FALAS = {
 
 /** Fala pronta para o momento `chave`. No modo automatico sorteia um sotaque (entre os que tem essa fala) a cada vez.
  *  {voc} sai no genero da pessoa (vars.genero 'F' ou 'M') e no sotaque sorteado ("meu rei" / "minha rainha"). */
+// falas traduzidas automaticamente (scripts/traduzir_auto.js -> falas_i18n/<idioma>.json): { fala em pt: traducao | [masc, fem] }
+const traducoes = {};
+function traducaoDe(l) {
+  if (!l || l === 'pt' || !/^[a-zA-Z-]{2,6}$/.test(l)) return null;
+  if (!(l in traducoes)) { try { traducoes[l] = require(`./falas_i18n/${l}.json`); } catch (_) { traducoes[l] = null; } }
+  return traducoes[l];
+}
+
+/** vars.idioma = idioma do app ('pt', 'en', 'fr'...): fora do portugues do Brasil a fala sai traduzida (se tiver traducao). */
 function fala(p, chave, vars = {}, sorteio = Math.random) {
   let s = valida(p);
   if (s === AUTO) {
@@ -468,7 +477,9 @@ function fala(p, chave, vars = {}, sorteio = Math.random) {
   }
   const lista = (FALAS[s] || {})[chave] || FALAS[PADRAO][chave] || [];
   if (!lista.length) return '';
-  const t = lista[Math.min(lista.length - 1, Math.floor(sorteio() * lista.length))];
+  let t = lista[Math.min(lista.length - 1, Math.floor(sorteio() * lista.length))];
+  const tr = traducaoDe(vars.idioma);
+  if (tr && tr[t]) t = Array.isArray(tr[t]) ? tr[t][vars.genero === 'F' ? 1 : 0] || tr[t][0] : tr[t];
   const v = PERSONALIDADES[s].voc;
   const tudo = { voc: vars.genero === 'F' ? v[1] : v[0], ...vars };
   return t.replace(/\{(\w+)\}/g, (m, k) => (tudo[k] === undefined || tudo[k] === null ? '' : String(tudo[k]))).replace(/\s+/g, ' ').trim();

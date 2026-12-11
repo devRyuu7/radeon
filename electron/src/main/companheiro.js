@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const core = require('./core');
 const P = require('./personalidades');
+const { IDIOMAS } = require('./idiomas');
 
 const MODELO_IA = 'claude-opus-5-5';
 // Vercel AI Gateway: chaves "vck_..." falam a mesma API de mensagens, so muda o endereco e o nome do modelo
@@ -145,13 +146,14 @@ class Companheiro {
   /** nome do assistente (a pessoa escolhe; padrao Vertex) */
   get eu() { return String(this.voz.cfg.nome_ia || '').trim() || 'Vertex'; }
   /** Idioma que a pessoa escolheu no app (Ajustes > Idioma ou o do Windows): a IA responde nele. */
+  get idioma() { return (this.motor && this.motor.cfg && this.motor.cfg.idioma_ui) || 'pt'; }
   get idiomaIa() {
-    const l = (this.motor && this.motor.cfg && this.motor.cfg.idioma_ui) || 'pt';
-    return l === 'en' ? '\n\nIMPORTANTE: o dono usa o app em inglês. Responda SEMPRE em inglês (English), no mesmo tom.'
-      : l === 'es' ? '\n\nIMPORTANTE: o dono usa o app em espanhol. Responda SEMPRE em espanhol (español), no mesmo tom.' : '';
+    const i = IDIOMAS[this.idioma];
+    if (!i || this.idioma === 'pt') return '';
+    return `\n\nIMPORTANTE: o dono usa o app em ${i.ia}. Responda SEMPRE em ${i.ia}, no mesmo tom e com o mesmo jeito (gíria/zoeira adaptadas pra esse idioma).`;
   }
   f(chave, vars = {}) {
-    return P.fala(this.pers, chave, { eu: this.eu, virg: this.virg, genero: this.genero, mano: this.g('mano', 'mana'), bem: this.g('Bem-vindo', 'Bem-vinda'),
+    return P.fala(this.pers, chave, { eu: this.eu, virg: this.virg, genero: this.genero, idioma: this.idioma, mano: this.g('mano', 'mana'), bem: this.g('Bem-vindo', 'Bem-vinda'),
       orgulho: this.g('orgulhoso', 'orgulhosa'), ...vars });
   }
   pode(chave, intervalo) { return agoraS() - (this.mem.d.ultima[chave] || 0) >= intervalo; }

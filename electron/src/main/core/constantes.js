@@ -9,6 +9,7 @@ const MODOS = ['perguntar', 'auto', 'ignorar'];
 const DEFAULT_CFG = {
   overlay_pos: null, overlay_visivel: true, overlay_estilo: 'topo', overlay_ancora: 'meio', overlay_tamanho: 'm',   // ancora: inicio/meio/fim ao longo da borda; tamanho p/m/g; 'topo'/'baixo'/'esquerda'/'direita' = ilha presa na borda; 'flutuante' = a antiga
   janela_pos: null,
+  idioma_ui: 'pt',                            // idioma do app (o renderer manda): as falas e a IA do Vertex seguem ele
   ocio_seg: 120, exigir_processo_blender: true, meta_minima_h: 0.0, horas_max_dia: 8.0,
   dias_trabalho: [0, 1, 2, 3, 4, 5],          // 0 = segunda ... 6 = domingo
   pasta_eventos: '', pasta_entregas: '',

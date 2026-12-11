@@ -1859,6 +1859,31 @@ body.wg-esticando, body.wg-esticando * { cursor: ew-resize !important; user-sele
 .nm-ok { width: 100%; padding: 12px; font-size: 13px; }
 
 /* idioma: seletor (Ajustes e tela de entrar) */
-select.vx-idioma { background: var(--card2); color: var(--txt); border: 1px solid var(--borda); border-radius: 9px; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; }
-select.vx-idioma:hover { border-color: var(--acc); }
+/* seletor de idioma: botao quadrado + grade de quadradinhos (sigla grande, nome embaixo) */
+.vx-idioma { position: relative; display: inline-block; text-align: left; }
+.vxi-bt { display: flex; align-items: center; gap: 10px; min-width: 210px; padding: 0 12px 0 0; height: 38px; cursor: pointer;
+  background: var(--card2); color: var(--txt); border: 2px solid var(--linha); border-radius: 0; font: inherit; font-size: 13px;
+  transition: border-color .15s, box-shadow .15s, transform .15s var(--ease); }
+.vxi-bt:hover, .vx-idioma.aberto .vxi-bt { border-color: var(--acc); box-shadow: 4px 4px 0 #000; transform: translate(-1px, -1px); }
+.vxi-sig { display: grid; place-items: center; align-self: stretch; width: 40px; background: var(--acc); color: #111;
+  font: 800 14px/1 var(--f-tit); letter-spacing: .06em; }
+.vxi-nome { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.vxi-nome i { font-style: normal; color: var(--mudo); font-weight: 400; }
+.vxi-seta { color: var(--acc); font-size: 11px; transition: transform .2s var(--ease); }
+.vx-idioma.aberto .vxi-seta { transform: rotate(180deg); }
+.vxi-grade { position: absolute; top: calc(100% + 8px); right: 0; z-index: 9999; width: 540px; max-height: 76vh; overflow-y: auto;
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 10px;
+  background: var(--card); border: 2px solid var(--acc); box-shadow: 6px 6px 0 #000; animation: pop .18s var(--ease); }
+.vxi-grade[hidden] { display: none; }
+*:has(> .vx-idioma.aberto), .cartao:has(.vx-idioma.aberto), .aj-linha:has(.vx-idioma.aberto), .aj-corpo:has(.vx-idioma.aberto) { overflow: visible !important; clip-path: none !important; position: relative; z-index: 50; }
+.vxi-q { aspect-ratio: 1 / 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 6px 4px;
+  cursor: pointer; background: var(--card2); color: var(--txt); border: 2px solid var(--borda); border-radius: 0; font: inherit;
+  transition: border-color .12s, background .12s, transform .12s var(--ease); }
+.vxi-q b { font: 800 20px/1 var(--f-tit); letter-spacing: .05em; color: var(--txt); }
+.vxi-q span { font-size: 11px; line-height: 1.15; text-align: center; color: var(--mudo); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.vxi-q small { font-size: 9.5px; color: var(--apagado); text-align: center; line-height: 1.1; }
+.vxi-q:hover { border-color: var(--acc); transform: translateY(-2px); }
+.vxi-q:hover b { color: var(--acc); }
+.vxi-q.on { background: var(--acc); border-color: var(--acc); }
+.vxi-q.on b, .vxi-q.on span, .vxi-q.on small { color: #111; }
 .gate-idioma { position: fixed; top: 46px; right: 18px; z-index: 2; }

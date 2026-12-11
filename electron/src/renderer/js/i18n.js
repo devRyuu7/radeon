@@ -1,11 +1,17 @@
 // Idiomas: o app e escrito em portugues; aqui cada texto que aparece na tela (e os placeholder/title) e trocado pelo
-// idioma escolhido. Automatico = o idioma do Windows (pt -> Portugues, es -> Espanol, o resto -> English); da pra
-// escolher na mao em Ajustes e na tela de entrar. Textos com numero/@usuario no meio ("3 comissoes", "faltam 2h10")
+// idioma escolhido. Automatico = o idioma do Windows (se o app tem ele; senao English); da pra escolher na mao em
+// Ajustes e na tela de entrar. So o dicionario do idioma escolhido e carregado (js/i18n_<idioma>.js). Textos com numero/@usuario no meio ("3 comissoes", "faltam 2h10")
 // casam com a entrada do dicionario que tem # no lugar do numero. Conteudo da galera (chat, nomes) nao e traduzido.
 'use strict';
 
 (() => {
-  const IDIOMAS = { pt: 'Português', en: 'English', es: 'Español' };
+  // [nome, sigla do quadradinho] · a mesma lista de src/main/idiomas.js (o teste confere)
+  const LISTA = {
+    pt: ['Português (Brasil)', 'BR'], 'pt-PT': ['Português (Portugal)', 'PT'], en: ['English', 'EN'], es: ['Español', 'ES'],
+    fr: ['Français', 'FR'], it: ['Italiano', 'IT'], de: ['Deutsch', 'DE'],
+  };
+  const IDIOMAS = Object.fromEntries(Object.entries(LISTA).map(([k, v]) => [k, v[0]]));
+  const BASE = (() => { const s = document.currentScript && document.currentScript.src; return s ? s.slice(0, s.lastIndexOf('/') + 1) : 'js/'; })();
   const CHAVE = 'vx-idioma';
   const ATRIBUTOS = ['placeholder', 'title', 'aria-label'];
   const PULAR = 'script,style,textarea,code,pre,[contenteditable="true"],[translate="no"],.notranslate';
@@ -14,11 +20,12 @@
   const norm = (s) => String(s).replace(/\s+/g, ' ').trim();
   const molde = (s) => s.replace(TOKEN, '#');
 
-  // dicionarios: window.VX_DIC_en / VX_DIC_es = { 'texto em portugues': 'tradução', 'faltam #h': 'left #h' }
+  // dicionarios: window.VX_DIC_<idioma> = { 'texto em portugues': 'tradução', 'faltam #h': 'left #h' }
   const cache = {};
   function dic(l) {
     if (cache[l]) return cache[l];
-    const bruto = window['VX_DIC_' + l] || {};
+    const bruto = window['VX_DIC_' + l];
+    if (!bruto) return { exato: new Map(), moldes: new Map() };     // ainda carregando: nao guarda o vazio
     const exato = new Map(), moldes = new Map();
     for (const [k, v] of Object.entries(bruto)) {
       const nk = norm(k);
@@ -31,12 +38,30 @@
 
   function detectar() {
     const ls = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'pt']);
-    for (const l of ls) { const c = String(l || '').slice(0, 2).toLowerCase(); if (IDIOMAS[c]) return c; }
+    for (const l of ls) {
+      const t = String(l || '').toLowerCase(), c = t.slice(0, 2);
+      if (c === 'pt') return t === 'pt-pt' || t === 'pt-ao' || t === 'pt-mz' ? 'pt-PT' : 'pt';
+      if (IDIOMAS[c]) return c;
+    }
     return 'en';
+  }
+  // carrega o dicionario do idioma: durante o carregamento da pagina vai junto (antes de aparecer); depois, na hora
+  const carregando = {};
+  function carregar(l, pronto) {
+    if (l === 'pt' || window['VX_DIC_' + l]) { if (pronto) pronto(); return; }
+    const src = `${BASE}i18n_${l}.js`;
+    if (document.readyState === 'loading' && !pronto) { document.write(`<script src="${src}"><\/script>`); return; }
+    (carregando[l] = carregando[l] || []).push(pronto || (() => {}));
+    if (carregando[l].length > 1) return;
+    const sc = document.createElement('script');
+    sc.src = src;
+    sc.onload = sc.onerror = () => { delete cache[l]; const fs = carregando[l] || []; delete carregando[l]; for (const f of fs) { try { f(); } catch (_) {} } };
+    (document.head || document.documentElement).appendChild(sc);
   }
   const escolha = () => { try { return localStorage.getItem(CHAVE) || 'auto'; } catch (_) { return 'auto'; } };
   let idioma = escolha() === 'auto' ? detectar() : escolha();
   if (!IDIOMAS[idioma]) idioma = 'en';
+  carregar(idioma);
 
   /** Traduz um texto (sem mexer nos espacos das pontas). null = nao tem traducao. */
   function traduzir(s, l = idioma) {
@@ -136,7 +161,7 @@
     if (tt) new MutationObserver(titulo).observe(tt, { childList: true, characterData: true, subtree: true });
   }
 
-  /** Troca o idioma ('auto' | 'pt' | 'en' | 'es') e retraduz a pagina na hora (as outras janelas ouvem pelo storage). */
+  /** Troca o idioma ('auto' | 'pt' | 'en' | 'fr' | ...) e retraduz a pagina na hora (as outras janelas ouvem pelo storage). */
   function definir(esc) {
     if (esc !== 'auto' && !IDIOMAS[esc]) esc = 'auto';
     try { localStorage.setItem(CHAVE, esc); } catch (_) {}
@@ -145,24 +170,53 @@
   const ouvintes = [], ouvintesInternos = [];
   function mudar() {
     const novo = escolha() === 'auto' ? detectar() : escolha();
-    idioma = IDIOMAS[novo] ? novo : 'en';
-    aplicar();
-    for (const f of [...ouvintesInternos, ...ouvintes]) { try { f(idioma); } catch (_) {} }
+    const l = IDIOMAS[novo] ? novo : 'en';
+    carregar(l, () => {
+      idioma = l;
+      aplicar();
+      for (const f of [...ouvintesInternos, ...ouvintes]) { try { f(idioma); } catch (_) {} }
+    });
   }
   window.addEventListener('storage', (e) => { if (e.key === CHAVE) mudar(); });
 
-  // seletor pronto (Ajustes e tela de entrar): <select class="vx-idioma">; qualquer um que mudar troca o app todo
-  const NOME_AUTO = { pt: 'Automático', en: 'Automatic', es: 'Automático' };
-  function seletor(id = '') {
-    const det = detectar(), esc = escolha();
-    const op = (v, t) => `<option value="${v}"${v === esc ? ' selected' : ''}>${t}</option>`;
-    return `<select class="vx-idioma" translate="no"${id ? ` id="${id}"` : ''} title="Idioma · Language">${op('auto', `🌐 ${NOME_AUTO[det] || 'Auto'} (${IDIOMAS[det]})`)}${Object.entries(IDIOMAS).map(([k, t]) => op(k, t)).join('')}</select>`;
+  // seletor (Ajustes e tela de entrar): um botao que abre a grade de quadradinhos, um por idioma
+  const NOME_AUTO = { pt: 'Automático', 'pt-PT': 'Automático', en: 'Automatic', es: 'Automático', fr: 'Automatique', it: 'Automatico',
+    de: 'Automatisch', nl: 'Automatisch', pl: 'Automatycznie', ru: 'Авто', uk: 'Авто', tr: 'Otomatik', ar: 'تلقائي', hi: 'स्वचालित',
+    id: 'Otomatis', vi: 'Tự động', th: 'อัตโนมัติ', ja: '自動', ko: '자동', zh: '自动' };
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  function rotulo() {
+    const e = escolha(), l = e === 'auto' ? detectar() : (IDIOMAS[e] ? e : 'en');
+    const [nome, sig] = LISTA[l] || LISTA.en;
+    return `<b class="vxi-sig">${sig}</b><span class="vxi-nome">${esc(nome)}${e === 'auto' ? ` <i>· ${esc(NOME_AUTO[idioma] || 'Auto')}</i>` : ''}</span><span class="vxi-seta">▾</span>`;
   }
-  document.addEventListener('change', (e) => { if (e.target && e.target.classList && e.target.classList.contains('vx-idioma')) definir(e.target.value); });
-  ouvintesInternos.push(() => { for (const s of document.querySelectorAll('select.vx-idioma')) s.value = escolha(); });
+  function grade() {
+    const e = escolha(), det = detectar();
+    const q = (v, sig, nome, sub) => `<button type="button" class="vxi-q${v === e ? ' on' : ''}" data-vxi="${v}"><b>${sig}</b><span>${esc(nome)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
+    return q('auto', '⟳', NOME_AUTO[idioma] || 'Auto', LISTA[det] ? LISTA[det][0] : '') + Object.entries(LISTA).map(([k, [nome, sig]]) => q(k, sig, nome)).join('');
+  }
+  function seletor(id = '') {
+    return `<div class="vx-idioma" translate="no"${id ? ` id="${id}"` : ''}><button type="button" class="vxi-bt" title="Idioma · Language">${rotulo()}</button><div class="vxi-grade" hidden></div></div>`;
+  }
+  const fecharTodos = (menos) => { for (const g of document.querySelectorAll('.vx-idioma .vxi-grade')) if (g !== menos) { g.hidden = true; g.parentElement.classList.remove('aberto'); } };
+  document.addEventListener('click', (e) => {
+    const t = e.target && e.target.closest ? e.target : null;
+    const q = t && t.closest('.vxi-q');
+    if (q) { e.preventDefault(); fecharTodos(); definir(q.dataset.vxi); return; }
+    const bt = t && t.closest('.vxi-bt');
+    if (bt) {
+      e.preventDefault();
+      const g = bt.parentElement.querySelector('.vxi-grade');
+      fecharTodos(g);
+      if (g.hidden) { g.innerHTML = grade(); g.hidden = false; bt.parentElement.classList.add('aberto'); } else { g.hidden = true; bt.parentElement.classList.remove('aberto'); }
+      return;
+    }
+    if (!(t && t.closest('.vxi-grade'))) fecharTodos();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharTodos(); });
+  ouvintesInternos.push(() => { for (const b of document.querySelectorAll('.vx-idioma .vxi-bt')) b.innerHTML = rotulo(); });
 
   window.VX_I18N = {
-    IDIOMAS, detectar, definir, escolha, seletor,
+    IDIOMAS, LISTA, detectar, definir, escolha, seletor,
     get idioma() { return idioma; },
     t: (s) => { const r = traduzir(s); return r == null ? s : r; },
     aoMudar: (f) => ouvintes.push(f),

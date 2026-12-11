@@ -1,5 +1,5 @@
-// gerado por scripts/gerar_i18n.js a partir de scripts/i18n_app.tsv (nao edite aqui)
-(typeof window !== 'undefined' ? window : globalThis).VX_DIC_es = {"# comissões · # sem valor":"# comisiones · # sin valor",
+// gerado por scripts/gerar_i18n.js (nao edite aqui)
+(typeof window !== 'undefined' ? window : globalThis)["VX_DIC_es"] = {"# comissões · # sem valor":"# comisiones · # sin valor",
 "# / # RR · ## no geral":"# / # RR · ## en general",
 "# de #":"# de #",
 "# dias":"# días",
