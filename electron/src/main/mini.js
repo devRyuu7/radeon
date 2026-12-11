@@ -107,23 +107,72 @@ function criarMini(ctx) {
 
   // ---------------- ilha presa na borda (topo, baixo, esquerda ou direita)
   const docaAtiva = () => (motor.cfg.overlay_estilo || 'topo') !== 'flutuante';
+  const telaDoOverlay = () => (ov && !ov.isDestroyed() ? screen.getDisplayMatching(ov.getBounds()) : screen.getPrimaryDisplay());
+  /** ancora = onde ao longo da borda: inicio (esquerda/cima), meio ou fim (direita/baixo) */
+  const aoLongo = (ini, tam, n, anc) => Math.round(anc === 'inicio' ? ini : anc === 'fim' ? ini + tam - n : ini + (tam - n) / 2);
   function docaBounds(w, h) {
-    const d = screen.getPrimaryDisplay();
+    const d = telaDoOverlay();
     const a = d.workArea;
-    const e = motor.cfg.overlay_estilo;
-    if (e === 'esquerda' || e === 'direita') {     // nas laterais: no meio da altura, encostada na borda
-      const y = Math.round(a.y + (a.height - h) / 2);
-      return { x: e === 'esquerda' ? a.x : a.x + a.width - w, y, width: w, height: h };
+    const e = motor.cfg.overlay_estilo, anc = motor.cfg.overlay_ancora || 'meio';
+    if (e === 'esquerda' || e === 'direita') {     // nas laterais: encostada na borda
+      return { x: e === 'esquerda' ? a.x : a.x + a.width - w, y: aoLongo(a.y, a.height, h, anc), width: w, height: h };
     }
-    const x = Math.round(a.x + (a.width - w) / 2);
     const y = e === 'baixo' ? a.y + a.height - h : d.bounds.y;
-    return { x, y, width: w, height: h };
+    return { x: aoLongo(a.x, a.width, w, anc), y, width: w, height: h };
+  }
+
+  // ---------------- arrastar: perto de uma borda, a borda do monitor acende e, soltando, ela gruda ali
+  const PERTO = 70;
+  let bd = null, arrastando = false, grudar = null;
+  function bordaPerto() {
+    if (!ov) return null;
+    const b = ov.getBounds(), d = screen.getDisplayMatching(b), a = d.workArea;
+    const dist = { topo: b.y - d.bounds.y, baixo: a.y + a.height - (b.y + b.height), esquerda: b.x - a.x, direita: a.x + a.width - (b.x + b.width) };
+    const lado = Object.keys(dist).sort((x, y) => dist[x] - dist[y])[0];
+    if (dist[lado] > PERTO) return null;
+    const lat = lado === 'esquerda' || lado === 'direita';
+    const c = lat ? (b.y + b.height / 2 - a.y) / a.height : (b.x + b.width / 2 - a.x) / a.width;
+    return { lado, ancora: c < 1 / 3 ? 'inicio' : c > 2 / 3 ? 'fim' : 'meio' };
+  }
+  function arrastarInicio() {
+    arrastando = true; grudar = null;
+    if (bd && !bd.isDestroyed()) return;
+    const d = telaDoOverlay();
+    bd = janelinha('borda.html', { ...d.bounds, title: 'Vertex - borda' });
+    bd.setIgnoreMouseEvents(true);
+    bd.once('ready-to-show', () => { if (bd && !bd.isDestroyed()) { bd.showInactive(); if (ov) ov.moveTop(); } });
+    bd.on('closed', () => { bd = null; });
+  }
+  function arrastarMover(dx, dy) {
+    if (!ov) return;
+    const [x, y] = ov.getPosition();
+    ov.setPosition(Math.round(x + dx), Math.round(y + dy));
+    const g = bordaPerto();
+    if (JSON.stringify(g) !== JSON.stringify(grudar)) { grudar = g; if (bd && !bd.isDestroyed()) bd.webContents.send('borda', g); }
+  }
+  function arrastarFim() {
+    arrastando = false;
+    if (bd && !bd.isDestroyed()) bd.destroy();
+    bd = null;
+    if (!ov) return;
+    const g = bordaPerto();
+    if (g) {                                    // gruda na borda
+      motor.cfg.overlay_estilo = g.lado; motor.cfg.overlay_ancora = g.ancora;
+      const b = ov.getBounds(); mudarBounds(ov, docaBounds(b.width, b.height));
+    } else {                                    // largou no meio: fica solto ali
+      const [x, y] = ov.getPosition();
+      const largura = docaAtiva() ? LARG_PILULA : ovLarg;
+      motor.cfg.overlay_estilo = 'flutuante';
+      motor.cfg.overlay_pos = [x - LARG_OV + largura, y];
+    }
+    motor.salvarCfg();
+    ov.webContents.send('estado', { soEstilo: true, ovEstilo: motor.cfg.overlay_estilo, ovTamanho: motor.cfg.overlay_tamanho || 'm' });
   }
 
   // ---------------- acoes das janelinhas
   const acoes = {
     docaTamanho: (w, h) => {
-      if (!ov || !docaAtiva()) return;
+      if (!ov || !docaAtiva() || arrastando) return;
       w = Math.max(30, Math.min(460, Math.ceil(Number(w) || 0)));
       h = Math.max(8, Math.min(600, Math.ceil(Number(h) || 0)));
       mudarBounds(ov, docaBounds(w, h));
@@ -132,6 +181,7 @@ function criarMini(ctx) {
       if (!ov || docaAtiva()) return;
       ovLarg = LARG_PILULA;
       const { x, y } = posInicial();
+      if (arrastando) return;
       ov.setBounds({ x: x + LARG_OV - ovLarg, y, width: ovLarg, height: ovAltura });
     },
     overlayTamanho: (h) => {
@@ -148,8 +198,9 @@ function criarMini(ctx) {
       ov.setBounds({ x: x + ovLarg - nova, y, width: nova, height: ovAltura });
       ovLarg = nova;
     },
-    overlayMover: (dx, dy) => { if (ov && !docaAtiva()) { const [x, y] = ov.getPosition(); ov.setPosition(Math.round(x + dx), Math.round(y + dy)); } },
-    overlaySoltou: () => { if (ov && !docaAtiva()) { const [x, y] = ov.getPosition(); motor.cfg.overlay_pos = [x + ovLarg - LARG_OV, y]; motor.salvarCfg(); } },
+    arrastarInicio: () => arrastarInicio(),
+    overlayMover: (dx, dy) => arrastarMover(Number(dx) || 0, Number(dy) || 0),
+    overlaySoltou: () => arrastarFim(),
     overlayMenu: () => { if (ov) Menu.buildFromTemplate(ctx.menuItens()).popup({ window: ov }); },
     bannerFechou,
     popupTamanho,
@@ -165,9 +216,9 @@ function criarMini(ctx) {
     ov.webContents.send('focoBom', f);
   }
   function enviarEstado(st) {
-    if (ov && !ov.isDestroyed() && ov.isVisible()) ov.webContents.send('estado', { ...st, ovEstilo: motor.cfg.overlay_estilo || 'topo' });
+    if (ov && !ov.isDestroyed() && ov.isVisible()) ov.webContents.send('estado', { ...st, ovEstilo: motor.cfg.overlay_estilo || 'topo', ovTamanho: motor.cfg.overlay_tamanho || 'm' });
   }
-  function fechar() { for (const w of [ov, pp]) if (w && !w.isDestroyed()) w.destroy(); }
+  function fechar() { for (const w of [ov, pp, bd]) if (w && !w.isDestroyed()) w.destroy(); }
 
   criarOverlay();
   criarPopups();

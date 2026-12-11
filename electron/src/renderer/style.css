@@ -1676,3 +1676,20 @@ body.wg-movendo, body.wg-movendo * { cursor: grabbing !important; user-select: n
 
 .cm-link { color: var(--acc-claro, var(--acc)); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; word-break: break-all; }
 .cm-link:hover { color: var(--acc); }
+
+/* Ajustes: telinha do monitor pra escolher onde o overlay gruda */
+.aj-monitor { position: relative; width: 168px; height: 98px; border-radius: 6px; background: #0e0e10; border: 2px solid #3a3a40;
+  box-shadow: inset 0 0 0 4px #151517, 0 8px 0 -4px #2a2a2f; }
+.aj-monitor::after { content: ""; position: absolute; left: 50%; bottom: -12px; width: 34px; height: 6px; margin-left: -17px; border-radius: 0 0 4px 4px; background: #2a2a2f; }
+.aj-monitor .vaga { position: absolute; width: 34px; height: 14px; border: 1px dashed #55555e; border-radius: 3px; background: transparent; cursor: pointer; padding: 0; transition: all .15s; }
+.aj-monitor .vaga.esquerda, .aj-monitor .vaga.direita { width: 14px; height: 26px; }
+.aj-monitor .vaga:hover { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 18%, transparent); }
+.aj-monitor .vaga.on { border: 0; background: var(--acc); box-shadow: 0 0 12px color-mix(in srgb, var(--acc) 70%, transparent); }
+.aj-monitor .vaga.topo { top: 6px; } .aj-monitor .vaga.baixo { bottom: 6px; }
+.aj-monitor .vaga.topo.inicio, .aj-monitor .vaga.baixo.inicio { left: 6px; } .aj-monitor .vaga.topo.fim, .aj-monitor .vaga.baixo.fim { right: 6px; }
+.aj-monitor .vaga.topo.meio, .aj-monitor .vaga.baixo.meio { left: calc(50% - 17px); }
+.aj-monitor .vaga.esquerda { left: 6px; } .aj-monitor .vaga.direita { right: 6px; }
+.aj-monitor .vaga.esquerda.meio, .aj-monitor .vaga.direita.meio { top: calc(50% - 13px); }
+.aj-monitor .vaga.esquerda.inicio, .aj-monitor .vaga.direita.inicio { top: 24px; } .aj-monitor .vaga.esquerda.fim, .aj-monitor .vaga.direita.fim { bottom: 24px; }
+.aj-monitor .vaga.solta { left: calc(50% - 22px); top: calc(50% - 9px); width: 44px; height: 18px; font: 700 8px var(--f-tit); letter-spacing: 1px; color: var(--mudo); text-transform: uppercase; }
+.aj-monitor .vaga.solta.on { color: #fff; }

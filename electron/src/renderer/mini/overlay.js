@@ -61,8 +61,14 @@
       requestAnimationFrame(medir);
     }
   }
-  $('#dc-mini').onclick = () => dcMostrar('pilula');
-  $('#dc-pilula').addEventListener('click', () => dcMostrar('aberta'));
+  const ZOOM = { p: 0.85, m: 1, g: 1.25 };
+  function aplicarTamanho(t) {
+    const z = ZOOM[t] || 1;
+    if (doca.style.zoom !== String(z)) { doca.style.zoom = String(z); requestAnimationFrame(medir); }
+  }
+  let suprimirClique = false;      // soltou de um arrasto: o clique que vem junto nao abre/fecha nada
+  $('#dc-mini').onclick = () => { if (!suprimirClique) dcMostrar('pilula'); };
+  $('#dc-pilula').addEventListener('click', () => { if (!suprimirClique) dcMostrar('aberta'); });
   $('#dc-recolher').onclick = () => dcMostrar('pilula');
   $('#dc-esconder').onclick = () => dcMostrar('mini');
 
@@ -98,8 +104,14 @@
       }, 380);
     }, daqui);
   }
-  document.documentElement.addEventListener('mouseenter', () => { mouseDentro = true; clearTimeout(tDcFechar); if (!modoDoca) abrir(); });
-  document.documentElement.addEventListener('mouseleave', () => { mouseDentro = false; fechar(modoDoca ? 5000 : 700); });
+  // passou o mouse em cima: abre sozinha (na ilha, depois de um tiquinho pra nao abrir so de passar reto)
+  let tHover = null;
+  document.documentElement.addEventListener('mouseenter', () => {
+    mouseDentro = true; clearTimeout(tDcFechar); clearTimeout(tHover);
+    if (!modoDoca) { abrir(); return; }
+    tHover = setTimeout(() => { if (mouseDentro && !drag) abrir(); }, 220);
+  });
+  document.documentElement.addEventListener('mouseleave', () => { mouseDentro = false; clearTimeout(tHover); if (!drag) fechar(modoDoca ? 1200 : 700); });
   window.radeon.on('focoBom', (f) => {
     $('#foco-pct').textContent = `FOCO ${f.pct}%`;
     $('#foco-txt').textContent = `${f.min} min no foco sem se distrair. Tá voando 🔥`;
@@ -113,23 +125,25 @@
   ro.observe(document.body); ro.observe(doca);
 
   // ---- arrastar (a janela nao pega foco: o Blender continua na frente)
+  // ilha ou solta: arrastou pra perto de uma borda, a borda do monitor acende e ela gruda; largou no meio, fica ali
   let drag = null;
-  pilula.addEventListener('mousedown', (e) => { if (e.button === 0 && !modoDoca) drag = { x: e.screenX, y: e.screenY, moveu: false }; });
-  caixa.addEventListener('mousedown', (e) => {
-    if (e.button !== 0 || e.target.closest('button') || modoDoca) return;
+  const pegar = (e) => {
+    if (e.button !== 0 || e.target.closest('.ov-menu, .btn, #banner')) return;
     drag = { x: e.screenX, y: e.screenY, moveu: false };
-  });
+  };
+  for (const el of [pilula, caixa, $('#dc-pilula'), $('#dc-mini')]) el.addEventListener('mousedown', pegar);
   window.addEventListener('mousemove', (e) => {
     if (!drag) return;
     const dx = e.screenX - drag.x, dy = e.screenY - drag.y;
-    if (!drag.moveu && Math.abs(dx) + Math.abs(dy) < 3) return;
-    drag.moveu = true; caixa.classList.add('arrastando'); pilula.classList.add('arrastando');
+    if (!drag.moveu && Math.abs(dx) + Math.abs(dy) < 4) return;
+    if (!drag.moveu) { acao('arrastarInicio'); clearTimeout(tHover); clearTimeout(tDcFechar); }
+    drag.moveu = true; document.body.classList.add('arrastando'); caixa.classList.add('arrastando'); pilula.classList.add('arrastando');
     drag.x = e.screenX; drag.y = e.screenY;
     acao('overlayMover', dx, dy);
   });
   window.addEventListener('mouseup', () => {
-    if (drag && drag.moveu) acao('overlaySoltou');
-    drag = null; caixa.classList.remove('arrastando'); pilula.classList.remove('arrastando');
+    if (drag && drag.moveu) { acao('overlaySoltou'); suprimirClique = true; setTimeout(() => { suprimirClique = false; }, 60); }
+    drag = null; document.body.classList.remove('arrastando'); caixa.classList.remove('arrastando'); pilula.classList.remove('arrastando');
   });
   caixa.addEventListener('dblclick', (e) => { if (!e.target.closest('button')) acao('abrirPainel'); });
   const menu = () => acao('overlayMenu');
@@ -137,8 +151,77 @@
   window.addEventListener('contextmenu', (e) => { e.preventDefault(); menu(); });
 
   // ---- estado ao vivo
+  // ---- analitico do dia: minutos focados (sobe) x perdidos (desce) por hora, guardado no proprio overlay
+  const hojeK = () => 'an-' + new Date().toISOString().slice(0, 10);
+  let an = null, anK = '', anUlt = 0, anSalvo = 0;
+  const hist = [];                 // rendimento (%) a cada 30 s, pro grafico da perda
+  let histUlt = 0, eraRuim = false, rendAntes = null;
+  function carregarAn() {
+    const k = hojeK();
+    if (k === anK && an) return;
+    anK = k;
+    try { an = JSON.parse(localStorage.getItem(k) || 'null'); } catch { an = null; }
+    if (!an || !Array.isArray(an.f)) an = { f: Array(24).fill(0), p: Array(24).fill(0) };
+    for (const key of Object.keys(localStorage)) if (key.startsWith('an-') && key !== k) localStorage.removeItem(key);
+  }
+  const soma = (v) => v.reduce((a, b) => a + b, 0);
+  const rend = () => { const f = soma(an.f), p = soma(an.p); return f + p > 0 ? Math.round((f / (f + p)) * 100) : null; };
+  const mins = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}h${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}` : `${Math.round(s / 60)}m`);
+  function desenharAn() {
+    const agora = new Date().getHours();
+    const horas = Array.from({ length: 8 }, (_, i) => agora - 7 + i).filter((x) => x >= 0);
+    const w = 240 / 8;
+    let svg = '<line x1="0" y1="30" x2="240" y2="30" class="g-meio"/>';
+    horas.forEach((hr, i) => {
+      const x = i * w + (8 - horas.length) * w + 7;
+      const hf = an.f[hr] > 0 ? Math.max(1.5, (Math.min(3600, an.f[hr]) / 3600) * 27) : 0;
+      const hp = an.p[hr] > 0 ? Math.max(1.5, (Math.min(3600, an.p[hr]) / 3600) * 22) : 0;
+      svg += `<rect x="${x}" y="${30 - hf}" width="16" height="${hf}" rx="2" class="g-f${hr === agora ? ' agora' : ''}"/>`;
+      svg += `<rect x="${x}" y="30" width="16" height="${hp}" rx="2" class="g-p"/>`;
+      svg += `<text x="${x + 8}" y="60" class="g-h">${hr}h</text>`;
+    });
+    $('#g-svg').innerHTML = svg;
+    const r = rend();
+    $('#g-rend').textContent = r == null ? '—' : `${r}%`;
+    $('#g-rend').className = r == null ? '' : r >= 80 ? 'bom' : r < 60 ? 'ruim' : 'meh';
+    $('#g-foco').textContent = mins(soma(an.f)); $('#g-perd').textContent = mins(soma(an.p));
+  }
+  function contarAn(e, ruim) {
+    carregarAn();
+    const t = Date.now(), dt = anUlt ? Math.min(5, (t - anUlt) / 1000) : 0;
+    anUlt = t;
+    const hr = new Date().getHours();
+    if (ruim) an.p[hr] += dt; else if (e.estado === 'ativo') an.f[hr] += dt;
+    if (t - anSalvo > 10000) { anSalvo = t; localStorage.setItem(anK, JSON.stringify(an)); }
+    if (t - histUlt > 30000 || !hist.length) { histUlt = t; const r = rend(); if (r != null) { hist.push(r); if (hist.length > 40) hist.shift(); } }
+    desenharAn();
+  }
+  // ---- a seguranca agiu: abre sozinha e mostra que vacilou, com a perda no rendimento
+  function vacilo(e, ruim, travado) {
+    const box = $('#vacilo');
+    if (ruim && !eraRuim) {
+      rendAntes = hist.length ? hist[hist.length - 1] : rend();
+      segura += 1; abrir();
+      setTimeout(() => { segura = Math.max(0, segura - 1); fechar(1200); }, 8000);
+    }
+    eraRuim = ruim;
+    box.classList.toggle('escondido', !ruim);
+    if (!ruim) return;
+    const agoraR = rend();
+    $('#vacilo-txt').textContent = travado ? 'Automação detectada: o foco travou e não conta tempo.'
+      : `${e.onde || 'Distração'} · ${dur(e.procSeg || 0)} perdidos`;
+    const menos = rendAntes != null && agoraR != null ? agoraR - rendAntes : 0;
+    $('#vacilo-menos').textContent = agoraR == null ? '' : `rendimento ${agoraR}%${menos < 0 ? ` (${menos}%)` : ''}`;
+    const pts = [...hist.slice(-24), agoraR ?? 100];
+    const lo = Math.min(...pts, 50), hi = 100;
+    const path = pts.map((v, i) => `${i ? 'L' : 'M'}${((i / Math.max(1, pts.length - 1)) * 200).toFixed(1)} ${(2 + (1 - (v - lo) / (hi - lo || 1)) * 26).toFixed(1)}`).join(' ');
+    $('#vacilo-svg').innerHTML = `<path d="${path} L200 30 L0 30 Z" class="v-area"/><path d="${path}" class="v-linha"/>`;
+  }
+
   window.radeon.on('estado', (e) => {
+    if (e.soEstilo) { aplicarEstilo(e.ovEstilo || 'topo'); aplicarTamanho(e.ovTamanho); return; }
     aplicarEstilo(e.ovEstilo || 'topo');
+    aplicarTamanho(e.ovTamanho);
     const st = $('#st');
     const fora = e.antigoAberto ? 'RADEON ANTIGO ABERTO · PAUSADO' : e.semConta ? 'ENTRE NA CONTA · PAUSADO' : null;
     const txt = fora || {
@@ -174,7 +257,7 @@
     $('#p-foco').className = e.foco == null ? '' : e.foco >= 80 ? 'bom' : e.foco < 50 ? 'ruim' : '';
     pilula.classList.toggle('distraido', e.estado === 'distraido' && !fora);
     const al = $('#alerta');
-    const alertas = [...(e.suspeita ? [`🛡 ${e.suspeita}`] : []), ...(e.alertas || [])];
+    const alertas = [...(e.alertas || [])];      // a suspeita ja aparece no carimbo de vacilou
     al.textContent = alertas.join(' · ');
     al.classList.toggle('escondido', !alertas.length);
     // ilha presa: tempo contando + o que esta acontecendo do lado
@@ -188,6 +271,9 @@
     $('#dc-foco').textContent = $('#p-foco').textContent; $('#dc-foco').className = $('#p-foco').className;
     $('#dc-ondas').classList.toggle('vivo', fase === 'focado');
     $('#dc-pilula').classList.toggle('distraido', fase === 'procrastinando' || travado);
+    const ruim = !fora && (fase === 'procrastinando' || travado);
+    contarAn(e, ruim);
+    vacilo(e, ruim, travado);
   });
 
   // ---- aviso dentro do overlay

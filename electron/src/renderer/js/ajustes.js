@@ -12,6 +12,10 @@
   const linha = (titulo, sub, controle) => `<div class="aj-linha"><div class="txt"><b>${titulo}</b>${sub ? `<small>${sub}</small>` : ''}</div>${controle}</div>`;
   const tog = (k) => `<div class="toggle" data-tog="${k}"></div>`;
   const num = (k, passo = 1) => `<input type="number" data-num="${k}" step="${passo}" min="0">`;
+  // telinha do monitor: cada vaga e um lugar da borda (lado + comeco/meio/fim); o meio e o modo solto
+  const VAGAS = [['topo', 'inicio'], ['topo', 'meio'], ['topo', 'fim'], ['esquerda', 'meio'], ['direita', 'meio'],
+    ['baixo', 'inicio'], ['baixo', 'meio'], ['baixo', 'fim'], ['esquerda', 'inicio'], ['direita', 'inicio'], ['esquerda', 'fim'], ['direita', 'fim']];
+  const MONITOR = `<div class="aj-monitor" id="aj-monitor">${VAGAS.map(([e, a]) => `<button class="vaga ${e} ${a}" data-e="${e}" data-a="${a}" title="${e} · ${a}"></button>`).join('')}<button class="vaga solta" data-e="flutuante" data-a="meio" title="Solto (arrasta pra onde quiser)">solto</button></div>`;
   const segm = (k, ops) => `<div class="segm" data-seg="${k}">${ops.map(([v, t]) => `<button data-v="${v}">${t}</button>`).join('')}</div>`;
 
   pg.innerHTML = `
@@ -30,7 +34,8 @@
       </div>
       <div class="cartao entra"><div class="kick">Avisos</div>
         ${linha('Overlay', 'mini timer por cima de tudo', '<div class="aj-par"><button class="btn peq" id="aj-recentrar" title="Volta o overlay flutuante pro canto">Centralizar</button><div class="toggle" id="aj-overlay"></div></div>')}
-        ${linha('Onde fica o overlay', 'ilha presa numa borda da tela, ou solta pra arrastar', segm('overlay_estilo', [['topo', 'Em cima'], ['baixo', 'Embaixo'], ['esquerda', 'Esquerda'], ['direita', 'Direita'], ['flutuante', 'Flutuante']]))}
+        ${linha('Onde fica o overlay', 'clique num lugar da telinha · ou arraste o overlay até a borda (ela acende) · no meio = solto', MONITOR)}
+        ${linha('Tamanho do overlay', '', segm('overlay_tamanho', [['p', 'Pequeno'], ['m', 'Médio'], ['g', 'Grande']]))}
         ${linha('Pop-ups', '', '<div class="aj-par"><button class="btn peq" id="aj-t-pop">Testar</button><div class="toggle" data-tog="notificacao_windows"></div></div>')}
         ${linha('Sons', '', '<div class="aj-par"><button class="btn peq" id="aj-t-som">Testar</button><div class="segm" id="aj-som"><button data-v="off">Off</button><button data-v="baixo">Baixo</button><button data-v="médio">Médio</button><button data-v="alto">Alto</button></div></div>')}
         ${linha('Som do chat da Comunidade', 'toca quando chega mensagem · 0 = sem som', '<div class="aj-par"><button class="btn peq" id="aj-chat-teste" title="Ouvir">▶</button><input type="range" min="0" max="100" id="aj-chat-vol"><span class="aj-status" id="aj-chat-vol-n"></span></div>')}
@@ -123,6 +128,9 @@
   R.$$('[data-num]', pg).forEach((i) => { i.onchange = () => { const v = Number(i.value); if (!Number.isNaN(v) && v >= 0) set(i.dataset.num, v); }; });
   R.$$('[data-txt]', pg).forEach((i) => { i.onchange = () => set(i.dataset.txt, i.value.trim()); });
   R.$$('[data-seg]', pg).forEach((s) => R.$$('button', s).forEach((b) => { b.onclick = () => { R.som('clique'); set(s.dataset.seg, b.dataset.v); }; }));
+  R.$$('#aj-monitor .vaga', pg).forEach((b) => {
+    b.onclick = async () => { R.som('clique'); await R.acao('setCfg', 'overlay_ancora', b.dataset.a); set('overlay_estilo', b.dataset.e); };
+  });
   R.$$('#aj-dias button').forEach((b) => {
     b.onclick = () => {
       const d = Number(b.dataset.d);
@@ -238,6 +246,8 @@
     R.$$('[data-num]', pg).forEach((i) => { if (document.activeElement !== i) i.value = cfg[i.dataset.num] ?? ''; });
     R.$$('[data-txt]', pg).forEach((i) => { if (document.activeElement !== i) i.value = cfg[i.dataset.txt] || ''; });
     R.$$('[data-seg]', pg).forEach((s) => R.$$('button', s).forEach((b) => b.classList.toggle('on', cfg[s.dataset.seg] === b.dataset.v)));
+    R.$$('#aj-monitor .vaga', pg).forEach((b) => b.classList.toggle('on', (cfg.overlay_estilo || 'topo') === b.dataset.e
+      && (b.dataset.e === 'flutuante' || (cfg.overlay_ancora || 'meio') === b.dataset.a)));
     R.$$('#aj-dias button').forEach((b) => b.classList.toggle('on', (cfg.dias_trabalho || []).includes(Number(b.dataset.d))));
     R.$$('#aj-cores button').forEach((b) => b.classList.toggle('on', (cfg.tema_cor || '#ff7a1a') === b.dataset.c));
     const corAtual = (cfg.tema_cor || '#ff7a1a').toLowerCase();
