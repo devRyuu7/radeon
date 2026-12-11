@@ -1,7 +1,7 @@
-"""E-mails do RADEON: confirmar o e-mail da conta, recuperar a senha e o codigo de entrada (verificacao em 2 etapas).
+"""E-mails do Vertex: confirmar o e-mail da conta, recuperar a senha e o codigo de entrada (verificacao em 2 etapas).
 
 Manda pelo Gmail com uma "senha de app" (Conta Google > Seguranca > Verificacao em 2 etapas > Senhas de app).
-No Render: SMTP_USUARIO (o Gmail, ex.: radeon.app@gmail.com) e SMTP_SENHA (a senha de app, 16 letras).
+No Render: SMTP_USUARIO (o Gmail, ex.: forum.vertexinc@gmail.com) e SMTP_SENHA (a senha de app, 16 letras).
 No PC: "smtp_usuario" / "smtp_senha" no servidor/dados/config_servidor.json. Nunca no app nem no GitHub.
 """
 
@@ -48,6 +48,7 @@ def smtp_gmail(usuario, senha, msg, timeout=20):
 
 # O Render gratis bloqueia SMTP (portas 25/465/587). La o e-mail vai por HTTPS pro Worker do Cloudflare
 # (cloudflare/correio), que entrega no Gmail. O pedido vai assinado com a senha de app (o Worker tem a mesma).
+TOPO_EMAIL = "https://radeon-ranking.onrender.com/email-topo.png"
 CARTEIRO_PADRAO = "https://vertex-correio.bjtwoxxx24.workers.dev"
 
 
@@ -90,15 +91,20 @@ def montar(tipo, usuario, codigo):
               + (" e troque sua senha." if tipo == "login" else "."))
     texto = f"Olá, @{usuario}!\n\n{explica}\n\n    {codigo}\n\n{rodape}\n\n— Vertex"
     h = html.escape
-    corpo = f"""<div style="background:#0b0b0d;padding:32px 0;font-family:Segoe UI,Arial,sans-serif">
-<div style="max-width:440px;margin:0 auto;background:#151518;border:1px solid #2a2a30;border-radius:16px;padding:28px">
-<div style="font-size:26px;font-weight:800;letter-spacing:1px;color:#f2f2f5">RADE<span style="color:#e0182d">ON</span></div>
-<p style="color:#c8c8d0;font-size:15px;margin:18px 0 6px">Olá, <b style="color:#fff">@{h(usuario)}</b>!</p>
-<p style="color:#a0a0aa;font-size:14px;margin:0 0 18px">{h(explica)}</p>
-<div style="font-size:34px;font-weight:800;letter-spacing:10px;color:#fff;background:#0b0b0d;border:1px solid #e0182d;
-border-radius:12px;text-align:center;padding:14px 0">{h(codigo)}</div>
-<p style="color:#6a6a73;font-size:12px;margin:18px 0 0">{h(rodape)}</p>
-</div></div>"""
+    fonte = "Bahnschrift,'Segoe UI',Arial,sans-serif"
+    corpo = f"""<div style="background:#0b0b0d;padding:28px 10px;font-family:{fonte}">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" width="100%" style="max-width:560px;margin:0 auto;background:#151518;border:1px solid #2a2a30;border-radius:6px;overflow:hidden">
+<tr><td style="padding:0;line-height:0;background:#0f0f11"><img src="{TOPO_EMAIL}" width="560" alt="VERTEX INC." style="display:block;width:100%;max-width:560px;height:auto;border:0"></td></tr>
+<tr><td style="height:4px;background:#FF7A1A;line-height:4px;font-size:0">&nbsp;</td></tr>
+<tr><td style="padding:26px 28px 8px">
+<p style="color:#ededf0;font-size:17px;font-weight:700;margin:0 0 6px;letter-spacing:.3px">Olá, <span style="color:#FF7A1A">@{h(usuario)}</span>!</p>
+<p style="color:#a0a0aa;font-size:14px;line-height:1.5;margin:0 0 20px">{h(explica)}</p>
+<div style="background:#0b0b0d;border:2px solid #FF7A1A;border-radius:4px;text-align:center;padding:16px 0;box-shadow:6px 6px 0 #000">
+<span style="font-family:{fonte};font-size:38px;font-weight:800;letter-spacing:12px;color:#ffffff">{h(codigo)}</span></div>
+<p style="color:#6a6a73;font-size:12px;line-height:1.5;margin:22px 0 0">{h(rodape)}</p>
+</td></tr>
+<tr><td style="padding:18px 28px 22px;color:#4a4a52;font-size:11px;letter-spacing:2px;font-weight:700">✛ VERTEX <span style="color:#FF7A1A">INC.</span></td></tr>
+</table></div>"""
     return assunto, texto, corpo
 
 
