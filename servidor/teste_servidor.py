@@ -847,7 +847,7 @@ class ServidorNaTurso(Servidor):
             self.serv.envios.clear()
             # esqueci a senha (pelo e-mail) -> codigo -> senha nova; sessoes antigas caem
             st, d = self.req("POST", "/api/v1/senha/esqueci", {"login": "MAIL3D@exemplo.com"})
-            self.assertEqual((st, enviados[-1][1]), (200, "Recuperar sua senha do RADEON"))
+            self.assertEqual((st, enviados[-1][1]), (200, "Recuperar sua senha do Vertex"))
             self.assertEqual(self.req("POST", "/api/v1/senha/redefinir",
                                       {"login": "mail_3d", "codigo": "123456", "nova": "novasenha"})[0], 400)
             self.assertEqual(self.req("POST", "/api/v1/senha/redefinir",
