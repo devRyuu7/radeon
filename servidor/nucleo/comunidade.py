@@ -270,8 +270,8 @@ class ComunidadeMixin:
         s = self._sala(sala_id)
         if not self._pode_ver(s, u):
             raise ApiErro(403, "Você não tem acesso a essa sala.")
-        if sala_id == "anuncios" and not self._eh_dono_vertex(u):
-            raise ApiErro(403, "Só o Vertex posta nos anúncios.")
+        if sala_id == "anuncios":          # so leitura pra todo mundo: quem posta e o bot de noticias
+            raise ApiErro(403, "Os anúncios são só pra ler: quem posta é o bot.")
         texto = _texto_limpo(body.get("texto"), 500)
         gif = str(body.get("gif") or "").strip() or None
         if gif and not RE_GIF.match(gif):

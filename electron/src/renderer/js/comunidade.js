@@ -74,10 +74,11 @@
     R.$('#cm-nome').textContent = s.nome || '—';
     R.$('#cm-desc').textContent = s.descricao || (s.dono ? `sala de @${s.dono}` : '');
     R.$('#cm-cfg').style.display = (s.minha || (st.admin && !s.fixa)) ? '' : 'none';
-    const leitura = st.sala === 'anuncios' && !st.admin;
+    const leitura = st.sala === 'anuncios';           // ninguem escreve nos anuncios, nem o admin
     R.$('#cm-form').classList.toggle('so-leitura', leitura);
+    R.$('#cm-form').style.display = leitura ? 'none' : '';   // anuncios: sem caixa de escrever, so recebe
     R.$('#cm-txt').disabled = leitura;
-    R.$('#cm-txt').placeholder = leitura ? 'Aqui só o bot e o Vertex postam. Comente no Geral 3D!' : `Mensagem em ${s.nome || 'sala'}… (@ marca alguém)`;
+    R.$('#cm-txt').placeholder = leitura ? 'Só pra ler: os anúncios chegam sozinhos. Comente no Geral 3D!' : `Mensagem em ${s.nome || 'sala'}… (@ marca alguém)`;
   }
   const FIGS = ["gg", "bora", "entreguei", "prazo", "kkkk", "fogo", "rei", "cafe", "crash", "render", "top", "vx"];   // renderer/figurinhas/<nome>.svg
   const eu = () => String((R.conta && R.conta.usuario) || '').toLowerCase();
