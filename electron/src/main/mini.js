@@ -134,8 +134,27 @@ function criarMini(ctx) {
     const c = lat ? (b.y + b.height / 2 - a.y) / a.height : (b.x + b.width / 2 - a.x) / a.width;
     return { lado, ancora: c < 1 / 3 ? 'inicio' : c > 2 / 3 ? 'fim' : 'meio' };
   }
+  // a janela segue o cursor de verdade (lido do sistema), nao a soma de "quanto o mouse andou" que a propria janelinha
+  // calcula enquanto se mexe: essa soma errava um pouco a cada passo (pior com escala 125%/150% e dois monitores) e a ilha
+  // ia escorregando sozinha depois de solta
+  let dragIni = null, tDrag = null;
+  function seguirCursor() {
+    if (!ov || !dragIni) return;
+    const c = screen.getCursorScreenPoint();
+    const x = Math.round(dragIni.x + c.x - dragIni.cx), y = Math.round(dragIni.y + c.y - dragIni.cy);
+    const [ax, ay] = ov.getPosition();
+    if (ax !== x || ay !== y) ov.setPosition(x, y);
+    const g = bordaPerto();
+    if (JSON.stringify(g) !== JSON.stringify(grudar)) { grudar = g; if (bd && !bd.isDestroyed()) bd.webContents.send('borda', g); }
+  }
+  function pararSeguir() { clearInterval(tDrag); tDrag = null; }
   function arrastarInicio() {
     arrastando = true; grudar = null;
+    if (ov && !dragIni) {
+      const c = screen.getCursorScreenPoint(), [x, y] = ov.getPosition();
+      dragIni = { x, y, cx: c.x, cy: c.y };
+      pararSeguir(); tDrag = setInterval(seguirCursor, 16);
+    }
     if (bd && !bd.isDestroyed()) return;
     const d = telaDoOverlay();
     bd = janelinha('borda.html', { ...d.bounds, title: 'Vertex - borda' });
@@ -143,14 +162,10 @@ function criarMini(ctx) {
     bd.once('ready-to-show', () => { if (bd && !bd.isDestroyed()) { bd.showInactive(); if (ov) ov.moveTop(); } });
     bd.on('closed', () => { bd = null; });
   }
-  function arrastarMover(dx, dy) {
-    if (!ov) return;
-    const [x, y] = ov.getPosition();
-    ov.setPosition(Math.round(x + dx), Math.round(y + dy));
-    const g = bordaPerto();
-    if (JSON.stringify(g) !== JSON.stringify(grudar)) { grudar = g; if (bd && !bd.isDestroyed()) bd.webContents.send('borda', g); }
-  }
+  function arrastarMover() { if (dragIni) seguirCursor(); }
   function arrastarFim() {
+    if (dragIni) seguirCursor();
+    pararSeguir(); dragIni = null;
     arrastando = false;
     if (bd && !bd.isDestroyed()) bd.destroy();
     bd = null;
@@ -196,10 +211,11 @@ function criarMini(ctx) {
       if (!ov || nova === ovLarg) return;
       const [x, y] = ov.getPosition();
       ov.setBounds({ x: x + ovLarg - nova, y, width: nova, height: ovAltura });
+      if (dragIni) dragIni.x += ovLarg - nova;      // abriu/fechou no meio do arrasto: o cursor continua no mesmo ponto dela
       ovLarg = nova;
     },
     arrastarInicio: () => arrastarInicio(),
-    overlayMover: (dx, dy) => arrastarMover(Number(dx) || 0, Number(dy) || 0),
+    overlayMover: () => arrastarMover(),
     overlaySoltou: () => arrastarFim(),
     overlayMenu: () => { if (ov) Menu.buildFromTemplate(ctx.menuItens()).popup({ window: ov }); },
     bannerFechou,
@@ -218,7 +234,7 @@ function criarMini(ctx) {
   function enviarEstado(st) {
     if (ov && !ov.isDestroyed() && ov.isVisible()) ov.webContents.send('estado', { ...st, ovEstilo: motor.cfg.overlay_estilo || 'topo', ovTamanho: motor.cfg.overlay_tamanho || 'm' });
   }
-  function fechar() { for (const w of [ov, pp, bd]) if (w && !w.isDestroyed()) w.destroy(); }
+  function fechar() { pararSeguir(); for (const w of [ov, pp, bd]) if (w && !w.isDestroyed()) w.destroy(); }
 
   criarOverlay();
   criarPopups();

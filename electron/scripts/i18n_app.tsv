@@ -1,0 +1,1060 @@
+# textos do app: portugues <TAB> english <TAB> espanol. "#" = numero ou @usuario que muda (vai na mesma ordem).
+# gera src/renderer/js/i18n_en.js e i18n_es.js com: node scripts/gerar_i18n.js
+# comissões · # sem valor	# commissions · # without value	# comisiones · # sin valor
+# / # RR · ## no geral	# / # RR · ## overall	# / # RR · ## en general
+# de #	# of #	# de #
+# dias	# days	# días
+# entregas no mês	# deliveries this month	# entregas en el mes
+# mensagem marcando você que você não viu	# message mentioning you that you haven't seen	# mensaje que te menciona y no viste
+# online · # amigos	# online · # friends	# en línea · # amigos
+# ou #h#	# or #h#	# o #h#
+# pessoas · rank competitivo	# people · competitive rank	# personas · rango competitivo
+# semana	# week	# semana
+# · Admin	# · Admin	# · Admin
+# · Conta	# · Account	# · Cuenta
+# · Social	# · Social	# · Social
+# · Trabalho	# · Work	# · Trabajo
+# · desde #/#/#	# · since #/#/#	# · desde #/#/#
+# · trocar status	# · change status	# · cambiar estado
+# – # RR · # divisões	# – # RR · # divisions	# – # RR · # divisiones
+## blender	## blender	## blender
+## entregas	## deliveries	## entregas
+## faturamento	## revenue	## facturación
+## foco	## focus	## enfoque
+#% da meta (#h#)	#% of goal (#h#)	#% de la meta (#h#)
+#% da meta · #s na última hora	#% of goal · #s in the last hour	#% de la meta · #s en la última hora
+#% de #h# estimadas	#% of #h# estimated	#% de #h# estimadas
+#% de R$ # · R$ #/h	#% of R$ # · R$ #/h	#% de R$ # · R$ #/h
+#/#/# · atrasada #d	#/#/# · late #d	#/#/# · atrasada #d
+#/#/# · em #d	#/#/# · in #d	#/#/# · en #d
+#/#/# · já feita (vale metade)	#/#/# · already done (worth half)	#/#/# · ya hecha (vale la mitad)
+#/#/# · muitas no mesmo dia · já feita (vale metade)	#/#/# · too many in one day · already done (worth half)	#/#/# · muchas el mismo día · ya hecha (vale la mitad)
+#/#/# · quase sem foco · dentro da estimativa	#/#/# · almost no focus · within estimate	#/#/# · casi sin enfoque · dentro de lo estimado
+#/#/# · sem foco	#/#/# · no focus	#/#/# · sin enfoque
+#h de Blender	#h of Blender	#h de Blender
+#h# / meta #h#	#h# / goal #h#	#h# / meta #h#
+#h#/dia	#h#/day	#h#/día
+#s na última hora	#s in the last hour	#s en la última hora
+$ Faturamento	$ Revenue	$ Facturación
+% da meta ·	% of goal ·	% de la meta ·
+% hoje	% today	% hoy
+(# + # por dia de atraso).	(# + # per day late).	(# + # por día de atraso).
+(sem nome)	(no name)	(sin nombre)
+(vazio = padrão)	(empty = default)	(vacío = predeterminado)
++ Adicionar	+ Add	+ Agregar
++ Comissão que já fiz	+ Commission I already did	+ Comisión que ya hice
++ Criar sala	+ Create room	+ Crear sala
++ Importar	+ Import	+ Importar
++ Nova comissão	+ New commission	+ Nueva comisión
++ Widget	+ Widget	+ Widget
+/ meta	/ goal	/ meta
+A captura da tela de	Screen capture of	La captura de pantalla de
+A conexão caiu	Connection lost	Se cayó la conexión
+A conta guarda seu perfil, seus amigos e sua posição no ranking.	Your account keeps your profile, your friends and your ranking position.	La cuenta guarda tu perfil, tus amigos y tu posición en el ranking.
+A internet oscilou.	The internet dropped for a moment.	El internet falló un momento.
+A senha precisa ter pelo menos # caracteres.	The password needs at least # characters.	La contraseña necesita al menos # caracteres.
+A transmissão acabou	The stream ended	La transmisión terminó
+A transmissão acabou. Quando alguém voltar a ver sua tela, o chat aparece aqui.	The stream ended. When someone watches your screen again, the chat shows up here.	La transmisión terminó. Cuando alguien vuelva a ver tu pantalla, el chat aparece aquí.
+ABRIR CHAT ·	OPEN CHAT ·	ABRIR CHAT ·
+AGORA	NOW	AHORA
+ANALÍTICO · HOJE	ANALYTICS · TODAY	ANALÍTICA · HOY
+AO VIVO	LIVE	EN VIVO
+AO VIVO ·	LIVE ·	EN VIVO ·
+ATRASADO # dias	LATE # days	ATRASADO # días
+ATUAL	CURRENT	ACTUAL
+Abrindo a conexão direta.	Opening the direct connection.	Abriendo la conexión directa.
+Abrir	Open	Abrir
+Abrir / minimizar o chat da transmissão	Open / minimize the stream chat	Abrir / minimizar el chat de la transmisión
+Abrir com o Windows	Start with Windows	Abrir con Windows
+Abrir link externo?	Open external link?	¿Abrir enlace externo?
+Abrir o perfil de @	Open the profile of @	Abrir el perfil de @
+Aceitar	Accept	Aceptar
+Add-on do Blender	Blender add-on	Add-on de Blender
+Adicionar	Add	Agregar
+Adicionar amigo	Add friend	Agregar amigo
+Adicionar rápido	Quick add	Agregar rápido
+Adicione uma comissão aqui embaixo pra começar a contar.	Add a commission below to start counting.	Agrega una comisión abajo para empezar a contar.
+Agora a voz é “	Now the voice is “	Ahora la voz es “
+Agora não	Not now	Ahora no
+Agora o nome é	Now the name is	Ahora el nombre es
+Ajustar	Fit	Ajustar
+Ajustes	Settings	Ajustes
+Algum prazo perto?	Any deadline coming up?	¿Algún plazo cerca?
+Alguém quer ver sua tela	Someone wants to see your screen	Alguien quiere ver tu pantalla
+Alguém te marcou e você ainda não viu	Someone mentioned you and you haven't seen it yet	Alguien te mencionó y todavía no lo viste
+Alto	High	Alto
+Amanhã	Tomorrow	Mañana
+Amigos	Friends	Amigos
+Amostra	Sample	Muestra
+Analítico	Analytics	Analítica
+Animação	Animation	Animación
+Anúncios	Announcements	Anuncios
+Ao exportar (FBX, glTF…)	On export (FBX, glTF…)	Al exportar (FBX, glTF…)
+Ao terminar um render	When a render finishes	Al terminar un render
+Apaga seu perfil, amigos e posição no ranking do servidor. Seus dados de trabalho neste PC ficam. Não dá para desfazer.	Deletes your profile, friends and ranking position from the server. Your work data on this PC stays. This can't be undone.	Borra tu perfil, amigos y posición en el ranking del servidor. Tus datos de trabajo en esta PC se quedan. No se puede deshacer.
+Apagar	Delete	Borrar
+Apagar do histórico	Delete from history	Borrar del historial
+Apagar mensagem	Delete message	Borrar mensaje
+Apagar sala	Delete room	Borrar sala
+Aparecer	Show	Aparecer
+Aparência	Appearance	Apariencia
+Apelido (nome no arquivo .blend)	Nickname (name in the .blend file)	Apodo (nombre en el archivo .blend)
+Aplicar	Apply	Aplicar
+Aprovar sempre	Always approve	Aprobar siempre
+Aproveitamento	Efficiency	Aprovechamiento
+Arquivo novo na pasta de entregas	New file in the deliveries folder	Archivo nuevo en la carpeta de entregas
+Arraste a borda para aumentar ou diminuir	Drag the edge to make it bigger or smaller	Arrastra el borde para agrandar o achicar
+Arraste para mover	Drag to move	Arrastra para mover
+As horas foram para o seu perfil.	The hours went to your profile.	Las horas se fueron a tu perfil.
+As mensagens de quem está vendo sua tela aparecem aqui (e na notificação).	Messages from people watching your screen show up here (and in the notification).	Los mensajes de quien está viendo tu pantalla aparecen aquí (y en la notificación).
+As senhas não são iguais.	The passwords don't match.	Las contraseñas no coinciden.
+Assistente	Assistant	Asistente
+Atrasadas	Late	Atrasadas
+Atualizando o Vertex	Updating Vertex	Actualizando Vertex
+Atualizar	Update	Actualizar
+Atualização	Update	Actualización
+Atualização do Vertex	Vertex update	Actualización de Vertex
+Até eu reabrir	Until I reopen it	Hasta que la reabra
+Ausente	Away	Ausente
+Automação detectada: o foco travou e não conta tempo.	Automation detected: focus is locked and isn't counting time.	Automatización detectada: el enfoque se trabó y no cuenta tiempo.
+Automática (	Automatic (	Automática (
+Automático	Automatic	Automático
+Automático (lado oposto ao overlay)	Automatic (opposite side of the overlay)	Automático (lado opuesto al overlay)
+Automático (menor ping)	Automatic (lowest ping)	Automático (menor ping)
+Avisa o app quando o render termina ou você exporta, e mostra o nome do projeto no Discord.	Tells the app when a render finishes or you export, and shows the project name on Discord.	Avisa a la app cuando termina el render o exportas, y muestra el nombre del proyecto en Discord.
+Avisar ao entregar	Notify on delivery	Avisar al entregar
+Avisar quando amigo entrar	Notify when a friend comes online	Avisar cuando un amigo entre
+Avisos	Notifications	Avisos
+Azul-noite	Night blue	Azul noche
+Baixar planilha base	Download base spreadsheet	Descargar planilla base
+Baixe a planilha base, preencha no Excel (uma linha por serviço) e importe aqui.	Download the base spreadsheet, fill it in Excel (one row per job) and import it here.	Descarga la planilla base, complétala en Excel (una fila por servicio) e impórtala aquí.
+Baixo	Low	Bajo
+Banir	Ban	Banear
+Banir @	Ban @	Banear @
+Banir alguém	Ban someone	Banear a alguien
+Barras	Bars	Barras
+Barras por hora	Bars per hour	Barras por hora
+Bastante	A lot	Bastante
+Bio (até #)	Bio (up to #)	Bio (hasta #)
+Blender e entregas	Blender and deliveries	Blender y entregas
+Blender na Steam	Blender on Steam	Blender en Steam
+Blender · modelando	Blender · modeling	Blender · modelando
+Bora subir	Let's climb	A subir
+Bot de anúncios	Announcements bot	Bot de anuncios
+Bronca ao procrastinar	Scold me when I procrastinate	Regañarme al procrastinar
+CHAT AO VIVO	LIVE CHAT	CHAT EN VIVO
+COMISSÕES	COMMISSIONS	COMISIONES
+COMUNIDADE	COMMUNITY	COMUNIDAD
+CONTA	ACCOUNT	CUENTA
+CTRL+N NOVA · CTRL+ENTER ENTREGAR · CTRL#…# ABAS	CTRL+N NEW · CTRL+ENTER DELIVER · CTRL#…# TABS	CTRL+N NUEVA · CTRL+ENTER ENTREGAR · CTRL#…# PESTAÑAS
+Cada elo tem # divisões de # RR (o Astral não tem teto: quem tem mais RR lidera). Cada comissão entregue é uma partida:	Each tier has # divisions of # RR (Astral has no cap: whoever has the most RR leads). Each delivered commission is a match:	Cada elo tiene # divisiones de # RR (Astral no tiene tope: quien tenga más RR lidera). Cada comisión entregada es una partida:
+Café	Coffee	Café
+Calar	Mute	Callar
+Cancelar	Cancel	Cancelar
+Capa trocada	Cover changed	Portada cambiada
+Carmesim	Crimson	Carmesí
+Carregando perfil…	Loading profile…	Cargando perfil…
+Carregando…	Loading…	Cargando…
+Carregar mais	Load more	Cargar más
+Carvão	Charcoal	Carbón
+Centralizar	Recenter	Centrar
+Chat ao vivo — Vertex	Live chat — Vertex	Chat en vivo — Vertex
+Cimento	Cement	Cemento
+Cliente	Client	Cliente
+Cliente / serviço	Client / job	Cliente / servicio
+Clique em “+ Widget” pra colocar focos do mês, analítico, seu elo…	Click “+ Widget” to add monthly focus, analytics, your tier…	Haz clic en “+ Widget” para poner enfoques del mes, analítica, tu elo…
+Clique na tela que essa pessoa pode ver. Só ela aparece.	Click the screen this person can see. Only that one shows.	Haz clic en la pantalla que esta persona puede ver. Solo esa aparece.
+Clique no monitor. Dá pra trocar depois na barra de cima (ou teclas #–#).	Click the monitor. You can switch later in the top bar (or keys #–#).	Haz clic en el monitor. Puedes cambiarlo luego en la barra de arriba (o teclas #–#).
+Clique pra abrir	Click to open	Haz clic para abrir
+Colar CSV	Paste CSV	Pegar CSV
+Cole aqui a planilha em texto (por exemplo, o CSV que uma IA montou). A primeira linha tem que ser o cabeçalho.	Paste the spreadsheet as text here (for example, the CSV an AI made). The first line must be the header.	Pega aquí la planilla en texto (por ejemplo, el CSV que armó una IA). La primera línea tiene que ser el encabezado.
+Cole numa IA junto com suas conversas/anotações. Salve a resposta como .csv (ou use Colar CSV) e importe.	Paste it into an AI together with your chats/notes. Save the answer as .csv (or use Paste CSV) and import it.	Pégalo en una IA junto con tus conversaciones/notas. Guarda la respuesta como .csv (o usa Pegar CSV) e impórtala.
+Cole o CSV primeiro.	Paste the CSV first.	Pega el CSV primero.
+Cole o link de um GIF do	Paste the link of a GIF from	Pega el enlace de un GIF de
+Colocar o meu usuário	Use my username	Poner mi usuario
+Com o Vertex aberto · #h# de foco hoje	With Vertex open · #h# of focus today	Con Vertex abierto · #h# de enfoque hoy
+Comissão adicionada.	Commission added.	Comisión agregada.
+Comissão que já fiz	Commission I already did	Comisión que ya hice
+Comissões	Commissions	Comisiones
+Como	How	Cómo
+Como funciona	How it works	Cómo funciona
+Como tá meu dia?	How's my day going?	¿Cómo va mi día?
+Comunidade	Community	Comunidad
+Comunidade aberta de novo.	Community reopened.	Comunidad abierta de nuevo.
+Comunidade fechada. A galera já vê o aviso.	Community closed. Everyone can see the notice now.	Comunidad cerrada. Todos ya ven el aviso.
+Concluir sozinho	Finish automatically	Terminar solo
+Conectando o chat…	Connecting the chat…	Conectando el chat…
+Conectando…	Connecting…	Conectando…
+Conferindo…	Checking…	Revisando…
+Configurar sala	Room settings	Configurar sala
+Confirmar	Confirm	Confirmar
+Confirme seu e-mail	Confirm your email	Confirma tu correo
+Conta excluída.	Account deleted.	Cuenta eliminada.
+Continuar sem atualizar	Continue without updating	Continuar sin actualizar
+Contra a semana passada	Versus last week	Contra la semana pasada
+Contra farm: comissão com menos de # min de foco vale pouco; da #ª no mesmo dia em diante vale metade; comissão “já feita” vale metade.	Anti-farm: a commission with less than # min of focus is worth little; from the #th on the same day it's worth half; an “already done” commission is worth half.	Anti-farm: una comisión con menos de # min de enfoque vale poco; desde la #ª del mismo día vale la mitad; una comisión “ya hecha” vale la mitad.
+Conversar	Chat	Conversar
+Convidados (@ separados por vírgula)	Guests (@ separated by commas)	Invitados (@ separados por coma)
+Copiar prompt para IA	Copy AI prompt	Copiar prompt para IA
+Cor de destaque	Accent color	Color de acento
+Cor do fundo	Background color	Color de fondo
+Cor do perfil	Profile color	Color del perfil
+Cotações ao vivo	Live exchange rates	Cotizaciones en vivo
+Criando…	Creating…	Creando…
+Criar conta	Create account	Crear cuenta
+Criar sala	Create room	Crear sala
+Código	Code	Código
+Código do e-mail	Email code	Código del correo
+Código mandado para	Code sent to	Código enviado a
+Código novo mandado.	New code sent.	Código nuevo enviado.
+DIAS COM FOCO	DAYS WITH FOCUS	DÍAS CON ENFOQUE
+DMs do Discord	Discord DMs	DMs de Discord
+Data que entregou	Delivery date	Fecha de entrega
+Define uma senha nova pra qualquer conta (ex.: alguém perdeu o acesso). A pessoa é deslogada de todos os dispositivos.	Sets a new password for any account (e.g. someone lost access). The person is signed out of all devices.	Define una contraseña nueva para cualquier cuenta (ej.: alguien perdió el acceso). La persona sale de todos los dispositivos.
+Dentro da estimativa	Within estimate	Dentro de lo estimado
+Desafixar: janelinha própria por cima de tudo (fica com o Vertex minimizado)	Unpin: its own little window on top of everything (stays while Vertex is minimized)	Desfijar: ventanita propia encima de todo (queda con Vertex minimizado)
+Desbanir	Unban	Desbanear
+Descrição	Description	Descripción
+Desfazer	Undo	Deshacer
+Desfazer amizade	Unfriend	Eliminar amistad
+Deslizar	Slide	Deslizar
+Deu erro	Something went wrong	Hubo un error
+Diamante	Diamond	Diamante
+Dias batendo a meta	Days hitting the goal	Días cumpliendo la meta
+Dias de trabalho	Work days	Días de trabajo
+Dica: você pode pedir para uma IA (ChatGPT, Claude…) montar essa planilha pra você: cole suas conversas com clientes ou suas anotações e peça para ela preencher nas colunas da planilha base. Depois é só importar.	Tip: you can ask an AI (ChatGPT, Claude…) to build this spreadsheet for you: paste your client chats or notes and ask it to fill in the base spreadsheet columns. Then just import it.	Consejo: puedes pedirle a una IA (ChatGPT, Claude…) que arme esta planilla por ti: pega tus conversaciones con clientes o tus notas y pídele que complete las columnas de la planilla base. Después solo importa.
+Digita o usuário.	Type the username.	Escribe el usuario.
+Digite seu usuário ou e-mail.	Type your username or email.	Escribe tu usuario o correo.
+Digite seu usuário ou e-mail. Se a conta tiver e-mail confirmado, chega um código para você criar uma senha nova.	Type your username or email. If the account has a confirmed email, you'll get a code to create a new password.	Escribe tu usuario o correo. Si la cuenta tiene correo confirmado, te llega un código para crear una contraseña nueva.
+Direita · embaixo	Right · bottom	Derecha · abajo
+Direita · meio	Right · middle	Derecha · medio
+Direita · topo	Right · top	Derecha · arriba
+Discord e automações	Discord and automations	Discord y automatizaciones
+Discord e tela	Discord and screen	Discord y pantalla
+Do Vertex	From Vertex	De Vertex
+Dom	Sun	Dom
+Dono do Vertex	Vertex owner	Dueño de Vertex
+Dá pra render mais	You can earn more	Se puede rendir más
+Dólar global	Global dollar	Dólar global
+E o ranking?	What about the ranking?	¿Y el ranking?
+E-mail e segurança	Email and security	Correo y seguridad
+E-mail e verificação em # etapas	Email and #-step verification	Correo y verificación en # pasos
+E-mail, verificação em # etapas e recuperar senha pelo e-mail estão em desenvolvimento. Em breve!	Email, #-step verification and password recovery by email are in development. Coming soon!	Correo, verificación en # pasos y recuperar contraseña por correo están en desarrollo. ¡Pronto!
+EM PAUSA ·	PAUSED ·	EN PAUSA ·
+ENTRE NA CONTA · PAUSADO	SIGN IN · PAUSED	INICIA SESIÓN · PAUSADO
+Editar	Edit	Editar
+Editar capa	Edit cover	Editar portada
+Editar foto	Edit photo	Editar foto
+Editar imagem	Edit image	Editar imagen
+Editar perfil	Edit profile	Editar perfil
+Elite da galera. Meta do dia batida sem falhar.	The crew's elite. Daily goal hit without fail.	La élite del grupo. Meta del día cumplida sin fallar.
+Elo # de # · ## no geral	Tier # of # · ## overall	Elo # de # · ## en general
+Em pausa	Paused	En pausa
+Em reais	In reais	En reales
+Entra direto no histórico e conta no ranking do mês em que foi entregue.	Goes straight into history and counts in the ranking for the month it was delivered.	Entra directo al historial y cuenta en el ranking del mes en que se entregó.
+Entrando…	Signing in…	Entrando…
+Entrar	Sign in	Entrar
+Entrar na conta	Sign in	Iniciar sesión
+Entrar na sua conta	Sign in to your account	Entra a tu cuenta
+Entrega adiantada é rotina.	Early delivery is routine.	Entregar antes es rutina.
+Entregas no mês	Deliveries this month	Entregas en el mes
+Entregue	Delivered	Entregada
+Entregue comissões e bata metas para ganhar RR.	Deliver commissions and hit goals to earn RR.	Entrega comisiones y cumple metas para ganar RR.
+Entregue uma comissão e clique em “Enviar meus números” pra aparecer aqui.	Deliver a commission and click “Send my numbers” to show up here.	Entrega una comisión y haz clic en “Enviar mis números” para aparecer aquí.
+Entreguei	Delivered	Entregué
+Entregues	Delivered	Entregadas
+Enviado	Sent	Enviado
+Enviar	Send	Enviar
+Enviar (Enter)	Send (Enter)	Enviar (Enter)
+Enviar meus números	Send my numbers	Enviar mis números
+Enviar resumo	Send summary	Enviar resumen
+Enviar resumo ao Discord	Send summary to Discord	Enviar resumen a Discord
+Escolha o modo de personalidade	Choose the personality mode	Elige el modo de personalidad
+Escolha o nome do seu assistente	Choose your assistant's name	Elige el nombre de tu asistente
+Escolher	Choose	Elegir
+Escolher…	Choose…	Elegir…
+Esconder (vira um pontinho)	Hide (becomes a dot)	Esconder (queda un puntito)
+Escreve o motivo: é o que a galera vai ver.	Write the reason: it's what everyone will see.	Escribe el motivo: es lo que todos van a ver.
+Esperando aceitar…	Waiting for acceptance…	Esperando que acepte…
+Esqueci minha senha	I forgot my password	Olvidé mi contraseña
+Esquerda · embaixo	Left · bottom	Izquierda · abajo
+Esquerda · meio	Left · middle	Izquierda · medio
+Esquerda · topo	Left · top	Izquierda · arriba
+Este mês	This month	Este mes
+Estimativa	Estimate	Estimación
+Excluir conta	Delete account	Eliminar cuenta
+Excluir para sempre	Delete forever	Eliminar para siempre
+FECHADA	CLOSED	CERRADA
+FOCO	FOCUS	ENFOQUE
+FOCO #%	FOCUS #%	ENFOQUE #%
+FOCO NO BLENDER · COMISSÕES · RANKING	BLENDER FOCUS · COMMISSIONS · RANKING	ENFOQUE EN BLENDER · COMISIONES · RANKING
+FOCO · ENTREGA · RANKING	FOCUS · DELIVERY · RANKING	ENFOQUE · ENTREGA · RANKING
+FORA	OUT	FUERA
+FORA DO TRABALHO	OFF WORK	FUERA DEL TRABAJO
+Fala com	Talk to	Habla con
+Fala com o Vertex…	Talk to Vertex…	Habla con Vertex…
+Falar comigo	Talk to me	Hablar conmigo
+Falta hoje	Left today	Falta hoy
+Faturado	Billed	Facturado
+Faturamento no mês	Revenue this month	Facturación en el mes
+Fazer depois	Do it later	Hacerlo después
+Fechar	Close	Cerrar
+Fechar a Comunidade	Close the Community	Cerrar la Comunidad
+Fechar a prévia (volta pra dentro do Vertex)	Close the preview (goes back inside Vertex)	Cerrar la vista previa (vuelve dentro de Vertex)
+Fechar agora	Close now	Cerrar ahora
+Ferro	Iron	Hierro
+Ferro #	Iron #	Hierro #
+Fica no lado contrário ao overlay do Vertex	Stays on the opposite side of the Vertex overlay	Queda del lado contrario al overlay de Vertex
+Figurinha grande demais (até # KB).	Sticker too big (up to # KB).	Sticker demasiado grande (hasta # KB).
+Figurinha importada. Já dá pra mandar!	Sticker imported. You can send it now!	Sticker importado. ¡Ya lo puedes mandar!
+Figurinhas	Stickers	Stickers
+Fila vazia	Empty queue	Cola vacía
+Fixar de volta dentro do Vertex	Pin back inside Vertex	Fijar de vuelta dentro de Vertex
+Foco	Focus	Enfoque
+Foco alto e fila andando toda semana.	High focus and the queue moving every week.	Enfoque alto y la cola avanzando cada semana.
+Foco de hoje	Today's focus	Enfoque de hoy
+Foco de hoje · # horas	Today's focus · # hours	Enfoque de hoy · # horas
+Foco de hoje · o dia todo	Today's focus · all day	Enfoque de hoy · todo el día
+Foco hoje	Focus today	Enfoque hoy
+Foco na semana	Focus this week	Enfoque en la semana
+Foco nela	Focus on it	Enfoque en ella
+Foco no mês	Focus this month	Enfoque en el mes
+Foco nos últimos # meses	Focus in the last # months	Enfoque en los últimos # meses
+Focos do último ano	Focus over the last year	Enfoques del último año
+Focos do último mês	Focus over the last month	Enfoques del último mes
+Focos dos últimos # meses	Focus over the last # months	Enfoques de los últimos # meses
+Foi a entrega de “	Was that the delivery of “	¿Fue la entrega de “
+Folga no ritmo	Slack in the pace	Margen en el ritmo
+Fora do trabalho	Off work	Fuera del trabajo
+Força da imagem	Image strength	Fuerza de la imagen
+Forçar reinício	Force restart	Forzar reinicio
+Foto trocada	Photo changed	Foto cambiada
+GIF pesado demais mesmo depois de diminuir. Tente um GIF mais curto.	GIF still too heavy after shrinking. Try a shorter GIF.	GIF demasiado pesado incluso después de achicarlo. Prueba un GIF más corto.
+Ganho hoje	Earned today	Ganado hoy
+Ganho no mês	Earned this month	Ganado en el mes
+Ganho por hora	Earned per hour	Ganado por hora
+Ganhos e ritmo	Earnings and pace	Ganancias y ritmo
+Gentil	Kind	Amable
+Geral	General	General
+Geral #D	General #D	General #D
+Girar #°	Rotate #°	Girar #°
+Grafite	Graphite	Grafito
+Grande	Large	Grande
+Gráfico	Chart	Gráfico
+Gráfico de linha	Line chart	Gráfico de línea
+HOJE	TODAY	HOY
+HOJE NELA	TODAY ON IT	HOY EN ELLA
+HORAS COM FOCO	HOURS WITH FOCUS	HORAS CON ENFOQUE
+Histórico	History	Historial
+Hoje	Today	Hoy
+Hoje e metas	Today and goals	Hoy y metas
+Hoje, hora a hora	Today, hour by hour	Hoy, hora por hora
+Horas	Hours	Horas
+Horas estimadas	Estimated hours	Horas estimadas
+Horas no Blender pela Steam	Blender hours on Steam	Horas de Blender en Steam
+Horas por dia	Hours per day	Horas por día
+Horas por dia · # dias	Hours per day · # days	Horas por día · # días
+IA na conversa	AI in the chat	IA en la conversación
+Ignorar	Ignore	Ignorar
+Imagem grande demais	Image too big	Imagen demasiado grande
+Imagem grande demais mesmo depois de reduzir.	Image still too big after shrinking.	Imagen demasiado grande incluso después de reducirla.
+Imagem no topo	Header image	Imagen de arriba
+Imagem pesada demais mesmo depois de diminuir. Tente outra.	Image still too heavy after shrinking. Try another one.	Imagen demasiado pesada incluso después de achicarla. Prueba otra.
+Imagens	Images	Imágenes
+Importar	Import	Importar
+Importar planilha	Import spreadsheet	Importar planilla
+Instalando…	Installing…	Instalando…
+Instalar agora	Install now	Instalar ahora
+Instalar agora (	Install now (	Instalar ahora (
+Instalar as dependências	Install the dependencies	Instalar las dependencias
+Invisível	Invisible	Invisible
+Jeito	Style	Estilo
+Já tá pegando o ritmo das comissões.	You're getting the hang of commissions.	Ya le estás agarrando el ritmo a las comisiones.
+KB · o texto da caixa vai junto	KB · the text in the box goes with it	KB · el texto de la caja va junto
+Kit de roupas	Clothing kit	Kit de ropa
+Lendário	Legendary	Legendario
+Lilás	Lilac	Lila
+Lê as notificações que o próprio Discord mostra no Windows (sem token, sem login). As notificações do Discord precisam estar ativadas no Windows.	Reads the notifications Discord itself shows in Windows (no token, no login). Discord notifications need to be turned on in Windows.	Lee las notificaciones que el propio Discord muestra en Windows (sin token, sin login). Las notificaciones de Discord tienen que estar activadas en Windows.
+MELHOR (dia)	BEST (day)	MEJOR (día)
+MELHOR (min)	BEST (min)	MEJOR (min)
+MELHOR HORA	BEST HOUR	MEJOR HORA
+META BATIDA ✔	GOAL HIT ✔	META CUMPLIDA ✔
+MINIMIZAR CHAT ·	MINIMIZE CHAT ·	MINIMIZAR CHAT ·
+MINUTOS COM FOCO	MINUTES WITH FOCUS	MINUTOS CON ENFOQUE
+Manda o resumo de hoje agora	Send today's summary now	Manda el resumen de hoy ahora
+Mandando…	Sending…	Enviando…
+Mandar	Send	Enviar
+Mandar GIF	Send GIF	Enviar GIF
+Mandar código	Send code	Enviar código
+Mandar esta imagem?	Send this image?	¿Enviar esta imagen?
+Mandar o código de novo	Send the code again	Enviar el código de nuevo
+Mandar o som do PC	Send PC audio	Enviar el sonido de la PC
+Mandar pedido	Send request	Enviar solicitud
+Me dá uma dica	Give me a tip	Dame un consejo
+Mensagem em	Message in	Mensaje en
+Mensagem para	Message to	Mensaje para
+Mensagem… use @ para marcar alguém	Message… use @ to mention someone	Mensaje… usa @ para mencionar a alguien
+Menta	Mint	Menta
+Meta de hoje	Today's goal	Meta de hoy
+Meta do dia batida	Daily goal hit	Meta del día cumplida
+Meu elo	My tier	Mi elo
+Meu elo · histórico de RR	My tier · RR history	Mi elo · historial de RR
+Meu elo · últimas entregas	My tier · latest deliveries	Mi elo · últimas entregas
+Meu perfil	My profile	Mi perfil
+Minha presença	My presence	Mi presencia
+Minhas	Mine	Mías
+Minimizar	Minimize	Minimizar
+Modelagem e pintura	Modeling and painting	Modelado y pintura
+Modelando no Blender · #h# de foco hoje	Modeling in Blender · #h# of focus today	Modelando en Blender · #h# de enfoque hoy
+Moeda	Currency	Moneda
+Mostrar DMs do Discord enquanto trabalho	Show Discord DMs while I work	Mostrar DMs de Discord mientras trabajo
+Mostrar a prévia da sua tela	Show your screen preview	Mostrar la vista previa de tu pantalla
+Mostrar as salas	Show rooms	Mostrar las salas
+Mostrar no perfil	Show on profile	Mostrar en el perfil
+Mostrar o Vertex	Show Vertex	Mostrar Vertex
+Mostrar o menu (Ctrl+B)	Show menu (Ctrl+B)	Mostrar el menú (Ctrl+B)
+Mostrar o que estou fazendo	Show what I'm doing	Mostrar lo que estoy haciendo
+Mostrar/esconder o chat (tecla C)	Show/hide chat (C key)	Mostrar/esconder el chat (tecla C)
+Motivo	Reason	Motivo
+Muda o @ de alguém (nome ofensivo, pedido da pessoa…). Ela passa a entrar com o nome novo.	Changes someone's @ (offensive name, their own request…). They start signing in with the new name.	Cambia el @ de alguien (nombre ofensivo, pedido de la persona…). Pasa a entrar con el nombre nuevo.
+Mudar para o tema claro (dia)	Switch to light theme (day)	Cambiar al tema claro (día)
+Mudar para o tema escuro (noite)	Switch to dark theme (night)	Cambiar al tema oscuro (noche)
+Muitas comissões de uma vez?	Lots of commissions at once?	¿Muchas comisiones a la vez?
+MÉDIO	MEDIUM	MEDIANO
+Média por dia de trabalho	Average per work day	Promedio por día de trabajo
+Médio	Medium	Mediano
+Mês passado	Last month	Mes pasado
+Na fila	In the queue	En la cola
+Nada contado ainda hoje.	Nothing counted yet today.	Nada contado todavía hoy.
+Nada depois desta. 🎉	Nothing after this one. 🎉	Nada después de esta. 🎉
+Nada para entregar.	Nothing to deliver.	Nada para entregar.
+Negar sempre	Always deny	Negar siempre
+Nenhum amigo ainda	No friends yet	Ningún amigo todavía
+Nenhum widget aqui.	No widgets here.	Ningún widget aquí.
+Nenhuma	None	Ninguna
+Nenhuma comissão com prazo na fila.	No commissions with a deadline in the queue.	Ninguna comisión con plazo en la cola.
+Nenhuma comissão na fila — abra o painel e adicione	No commissions in the queue — open the panel and add one	Ninguna comisión en la cola — abre el panel y agrega
+Nenhuma conta da Steam deste PC tem o Blender	No Steam account on this PC has Blender	Ninguna cuenta de Steam de esta PC tiene Blender
+Nenhuma voz achada. Tente outra palavra ou "Todos" os idiomas.	No voice found. Try another word or "All" languages.	No se encontró ninguna voz. Prueba otra palabra o "Todos" los idiomas.
+Ninguém criou sala ainda. Crie a primeira!	Nobody created a room yet. Create the first one!	Nadie creó una sala todavía. ¡Crea la primera!
+Ninguém falou nada ainda. Diga oi! 👋	Nobody said anything yet. Say hi! 👋	Nadie dijo nada todavía. ¡Saluda! 👋
+Ninguém falou nada ainda. Manda a primeira! 👋	Nobody said anything yet. Send the first one! 👋	Nadie dijo nada todavía. ¡Manda el primero! 👋
+Ninguém manda mensagem enquanto estiver fechada (só você). Todo mundo vê o aviso com o motivo e quando volta.	Nobody can send messages while it's closed (only you). Everyone sees the notice with the reason and when it comes back.	Nadie manda mensajes mientras esté cerrada (solo tú). Todos ven el aviso con el motivo y cuándo vuelve.
+Ninguém no ranking de Blender ainda	Nobody in the Blender ranking yet	Nadie en el ranking de Blender todavía
+Ninguém pontuou ainda	Nobody scored yet	Nadie sumó puntos todavía
+Ninguém ranqueado ainda	Nobody ranked yet	Nadie clasificado todavía
+No histórico	In history	En el historial
+No status, mostrar	In the status, show	En el estado, mostrar
+Nome	Name	Nombre
+Nome do assistente	Assistant name	Nombre del asistente
+Nome novo	New name	Nombre nuevo
+Nome que aparece	Display name	Nombre que aparece
+Normal	Normal	Normal
+Nova comissão	New commission	Nueva comisión
+Novidades do Blender, do Roblox e do Vertex, postadas pelo bot.	News from Blender, Roblox and Vertex, posted by the bot.	Novedades de Blender, Roblox y Vertex, publicadas por el bot.
+Não achei a Steam neste PC.	I couldn't find Steam on this PC.	No encontré Steam en esta PC.
+Não achei o Blender	I couldn't find Blender	No encontré Blender
+Não achei o Blender neste PC (abra o Blender uma vez).	I couldn't find Blender on this PC (open Blender once).	No encontré Blender en esta PC (abre Blender una vez).
+Não carregou	Didn't load	No cargó
+Não consegui abrir essa imagem. Formatos como HEIC (foto de iPhone) ou PSD precisam ser salvos antes como PNG ou JPG.	I couldn't open that image. Formats like HEIC (iPhone photo) or PSD need to be saved as PNG or JPG first.	No pude abrir esa imagen. Formatos como HEIC (foto de iPhone) o PSD tienen que guardarse antes como PNG o JPG.
+Não consegui tocar a amostra.	I couldn't play the sample.	No pude reproducir la muestra.
+Não deu para importar	Couldn't import	No se pudo importar
+Não deu pra assistir	Couldn't watch	No se pudo ver
+Não deu pra ligar os dois PCs (rede bloqueando). Tente de novo.	Couldn't connect the two PCs (network blocking). Try again.	No se pudieron conectar las dos PCs (la red bloquea). Prueba de nuevo.
+Não enviou	Not sent	No se envió
+Números	Numbers	Números
+O Vertex precisa instalar o plugin dele no Blender. Instale o Blender (ou abra ele uma vez, pra ele criar as pastas) e clique em tentar de novo.	Vertex needs to install its plugin in Blender. Install Blender (or open it once so it creates its folders) and click try again.	Vertex necesita instalar su plugin en Blender. Instala Blender (o ábrelo una vez para que cree las carpetas) y haz clic en intentar de nuevo.
+O X só minimiza	The X only minimizes	La X solo minimiza
+O add-on não estava instalado.	The add-on wasn't installed.	El add-on no estaba instalado.
+O chat principal: modelagem, render, Roblox, tudo de #D.	The main chat: modeling, rendering, Roblox, everything #D.	El chat principal: modelado, render, Roblox, todo de #D.
+O que eu faço agora?	What should I do now?	¿Qué hago ahora?
+O que foi feito	What was done	Qué se hizo
+O que é	What it is	Qué es
+O servidor do Vertex não respondeu	The Vertex server didn't respond	El servidor de Vertex no respondió
+O servidor grátis pode levar uns segundos para acordar.	The free server can take a few seconds to wake up.	El servidor gratis puede tardar unos segundos en despertar.
+O tempo para de contar até você entrar de novo.	Time stops counting until you sign in again.	El tiempo deja de contar hasta que entres de nuevo.
+O topo. Não tem divisão, só RR.	The top. No divisions, only RR.	La cima. No tiene división, solo RR.
+ONDE MAIS VACILOU	WHERE YOU SLIPPED THE MOST	DONDE MÁS FALLASTE
+Ocultar a prévia	Hide the preview	Ocultar la vista previa
+Ocultar o menu (Ctrl+B)	Hide menu (Ctrl+B)	Ocultar el menú (Ctrl+B)
+Ocupado	Busy	Ocupado
+Offline · visto há #h#	Offline · seen #h# ago	Desconectado · visto hace #h#
+Onde aparece	Where it shows	Dónde aparece
+Onde fica o overlay	Where the overlay sits	Dónde queda el overlay
+Onde foi o tempo hoje	Where the time went today	A dónde se fue el tiempo hoy
+Online	Online	En línea
+Opacidade da janela	Window opacity	Opacidad de la ventana
+Ops	Oops	Uy
+Os números do dia	Today's numbers	Los números del día
+Ouro	Gold	Oro
+Outros programas de trabalho	Other work programs	Otros programas de trabajo
+Ouvir	Listen	Escuchar
+PAUSADO · ÓCIO	PAUSED · IDLE	PAUSADO · OCIO
+PEQUENO	SMALL	PEQUEÑO
+PERDIDO	LOST	PERDIDO
+PRAZO	DEADLINE	PLAZO
+PROCRASTINANDO ·	PROCRASTINATING ·	PROCRASTINANDO ·
+PRÓXIMO: —	NEXT: —	SIGUIENTE: —
+Pack de modelagem #	Modeling pack #	Pack de modelado #
+Painel	Panel	Panel
+Painel de admin	Admin panel	Panel de admin
+Para o timer (Ctrl+Alt+Shift+P)	Stops the timer (Ctrl+Alt+Shift+P)	Detiene el timer (Ctrl+Alt+Shift+P)
+Parado	Stopped	Detenido
+Pasta de entregas	Deliveries folder	Carpeta de entregas
+Pausar	Pause	Pausar
+Pedido enviado. Todo mundo reinicia em instantes.	Request sent. Everyone restarts in a moment.	Pedido enviado. Todos reinician en un momento.
+Pedidos	Requests	Solicitudes
+Pedidos para ver minha tela	Requests to see my screen	Solicitudes para ver mi pantalla
+Pedimos para ver a tela de	We asked to see the screen of	Pedimos ver la pantalla de
+Pedindo a tela	Requesting the screen	Pidiendo la pantalla
+Pedindo a tela.	Requesting the screen.	Pidiendo la pantalla.
+Pedindo todas as telas.	Requesting all screens.	Pidiendo todas las pantallas.
+Pequeno	Small	Pequeño
+Perfil	Profile	Perfil
+Perfil salvo	Profile saved	Perfil guardado
+Perguntar	Ask	Preguntar
+Pesquisar voz… (ex.: jarvis, narrador, locutora)	Search voice… (e.g. jarvis, narrator, announcer)	Buscar voz… (ej.: jarvis, narrador, locutora)
+Planilha base salva	Base spreadsheet saved	Planilla base guardada
+Planilha importada	Spreadsheet imported	Planilla importada
+Platina	Platinum	Platino
+Plugin instalado. O Vertex vai reiniciar agora.	Plugin installed. Vertex will restart now.	Plugin instalado. Vertex se va a reiniciar ahora.
+Plugin instalado. O Vertex vai reiniciar agora. Feche e abra o Blender pra ele carregar o plugin.	Plugin installed. Vertex will restart now. Close and reopen Blender so it loads the plugin.	Plugin instalado. Vertex se va a reiniciar ahora. Cierra y abre Blender para que cargue el plugin.
+Pontos	Dots	Puntos
+Pontos por hora	Dots per hour	Puntos por hora
+Por quanto tempo	For how long	Por cuánto tiempo
+Pouca gente chega. Disciplina de verdade.	Few people get here. Real discipline.	Poca gente llega. Disciplina de verdad.
+Pouco	A little	Poco
+Pra funcionar, o Vertex precisa do plugin dele no Blender: ele avisa quando o render termina, quando você exporta e mostra o projeto no Discord. Leva poucos segundos e depois o app reinicia sozinho.	To work, Vertex needs its plugin in Blender: it tells when a render finishes, when you export, and shows the project on Discord. It takes a few seconds and then the app restarts on its own.	Para funcionar, Vertex necesita su plugin en Blender: avisa cuando termina el render, cuando exportas y muestra el proyecto en Discord. Tarda unos segundos y después la app se reinicia sola.
+Pra sempre	Forever	Para siempre
+Prata	Silver	Plata
+Prazo	Deadline	Plazo
+Prazo em dia virou costume.	On-time deadlines became a habit.	Cumplir plazos se volvió costumbre.
+Precisa render a mais	You need to earn more	Hace falta rendir más
+Precisa se esforçar mais	You need to push harder	Hace falta esforzarse más
+Preencha pelo menos o cliente ou o que é.	Fill in at least the client or what it is.	Completa al menos el cliente o qué es.
+Preencha usuário e senha.	Fill in username and password.	Completa usuario y contraseña.
+Preenche os dois nomes.	Fill in both names.	Completa los dos nombres.
+Preencher	Fill	Rellenar
+Preencher / Ajustar (tecla F)	Fill / Fit (F key)	Rellenar / Ajustar (tecla F)
+Preparando…	Preparing…	Preparando…
+Preto	Black	Negro
+Procrastinando	Procrastinating	Procrastinando
+Procrastinação	Procrastination	Procrastinación
+Procrastinação na semana	Procrastination this week	Procrastinación en la semana
+Procurar	Search	Buscar
+Procurar voz	Search voice	Buscar voz
+Projeto	Project	Proyecto
+Prompt copiado	Prompt copied	Prompt copiado
+Pronto	Done	Listo
+Pronto!	Done!	¡Listo!
+Pronto, esse é o nome	Done, that's the name	Listo, ese es el nombre
+Prévia ao vivo — Vertex	Live preview — Vertex	Vista previa en vivo — Vertex
+Próximo ▸	Next ▸	Siguiente ▸
+Próximos da fila	Next in the queue	Siguientes en la cola
+Pular	Skip	Saltar
+Puxe pro lado pra aumentar ou diminuir	Pull sideways to make it bigger or smaller	Tira hacia el costado para agrandar o achicar
+Qua	Wed	Mié
+Quadradinhos (cada um = # min)	Little squares (each = # min)	Cuadraditos (cada uno = # min)
+Quadrados	Squares	Cuadrados
+Qual tela mostrar? — Vertex	Which screen to show? — Vertex	¿Qué pantalla mostrar? — Vertex
+Qual tela você quer ver?	Which screen do you want to see?	¿Qué pantalla quieres ver?
+Qualidade da transmissão	Stream quality	Calidad de la transmisión
+Qualquer cor	Any color	Cualquier color
+Quanto fala	How much it talks	Cuánto habla
+Quanto falta	How much is left	Cuánto falta
+Quanto mais alto o elo,	The higher the tier,	Cuanto más alto el elo,
+Quanto recebeu	How much you got	Cuánto recibiste
+Quanto tempo parado até o foco pausar. Padrão do sistema: # s. Vale no app da pessoa em até # min (ou ao abrir).	How long idle until focus pauses. System default: # s. Applies in the person's app within # min (or on open).	Cuánto tiempo quieto hasta que el enfoque se pausa. Predeterminado: # s. Vale en la app de la persona en hasta # min (o al abrir).
+Quase lá. Só os brabos do mês.	Almost there. Only the month's best.	Casi ahí. Solo los mejores del mes.
+Quem vê a sala	Who sees the room	Quién ve la sala
+Qui	Thu	Jue
+R$ por hora	R$ per hour	R$ por hora
+R$/HORA PREVISTO	R$/HOUR EXPECTED	R$/HORA PREVISTO
+RANK · ENVIANDO…	RANK · SENDING…	RANK · ENVIANDO…
+RENDIMENTO	PERFORMANCE	RENDIMIENTO
+RR · # divisões	RR · # divisions	RR · # divisiones
+Rank competitivo	Competitive rank	Rango competitivo
+Reabrir	Reopen	Reabrir
+Recolher	Collapse	Contraer
+Recolher as salas	Collapse rooms	Contraer las salas
+Recolher as salas (mais espaço pro chat)	Collapse rooms (more space for the chat)	Contraer las salas (más espacio para el chat)
+Reconectando…	Reconnecting…	Reconectando…
+Recuperar a senha	Recover password	Recuperar la contraseña
+Recuperar a senha pelo e-mail está em desenvolvimento. Em breve!	Password recovery by email is in development. Coming soon!	Recuperar la contraseña por correo está en desarrollo. ¡Pronto!
+Recusar	Decline	Rechazar
+Redefinir	Reset	Restablecer
+Registro	Log	Registro
+Reinicia o Vertex de todo mundo que estiver com o app aberto (em até # min). Útil logo depois de uma atualização.	Restarts Vertex for everyone with the app open (within # min). Useful right after an update.	Reinicia Vertex de todos los que tengan la app abierta (en hasta # min). Útil justo después de una actualización.
+Reiniciar todos	Restart everyone	Reiniciar a todos
+Reinício geral	Global restart	Reinicio general
+Remover	Remove	Quitar
+Remover comissão	Remove commission	Quitar comisión
+Remover do Blender	Remove from Blender	Quitar de Blender
+Rendendo agora	Earning now	Rindiendo ahora
+Repita a senha	Repeat password	Repite la contraseña
+Repita a senha nova	Repeat new password	Repite la contraseña nueva
+Resenha	Banter	Charla
+Resolução	Resolution	Resolución
+Responder… (Enter envia)	Reply… (Enter sends)	Responder… (Enter envía)
+Resumo enviado.	Summary sent.	Resumen enviado.
+Ritmo por prazo	Pace by deadline	Ritmo por plazo
+Ritmo que os prazos pedem	Pace the deadlines need	Ritmo que piden los plazos
+Roblox fica com #%	Roblox keeps #%	Roblox se queda con #%
+Robux pra sacar	Robux to cash out	Robux para retirar
+Robux que chegam pra você	Robux you receive	Robux que te llegan
+Robux vendidos no jogo	Robux sold in the game	Robux vendidos en el juego
+Rota	Route	Ruta
+Rota de retransmissão	Relay route	Ruta de retransmisión
+Roxo	Purple	Morado
+SEM CONTA	NO ACCOUNT	SIN CUENTA
+Sair	Sign out	Salir
+Sair da conta	Sign out	Cerrar sesión
+Saiu uma versão nova. Ela já está sendo baixada e o app reabre sozinho em seguida. Seus dados continuam iguais.	A new version is out. It's already downloading and the app will reopen on its own right after. Your data stays the same.	Salió una versión nueva. Ya se está descargando y la app se reabre sola enseguida. Tus datos siguen iguales.
+Sala	Room	Sala
+Salas da galera	Crew rooms	Salas del grupo
+Salvar	Save	Guardar
+Salvar e adicionar outra	Save and add another	Guardar y agregar otra
+Salvar perfil	Save profile	Guardar perfil
+Se a conta tiver e-mail confirmado, o código chegou.	If the account has a confirmed email, the code has arrived.	Si la cuenta tiene correo confirmado, el código llegó.
+Se aceitar, a pessoa vê a sua tela inteira até você parar.	If you accept, the person sees your whole screen until you stop.	Si aceptas, la persona ve toda tu pantalla hasta que pares.
+Se você usa o Blender pela Steam, o Vertex lê as horas da sua conta da Steam neste PC (sem senha, sem internet) e mostra no seu perfil.	If you use Blender through Steam, Vertex reads the hours of your Steam account on this PC (no password, no internet) and shows them on your profile.	Si usas Blender por Steam, Vertex lee las horas de tu cuenta de Steam en esta PC (sin contraseña, sin internet) y las muestra en tu perfil.
+Seg	Mon	Lun
+Segundos	Seconds	Segundos
+Segure e arraste pra mudar de lugar	Hold and drag to move it	Mantén y arrastra para cambiar de lugar
+Sem conta	No account	Sin cuenta
+Sem dados ainda	No data yet	Sin datos todavía
+Sem prazo	No deadline	Sin plazo
+Sem ranking agora	No ranking right now	Sin ranking ahora
+Sem resposta	No answer	Sin respuesta
+Senha	Password	Contraseña
+Senha (mín. #)	Password (min. #)	Contraseña (mín. #)
+Senha atual	Current password	Contraseña actual
+Senha de @	Password of @	Contraseña de @
+Senha nova	New password	Contraseña nueva
+Senha nova (mín. #)	New password (min. #)	Contraseña nueva (mín. #)
+Senha trocada	Password changed	Contraseña cambiada
+Sequência	Streak	Racha
+Servidor:	Server:	Servidor:
+Sessão	Session	Sesión
+Seu rendimento	Your performance	Tu rendimiento
+Seu ritmo real	Your real pace	Tu ritmo real
+Seus números foram para o ranking.	Your numbers went to the ranking.	Tus números se fueron al ranking.
+Sex	Fri	Vie
+Sexta	Friday	Viernes
+Sistema	System	Sistema
+Solto (arrasta pra onde quiser)	Floating (drag it anywhere)	Suelto (arrástralo a donde quieras)
+Som do PC de quem transmite (tecla M) · o microfone não vem	Audio from the streamer's PC (M key) · the microphone doesn't come through	Sonido de la PC de quien transmite (tecla M) · el micrófono no viene
+Som do chat da Comunidade	Community chat sound	Sonido del chat de la Comunidad
+Sons	Sounds	Sonidos
+Status atual	Current status	Estado actual
+Status no perfil	Profile status	Estado en el perfil
+Sua conta guarda seu perfil e sua posição no ranking de foco, entregas e faturamento.	Your account keeps your profile and your position in the focus, delivery and revenue rankings.	Tu cuenta guarda tu perfil y tu posición en el ranking de enfoque, entregas y facturación.
+Sua posição ·	Your position ·	Tu posición ·
+Sáb	Sat	Sáb
+Só contar o blender.exe	Only count blender.exe	Solo contar blender.exe
+Só pra ler: os anúncios chegam sozinhos. Comente no Geral #D!	Read only: announcements arrive on their own. Comment in General #D!	Solo lectura: los anuncios llegan solos. ¡Comenta en General #D!
+TEMPO	TIME	TIEMPO
+TRABALHANDO EM	WORKING ON	TRABAJANDO EN
+TRABALHO	WORK	TRABAJO
+TRANSMITIR TELA	SHARE SCREEN	TRANSMITIR PANTALLA
+Tamanho do overlay	Overlay size	Tamaño del overlay
+Tamanho do widget	Widget size	Tamaño del widget
+Tela	Screen	Pantalla
+Tela ao vivo	Live screen	Pantalla en vivo
+Tela ao vivo — Vertex	Live screen — Vertex	Pantalla en vivo — Vertex
+Tela cheia (F# ou duplo clique)	Fullscreen (F# or double click)	Pantalla completa (F# o doble clic)
+Tela de	Screen of	Pantalla de
+Tem mais de uma conta da Steam neste PC: escolha a sua.	There's more than one Steam account on this PC: pick yours.	Hay más de una cuenta de Steam en esta PC: elige la tuya.
+Tema	Theme	Tema
+Tempo de resposta até o servidor do Vertex	Response time to the Vertex server	Tiempo de respuesta al servidor de Vertex
+Tempo de resposta até o servidor do Vertex:	Response time to the Vertex server:	Tiempo de respuesta al servidor de Vertex:
+Tempo de resposta até o servidor do Vertex: # ms	Response time to the Vertex server: # ms	Tiempo de respuesta al servidor de Vertex: # ms
+Tempo de ócio	Idle time	Tiempo de ocio
+Tempo na tela (s)	Time on screen (s)	Tiempo en pantalla (s)
+Tempo nesta comissão	Time on this commission	Tiempo en esta comisión
+Tempo no formato h:mm (ex.: #).	Time in h:mm format (e.g. #).	Tiempo en formato h:mm (ej.: #).
+Tentar de novo	Try again	Intentar de nuevo
+Ter	Tue	Mar
+Testar	Test	Probar
+Testar voz	Test voice	Probar voz
+Tipo	Type	Tipo
+Tira a pessoa de todos os dispositivos e ela não entra até o fim do prazo. O motivo aparece quando ela tentar logar.	Signs the person out of all devices and they can't get in until the time is up. The reason shows when they try to sign in.	Saca a la persona de todos los dispositivos y no entra hasta el fin del plazo. El motivo aparece cuando intente entrar.
+Tirar	Remove	Quitar
+Tirar capa	Remove cover	Quitar portada
+Tirar este widget	Remove this widget	Quitar este widget
+Tirar foto	Remove photo	Quitar foto
+Tirar o add-on do Vertex do Blender?	Remove the Vertex add-on from Blender?	¿Quitar el add-on de Vertex de Blender?
+Titulo	Title	Título
+Todas	All	Todas
+Todas as telas lado a lado (tecla #)	All screens side by side (# key)	Todas las pantallas lado a lado (tecla #)
+Todo mundo começa aqui. Entrega a primeira e sai do chão.	Everyone starts here. Deliver the first one and get off the ground.	Todos empiezan aquí. Entrega la primera y despega.
+Todo mundo que estiver com o Vertex aberto vai reiniciar em até # minuto. Continuar?	Everyone with Vertex open will restart within # minute. Continue?	Todos los que tengan Vertex abierto se reiniciarán en hasta # minuto. ¿Continuar?
+Trabalhando	Working	Trabajando
+Trabalhe no Blender e entregue comissões — seus números sobem sozinhos a cada # minutos.	Work in Blender and deliver commissions — your numbers go up on their own every # minutes.	Trabaja en Blender y entrega comisiones — tus números suben solos cada # minutos.
+Trabalho	Work	Trabajo
+Trabalho e metas	Work and goals	Trabajo y metas
+Transmitir minha tela para os amigos	Share my screen with friends	Transmitir mi pantalla a los amigos
+Trazer o Blender de volta	Bring Blender back	Traer Blender de vuelta
+Trocando de tela…	Switching screen…	Cambiando de pantalla…
+Trocar	Change	Cambiar
+Trocar @	Change @	Cambiar @
+Trocar a senha de @	Change the password of @	Cambiar la contraseña de @
+Trocar a senha e entrar	Change password and sign in	Cambiar la contraseña y entrar
+Trocar capa	Change cover	Cambiar portada
+Trocar foto	Change photo	Cambiar foto
+Trocar nome	Change name	Cambiar nombre
+Trocar o nome de usuário	Change username	Cambiar el nombre de usuario
+Trocar senha	Change password	Cambiar contraseña
+Trocar senha de alguém	Change someone's password	Cambiar la contraseña de alguien
+US$ e Robux em reais	US$ and Robux in reais	US$ y Robux en reales
+Usa o Blender pela Steam? Vá em Meu perfil › Blender na Steam e clique em “É a minha”.	Use Blender through Steam? Go to My profile › Blender on Steam and click “That's mine”.	¿Usas Blender por Steam? Ve a Mi perfil › Blender en Steam y haz clic en “Es la mía”.
+Usar	Use	Usar
+Use uma imagem de até # MB.	Use an image up to # MB.	Usa una imagen de hasta # MB.
+Usuário	Username	Usuario
+Usuário (letras, números, _ e .)	Username (letters, numbers, _ and .)	Usuario (letras, números, _ y .)
+Usuário atual	Current username	Usuario actual
+Usuário ou e-mail	Username or email	Usuario o correo
+VACILOU	SLIPPED	FALLASTE
+VALOR	VALUE	VALOR
+VALOR TOTAL DAS COMISSÕES	TOTAL VALUE OF COMMISSIONS	VALOR TOTAL DE LAS COMISIONES
+TOTAL DA BUSCA	SEARCH TOTAL	TOTAL DE LA BÚSQUEDA
+somado em reais pela cotação de hoje	added up in reais at today's rate	sumado en reales con la cotización de hoy
+# comissões	# commissions	# comisiones
+# comissão	# commission	# comisión
+Vai abrir	It will open	Se va a abrir
+Valor	Value	Valor
+Ver meu perfil	View my profile	Ver mi perfil
+Ver prévia	View preview	Ver vista previa
+Ver só a tela	View only the screen	Ver solo la pantalla
+Ver todas juntas	View all together	Ver todas juntas
+Ver um monitor só	View a single monitor	Ver un solo monitor
+Verde-escuro	Dark green	Verde oscuro
+Verificado: esse nome é dessa conta (o original)	Verified: this name belongs to this account (the original)	Verificado: este nombre es de esta cuenta (el original)
+Verificação em # etapas	#-step verification	Verificación en # pasos
+Vertex # · rodando do código · atualiza sozinho toda vez que abre	Vertex # · running from source · updates itself every time it opens	Vertex # · corriendo desde el código · se actualiza solo cada vez que abre
+Vertex atualizado	Vertex updated	Vertex actualizado
+Você	You	Tú
+Você está no	You are on	Estás en
+Volta o overlay flutuante pro canto	Moves the floating overlay back to the corner	Devuelve el overlay flotante a la esquina
+Voltar	Back	Volver
+Voltar pra fila	Back to the queue	Volver a la cola
+Voltou pra fila	Back in the queue	Volvió a la cola
+Volume da voz	Voice volume	Volumen de la voz
+Voz	Voice	Voz
+Voz do	Voice of	Voz de
+Voz do Vertex	Vertex voice	Voz de Vertex
+Voz trocada	Voice changed	Voz cambiada
+Widgets do Foco	Focus widgets	Widgets del Enfoque
+YouTube, TikTok… no meio do trabalho	YouTube, TikTok… in the middle of work	YouTube, TikTok… en medio del trabajo
+a meta é dividida só por esses dias	the goal is split only across these days	la meta se divide solo entre estos días
+aberto · fila vazia	open · empty queue	abierto · cola vacía
+abrindo a prévia…	opening the preview…	abriendo la vista previa…
+abrir pasta dos dados	open data folder	abrir carpeta de datos
+abrir ↗	open ↗	abrir ↗
+acima do seu máximo por dia: risco de atraso	above your daily max: risk of being late	por encima de tu máximo por día: riesgo de atraso
+agora	now	ahora
+agora é @	is now @	ahora es @
+agora? A pessoa sai de todos os dispositivos.	now? The person is signed out of all devices.	ahora? La persona sale de todos los dispositivos.
+amigos só conseguem pedir quando você está online	friends can only ask while you're online	los amigos solo pueden pedir cuando estás en línea
+amigos veem você	friends see you	los amigos te ven
+animação	animation	animación
+ao vivo · atualiza a cada segundo	live · updates every second	en vivo · se actualiza cada segundo
+aparece como fora	shows as away	aparece como fuera
+aparece offline pra todos	shows offline to everyone	aparece desconectado para todos
+aproveitamento #%	efficiency #%	aprovechamiento #%
+após	after	después de
+arraste para reordenar	drag to reorder	arrastra para reordenar
+baixo · fim	bottom · end	abajo · final
+baixo · inicio	bottom · start	abajo · inicio
+baixo · meio	bottom · middle	abajo · medio
+batida ✔	hit ✔	cumplida ✔
+blender · #h na steam	blender · #h on steam	blender · #h en steam
+buscando as novidades…	fetching the news…	buscando las novedades…
+buscar…	search…	buscar…
+cade poder mandar imagem	where's the option to send images	dónde está para mandar imagen
+carregando seu elo…	loading your tier…	cargando tu elo…
+carregando…	loading…	cargando…
+cenário	environment	escenario
+cliente · o que é · valor · prazo · horas — e Enter	client · what it is · value · deadline · hours — then Enter	cliente · qué es · valor · plazo · horas — y Enter
+clique no quadrado da telinha onde a notificação vai aparecer	click the square on the mini screen where the notification will show	haz clic en el cuadrado de la pantallita donde va a aparecer la notificación
+clique num lugar da telinha · ou arraste o overlay até a borda (ela acende) · no meio = solto	click a spot on the mini screen · or drag the overlay to the edge (it lights up) · in the middle = floating	haz clic en un lugar de la pantallita · o arrastra el overlay hasta el borde (se enciende) · en el medio = suelto
+clique para entrar	click to join	haz clic para entrar
+colar o CSV que uma IA montou	paste the CSV an AI made	pegar el CSV que armó una IA
+com erro	with error	con error
+com foco	focused	con enfoque
+comercial	commercial	comercial
+comissão atual	current commission	comisión actual
+comissões	commissions	comisiones
+cores, tema e fundo	colors, theme and background	colores, tema y fondo
+da #ª bronca em diante, abre o app de #D na sua frente	from the #th scolding on, opens the #D app in front of you	desde el #º regaño en adelante, abre la app de #D frente a ti
+das que tinham horas	of the ones that had hours	de las que tenían horas
+de #	of #	de #
+de # a #	from # to #	de # a #
+de #h#	of #h#	de #h#
+de Blender	of Blender	de Blender
+de EXEMPLO ignorada	EXAMPLE row skipped	de EJEMPLO ignorada
+deu erro.	went wrong.	dio error.
+dia de folga	day off	día libre
+dias batendo a meta	days hitting the goal	días cumpliendo la meta
+dias, Blender e entregas	days, Blender and deliveries	días, Blender y entregas
+direita · fim	right · end	derecha · final
+direita · inicio	right · start	derecha · inicio
+direita · meio	right · middle	derecha · medio
+em # dias	in # days	en # días
+em # meses	in # months	en # meses
+em desenvolvimento	in development	en desarrollo
+em pausa ·	paused ·	en pausa ·
+encontrado · add-on ainda não instalado.	found · add-on not installed yet.	encontrado · add-on todavía no instalado.
+escolha o que aparece embaixo do timer	choose what shows under the timer	elige qué aparece debajo del timer
+escolha o que fica aqui	choose what goes here	elige qué queda aquí
+esquerda · fim	left · end	izquierda · final
+esquerda · inicio	left · start	izquierda · inicio
+esquerda · meio	left · middle	izquierda · medio
+está vendo	is watching	está viendo
+ex.: # ou #h#	e.g. # or #h#	ej.: # o #h#
+ex.: Blender BR, Render Lab	e.g. Blender BR, Render Lab	ej.: Blender BR, Render Lab
+ex.: Lucas	e.g. Lucas	ej.: Lucas
+ex.: autoclicker no foco	e.g. autoclicker on focus	ej.: autoclicker en el enfoque
+ex.: manutenção, evento, limpeza de spam	e.g. maintenance, event, spam cleanup	ej.: mantenimiento, evento, limpieza de spam
+ex.: modelo de espada	e.g. sword model	ej.: modelo de espada
+ex.: “Pintando no Substance”	e.g. “Painting in Substance”	ej.: “Pintando en Substance”
+faltam	left	faltan
+faltam # RR pra Bronze #	# RR left to Bronze #	faltan # RR para Bronce #
+faltam # Robux pra sacar	# Robux left to cash out	faltan # Robux para retirar
+faltam #h#	#h# left	faltan #h#
+fechou o Blender.	closed Blender.	cerró Blender.
+fica na bandeja contando	stays in the tray counting	queda en la bandeja contando
+fila vazia	empty queue	cola vacía
+foco	focus	enfoque
+foco no mês:	focus this month:	enfoque en el mes:
+foco ÷ (foco + procrastinação)	focus ÷ (focus + procrastination)	enfoque ÷ (enfoque + procrastinación)
+fora do trabalho	off work	fuera del trabajo
+hora a hora: foco subindo, tempo perdido descendo	hour by hour: focus going up, lost time going down	hora por hora: enfoque subiendo, tiempo perdido bajando
+horas/dia para entregar tudo em dia	hours/day to deliver everything on time	horas/día para entregar todo a tiempo
+há	ago	hace
+ignora abas “Blender” no navegador	ignores “Blender” tabs in the browser	ignora pestañas “Blender” en el navegador
+já dá pra sacar (mín. #)	you can cash out now (min. #)	ya se puede retirar (mín. #)
+já feita	already done	ya hecha
+lado a lado (tecla #)	side by side (# key)	lado a lado (tecla #)
+listrado = procrastinação · tracejado = meta	striped = procrastination · dashed = goal	rayado = procrastinación · punteado = meta
+mais	more	más
+manual	manual	manual
+marcar alguém	mention someone	mencionar a alguien
+melhor: #/#/# · #h#	best: #/#/# · #h#	mejor: #/#/# · #h#
+menos	less	menos
+menos = janela translúcida	less = translucent window	menos = ventana translúcida
+menos RR por vitória e mais por derrota	less RR per win and more per loss	menos RR por victoria y más por derrota
+meta batida ✔	goal hit ✔	meta cumplida ✔
+min no foco sem se distrair. Tá voando 🔥	min in focus without distractions. You're flying 🔥	min de enfoque sin distraerte. Vas volando 🔥
+mini timer por cima de tudo	mini timer on top of everything	mini timer encima de todo
+modelo	model	modelo
+monitor não encontrado	monitor not found	monitor no encontrado
+muda o laranja do app inteiro	changes the orange across the whole app	cambia el naranja de toda la app
+muda sozinho com o foco	changes on its own with focus	cambia solo con el enfoque
+média	average	promedio
+média #h# · #/# dias	average #h# · #/# days	promedio #h# · #/# días
+média dos últimos # dias	average of the last # days	promedio de los últimos # días
+médio	medium	mediano
+mínimo # Robux pra sacar	minimum # Robux to cash out	mínimo # Robux para retirar
+mínimo # caracteres	minimum # characters	mínimo # caracteres
+na última hora	in the last hour	en la última hora
+nada achado	nothing found	nada encontrado
+nada 👊	nothing 👊	nada 👊
+nenhum monitor para capturar	no monitor to capture	ningún monitor para capturar
+nenhuma	none	ninguna
+nenhuma comissão aberta	no open commission	ninguna comisión abierta
+nenhuma entrega hoje	no deliveries today	ninguna entrega hoy
+ninguém vendo sua tela agora	nobody watching your screen right now	nadie viendo tu pantalla ahora
+no mês	this month	en el mes
+no mês, pelo foco contado	this month, from counted focus	en el mes, por el enfoque contado
+no navegador. O Vertex barra os links perigosos que conhece, mas só abra se confiar em quem mandou.	in the browser. Vertex blocks the dangerous links it knows, but only open it if you trust who sent it.	en el navegador. Vertex bloquea los enlaces peligrosos que conoce, pero solo ábrelo si confías en quien lo mandó.
+no ritmo atual dá tempo	at the current pace you'll make it	al ritmo actual llegas a tiempo
+no seu perfil	on your profile	en tu perfil
+no último ano	in the last year	en el último año
+no último mês	in the last month	en el último mes
+noite (escuro) ou dia (claro) · também no botão do topo	night (dark) or day (light) · also in the top button	noche (oscuro) o día (claro) · también en el botón de arriba
+nos dias com foco	on days with focus	en los días con enfoque
+nota de # a # · #% meta cumprida + #% sem procrastinar	score from # to # · #% goal met + #% without procrastinating	nota de # a # · #% meta cumplida + #% sin procrastinar
+não consegui medir o ping agora	couldn't measure the ping right now	no pude medir el ping ahora
+não deu para mostrar a prévia	couldn't show the preview	no se pudo mostrar la vista previa
+não perturbe	do not disturb	no molestar
+não respondeu ao pedido. O Vertex dele pode estar fechado ou sem internet.	didn't answer the request. Their Vertex may be closed or offline.	no respondió el pedido. Su Vertex puede estar cerrado o sin internet.
+o chat da transmissão (lá também dá pra parar).	the stream chat (you can stop it there too).	el chat de la transmisión (ahí también se puede parar).
+o cinza do app inteiro · cada tema guarda a sua	the gray of the whole app · each theme keeps its own	el gris de toda la app · cada tema guarda el suyo
+o gráfico enche conforme você trabalha com o Vertex aberto	the chart fills up as you work with Vertex open	el gráfico se llena mientras trabajas con Vertex abierto
+o máximo que você manda · mais qualidade gasta mais internet	the most you send · more quality uses more internet	lo máximo que mandas · más calidad gasta más internet
+online ·	online ·	en línea ·
+os quadradinhos de foco do perfil, das últimas # semanas	the profile focus squares, from the last # weeks	los cuadraditos de enfoque del perfil, de las últimas # semanas
+ou do	or from	o de
+outro	other	otro
+overlay, pop-ups e sons	overlay, pop-ups and sounds	overlay, pop-ups y sonidos
+para @	to @	para @
+para Bronze # · # partidas	to Bronze # · # matches	para Bronce # · # partidas
+parou de transmitir.	stopped streaming.	dejó de transmitir.
+pausado · ócio	paused · idle	pausado · ocio
+pedido enviado	request sent	solicitud enviada
+pedido enviado · esperando @	request sent · waiting for @	solicitud enviada · esperando a @
+pedido pendente	pending request	solicitud pendiente
+pela Wise	via Wise	por Wise
+pela Wise ·	via Wise ·	por Wise ·
+pela Wise · R$ # pelo PayPal	via Wise · R$ # via PayPal	por Wise · R$ # por PayPal
+pelo PayPal	via PayPal	por PayPal
+personagem	character	personaje
+pessoas vendo	people watching	personas viendo
+pode entrar de novo.	can sign in again.	puede entrar de nuevo.
+ponha valor e horas na comissão	add value and hours to the commission	pon valor y horas en la comisión
+pop-up no canto da tela	pop-up in the corner of the screen	pop-up en la esquina de la pantalla
+por # Robux ganhos	per # Robux earned	por # Robux ganados
+por # Robux · US$	per # Robux · US$	por # Robux · US$
+por # Robux · US$ # (EUA #+: US$ #)	per # Robux · US$ # (US #+: US$ #)	por # Robux · US$ # (EE. UU. #+: US$ #)
+por dia de trabalho, até os prazos	per work day, until the deadlines	por día de trabajo, hasta los plazos
+posição em foco / entregas / faturamento	position in focus / deliveries / revenue	posición en enfoque / entregas / facturación
+pra bater a meta de hoje. Bora!	to hit today's goal. Let's go!	para cumplir la meta de hoy. ¡Vamos!
+pra entregar tudo em dia	to deliver everything on time	para entregar todo a tiempo
+pra sempre	forever	para siempre
+prazo #/#/#	deadline #/#/#	plazo #/#/#
+procrastinando ·	procrastinating ·	procrastinando ·
+procrastinação	procrastination	procrastinación
+procurando vozes…	searching voices…	buscando voces…
+qual tela mostrar?	which screen to show?	¿qué pantalla mostrar?
+qual tela voce quer ver?	which screen do you want to see?	¿qué pantalla quieres ver?
+quando você está online, amigos podem pedir · tela inteira (todos os monitores) · até # fps	when you're online, friends can ask · whole screen (all monitors) · up to # fps	cuando estás en línea, los amigos pueden pedir · pantalla completa (todos los monitores) · hasta # fps
+quanto a Wise paga por US$ #	how much Wise pays per US$ #	cuánto paga Wise por US$ #
+quanto a imagem aparece	how much the image shows	cuánto se ve la imagen
+quanto já recebeu, R$/hora e quantas entregou no tempo estimado	how much you've received, R$/hour and how many you delivered in the estimated time	cuánto ya recibiste, R$/hora y cuántas entregaste en el tiempo estimado
+quanto você focou em cada dia (gráfico, barras, quadrados, pontos ou números)	how much you focused each day (chart, bars, squares, dots or numbers)	cuánto te enfocaste cada día (gráfico, barras, cuadrados, puntos o números)
+quem assiste ouve o que toca no seu PC (música, vídeo, jogo) · o microfone NÃO vai	viewers hear what plays on your PC (music, video, game) · the microphone does NOT go	quien mira escucha lo que suena en tu PC (música, video, juego) · el micrófono NO va
+quer ser seu amigo	wants to be your friend	quiere ser tu amigo
+quer ver sua tela	wants to see your screen	quiere ver tu pantalla
+quer ver sua tela — Vertex	wants to see your screen — Vertex	quiere ver tu pantalla — Vertex
+recebendo (tarifa #%) · saldo convertido depois:	receiving (#% fee) · balance converted later:	recibiendo (tarifa #%) · saldo convertido después:
+recebendo (tarifa #%) · saldo convertido depois: R$ # (#%)	receiving (#% fee) · balance converted later: R$ # (#%)	recibiendo (tarifa #%) · saldo convertido después: R$ # (#%)
+remover	remove	quitar
+repassa o que sai no blog do Blender, no blog dos devs do Blender e nos anúncios do Roblox	reposts what comes out on the Blender blog, the Blender devs blog and Roblox announcements	reenvía lo que sale en el blog de Blender, el blog de los devs de Blender y los anuncios de Roblox
+resumo no canal a cada entrega	summary in the channel on every delivery	resumen en el canal en cada entrega
+retransmissão	relay	retransmisión
+sala de @	@'s room	sala de @
+salva Vertex-servicos.csv com as colunas e exemplos	saves Vertex-servicos.csv with the columns and examples	guarda Vertex-servicos.csv con las columnas y ejemplos
+sem conta	no account	sin cuenta
+sem estimativa de horas	no hour estimate	sin estimación de horas
+sem internet: não deu pra buscar as cotações	no internet: couldn't fetch the exchange rates	sin internet: no se pudieron buscar las cotizaciones
+sem meta	no goal	sin meta
+sem prazo	no deadline	sin plazo
+sem prazos na fila	no deadlines in the queue	sin plazos en la cola
+sem resposta	no answer	sin respuesta
+sem rotas de retransmissão no servidor: só conexão direta · servidor do Vertex	no relay routes on the server: direct connection only · Vertex server	sin rutas de retransmisión en el servidor: solo conexión directa · servidor de Vertex
+sem rotas de retransmissão no servidor: só conexão direta · servidor do Vertex # ms	no relay routes on the server: direct connection only · Vertex server # ms	sin rutas de retransmisión en el servidor: solo conexión directa · servidor de Vertex # ms
+separados por vírgula	separated by commas	separados por coma
+serviço	job	servicio
+seu elo no rank competitivo, RR e quanto falta pra subir	your tier in the competitive rank, RR and how much is left to climb	tu elo en el rango competitivo, RR y cuánto falta para subir
+solto	floating	suelto
+som do PC	PC audio	sonido de la PC
+sáb	sat	sáb
+só a voz do Vertex, não mexe no resto do PC	only the Vertex voice, doesn't touch the rest of the PC	solo la voz de Vertex, no toca el resto de la PC
+só amigos do dono	owner's friends only	solo amigos del dueño
+só aparece quando abre Blender, ZBrush ou Substance	only shows when you open Blender, ZBrush or Substance	solo aparece cuando abres Blender, ZBrush o Substance
+só convidados	guests only	solo invitados
+só quando o timer está contando · só DM de pessoa (servidor e grupo não) · só leitura	only while the timer is running · only DMs from people (not servers or groups) · read only	solo cuando el timer está contando · solo DM de personas (servidor y grupo no) · solo lectura
+só quem está vendo a tela	only who is watching the screen	solo quien está viendo la pantalla
+só é usada quando a conexão direta não passa	only used when the direct connection doesn't get through	solo se usa cuando la conexión directa no pasa
+só é usada quando a conexão direta não passa · agora:	only used when the direct connection doesn't get through · now:	solo se usa cuando la conexión directa no pasa · ahora:
+tarifa oficial do PayPal sobre o câmbio	PayPal's official fee on the exchange	tarifa oficial de PayPal sobre el cambio
+textura	texture	textura
+toca quando chega mensagem · # = sem som	plays when a message arrives · # = no sound	suena cuando llega un mensaje · # = sin sonido
+todo mundo	everyone	todos
+tom claro	light tone	tono claro
+topo · fim	top · end	arriba · final
+topo · inicio	top · start	arriba · inicio
+topo · meio	top · middle	arriba · medio
+total #	total #	total #
+total #h#	total #h#	total #h#
+total R$ # + US$ # + # Robux	total R$ # + US$ # + # Robux	total R$ # + US$ # + # Robux
+trabalhadas nelas	worked on them	trabajadas en ellas
+trabalhar nesta agora	work on this one now	trabajar en esta ahora
+transmite no máximo em	streams at most at	transmite como máximo en
+vaga solta	free slot	lugar libre
+vendo sua tela agora. Clique para	watching your screen now. Click to	viendo tu pantalla ahora. Haz clic para
+vendo sua tela inteira	watching your whole screen	viendo toda tu pantalla
+via GIPHY	via GIPHY	vía GIPHY
+você	you	tú
+volta quando o admin reabrir	comes back when the admin reopens it	vuelve cuando el admin la reabra
+voltou pro padrão.	went back to default.	volvió al predeterminado.
+voz, jeito e conversa	voice, style and chat	voz, estilo y conversación
+webhook, status e DMs	webhook, status and DMs	webhook, estado y DMs
+É a minha	That's mine	Es la mía
+É assim que o Vertex vai falar com você. Dá pra trocar depois em Ajustes.	This is how Vertex will talk to you. You can change it later in Settings.	Así es como Vertex va a hablar contigo. Puedes cambiarlo después en Ajustes.
+É ele que fala com você, avisa dos prazos e te puxa de volta pro foco. Dá pra trocar depois em Ajustes.	It's the one that talks to you, warns about deadlines and pulls you back into focus. You can change it later in Settings.	Es el que habla contigo, avisa de los plazos y te trae de vuelta al enfoque. Puedes cambiarlo después en Ajustes.
+é assim que ele se apresenta e aparece na conversa	this is how it introduces itself and shows in the chat	así es como se presenta y aparece en la conversación
+Ágil	Quick	Ágil
+Ócio de @	Idle of @	Ocio de @
+Última hora	Last hour	Última hora
+Últimas partidas	Latest matches	Últimas partidas
+Últimos # dias	Last # days	Últimos # días
+à fila.	to the queue.	a la cola.
+último erro:	last error:	último error:
+últimos # dias	last # days	últimos # días
+— Vertex	— Vertex	— Vertex
+— apague as linhas de EXEMPLO, preencha e depois clique em Importar planilha.	— delete the EXAMPLE rows, fill it in and then click Import spreadsheet.	— borra las filas de EJEMPLO, complétala y después haz clic en Importar planilla.
+” da fila? O tempo dela some do histórico.	” from the queue? Its time disappears from history.	” de la cola? Su tiempo desaparece del historial.
+… (@ marca alguém)	… (@ mentions someone)	… (@ menciona a alguien)
+↑ Enviar meus números	↑ Send my numbers	↑ Enviar mis números
+↻ Atualizar	↻ Refresh	↻ Actualizar
+⏱ Foco	⏱ Focus	⏱ Enfoque
+⏸ EM PAUSA ·	⏸ PAUSED ·	⏸ EN PAUSA ·
+⏸ PAUSADO · ócio	⏸ PAUSED · idle	⏸ PAUSADO · ocio
+⏸ Pausar	⏸ Pause	⏸ Pausar
+■ Parar de transmitir	■ Stop streaming	■ Dejar de transmitir
+▲ foco	▲ focus	▲ enfoque
+▶ Voltar	▶ Resume	▶ Volver
+▼ perdido	▼ lost	▼ perdido
+○ FORA DO TRABALHO	○ OFF WORK	○ FUERA DEL TRABAJO
+○ FORA DO TRABALHO · pausado	○ OFF WORK · paused	○ FUERA DEL TRABAJO · pausado
+● Discord encontrado nas notificações do Windows · as DMs só aparecem enquanto o timer conta	● Discord found in Windows notifications · DMs only show while the timer is running	● Discord encontrado en las notificaciones de Windows · los DMs solo aparecen mientras el timer cuenta
+● Ver tela ao vivo	● View live screen	● Ver pantalla en vivo
+● ao vivo ·	● live ·	● en vivo ·
+● ao vivo · atualizado há	● live · updated	● en vivo · actualizado hace
+● ao vivo · atualizado há #s	● live · updated #s ago	● en vivo · actualizado hace #s
+● ao vivo:	● live:	● en vivo:
+● fora do trabalho	● off work	● fuera del trabajo
+☀ Dia	☀ Day	☀ Día
+☾ Noite	☾ Night	☾ Noche
+⚠ o atalho Control+Alt+Shift+C já está em uso por outro programa.	⚠ the Control+Alt+Shift+C shortcut is already used by another program.	⚠ el atajo Control+Alt+Shift+C ya lo usa otro programa.
+⚡ Faltam	⚡ Left	⚡ Faltan
+⚡ Instalar no Blender	⚡ Install in Blender	⚡ Instalar en Blender
+✔ Concluir	✔ Finish	✔ Terminar
+✔ Entregas	✔ Deliveries	✔ Entregas
+✔ Entreguei	✔ Delivered	✔ Entregué
+✔ Instalado no Blender	✔ Installed in Blender	✔ Instalado en Blender
+🏆 Competitivo	🏆 Competitive	🏆 Competitivo
+💬 Chat	💬 Chat	💬 Chat
+📵 PROCRASTINANDO ·	📵 PROCRASTINATING ·	📵 PROCRASTINANDO ·
+📵 Você está no	📵 You are on	📵 Estás en
+📵 Volta pro trabalho!	📵 Back to work!	📵 ¡Vuelve al trabajo!
+📷 Trocar foto	📷 Change photo	📷 Cambiar foto
+🔁 Forçar reinício de todo mundo	🔁 Force everyone to restart	🔁 Forzar reinicio de todos
+🔥 Meta batida	🔥 Goal hit	🔥 Meta cumplida
+🖼 Trocar capa	🖼 Change cover	🖼 Cambiar portada
+Idioma	Language	Idioma
+Automático (idioma do Windows)	Automatic (Windows language)	Automático (idioma de Windows)
+o app, o overlay e os avisos mudam na hora	the app, the overlay and notifications change right away	la app, el overlay y los avisos cambian al instante
+Pedido de amizade	Friend request	Solicitud de amistad
+🏆 Você subiu no ranking!	🏆 You climbed the ranking!	🏆 ¡Subiste en el ranking!
+Entrega atrasada custa RR. Entregue a próxima no prazo pra voltar.	A late delivery costs RR. Deliver the next one on time to get back.	Una entrega atrasada cuesta RR. Entrega la próxima a tiempo para volver.
+O timer está parado. Bora voltar?	The timer is stopped. Shall we get back to it?	El timer está detenido. ¿Volvemos?
+Saiu uma versão nova e ela já foi baixada. Reinicie para usar: seus dados continuam iguais.	A new version is out and already downloaded. Restart to use it: your data stays the same.	Salió una versión nueva y ya se descargó. Reinicia para usarla: tus datos siguen iguales.
+Versão nova instalada. O Vertex reinicia sozinho em # segundos (seus dados ficam salvos).	New version installed. Vertex restarts on its own in # seconds (your data stays saved).	Versión nueva instalada. Vertex se reinicia solo en # segundos (tus datos quedan guardados).
+Pediram pra reiniciar o app agora. Reiniciando em #s… (seus dados ficam salvos)	A restart of the app was requested. Restarting in #s… (your data stays saved)	Pidieron reiniciar la app ahora. Reiniciando en #s… (tus datos quedan guardados)
+Se aceitar, a pessoa vê a sua tela inteira (todos os monitores) até você parar.	If you accept, the person sees your whole screen (all monitors) until you stop.	Si aceptas, la persona ve toda tu pantalla (todos los monitores) hasta que pares.
+É assim que os avisos aparecem no canto da tela.	This is how notifications show up in the corner of the screen.	Así aparecen los avisos en la esquina de la pantalla.
+Pop-up do Vertex funcionando	Vertex pop-up working	Pop-up de Vertex funcionando
+Dólar global: AwesomeAPI · Wise: cotação pública da Wise · PayPal: tabela oficial de tarifas do PayPal Brasil (#% ao receber em dólar convertido na hora; #% ao converter saldo depois) aplicada no dólar ao vivo · DevEx: tabela oficial do Roblox. Atualiza a cada minuto com a aba aberta.	Global dollar: AwesomeAPI · Wise: Wise public rate · PayPal: PayPal Brazil's official fee table (#% when receiving dollars converted right away; #% when converting the balance later) applied to the live dollar · DevEx: Roblox's official table. Updates every minute while the tab is open.	Dólar global: AwesomeAPI · Wise: cotización pública de Wise · PayPal: tabla oficial de tarifas de PayPal Brasil (#% al recibir en dólares convertidos al momento; #% al convertir el saldo después) aplicada al dólar en vivo · DevEx: tabla oficial de Roblox. Se actualiza cada minuto con la pestaña abierta.
+Elo # de #	Tier # of #	Elo # de #
+add-on, versão e registro	add-on, version and log	add-on, versión y registro
+▼ #% hoje · R$ # a R$ #	▼ #% today · R$ # to R$ #	▼ #% hoy · R$ # a R$ #
+▲ #% hoje · R$ # a R$ #	▲ #% today · R$ # to R$ #	▲ #% hoy · R$ # a R$ #
+Mensagem em sala… (@ marca alguém)	Message in room… (@ mentions someone)	Mensaje en sala… (@ menciona a alguien)
+Mensagem em Geral #D… (@ marca alguém)	Message in General #D… (@ mentions someone)	Mensaje en General #D… (@ menciona a alguien)
+# atrasada	# late	# atrasada
+# atrasadas	# late	# atrasadas
+risco de atraso	risk of being late	riesgo de atraso
+COMISSÕES	COMMISSIONS	COMISIONES

@@ -144,6 +144,12 @@ class Companheiro {
   /** Fala pronta da personalidade, com nome/genero ja preenchidos. */
   /** nome do assistente (a pessoa escolhe; padrao Vertex) */
   get eu() { return String(this.voz.cfg.nome_ia || '').trim() || 'Vertex'; }
+  /** Idioma que a pessoa escolheu no app (Ajustes > Idioma ou o do Windows): a IA responde nele. */
+  get idiomaIa() {
+    const l = (this.motor && this.motor.cfg && this.motor.cfg.idioma_ui) || 'pt';
+    return l === 'en' ? '\n\nIMPORTANTE: o dono usa o app em inglês. Responda SEMPRE em inglês (English), no mesmo tom.'
+      : l === 'es' ? '\n\nIMPORTANTE: o dono usa o app em espanhol. Responda SEMPRE em espanhol (español), no mesmo tom.' : '';
+  }
   f(chave, vars = {}) {
     return P.fala(this.pers, chave, { eu: this.eu, virg: this.virg, mano: this.g('mano', 'mana'), bem: this.g('Bem-vindo', 'Bem-vinda'),
       orgulho: this.g('orgulhoso', 'orgulhosa'), ...vars });
@@ -245,7 +251,7 @@ class Companheiro {
     if (this.voz.cfg.ia_ligada && chave && !this.iaOcupada) {
       this.iaOcupada = true;
       const sistema = `Você é ${this.eu} (esse é o seu nome, quem escolheu foi o dono), ` + 'parceiro de trabalho de um artista 3D. Fale português do Brasil, informal, em no máximo 2 frases curtas faladas em voz alta, sem emojis. A pessoa saiu do trabalho para procrastinar: dê uma bronca bem-humorada e firme para ela voltar. Concorde com o gênero '
-        + (this.genero === 'F' ? 'feminino' : 'masculino') + '. ' + P.PERSONALIDADES[this.pers].estilo;
+        + (this.genero === 'F' ? 'feminino' : 'masculino') + '. ' + P.PERSONALIDADES[this.pers].estilo + this.idiomaIa;
       const msg = [{ role: 'user', content: `Nome: ${nome || 'sem nome'}. Está há ${mins} min em: ${onde}. Devia estar fazendo: ${o}. Esta é a bronca número ${vez}.` }];
       try { const r = await this.perguntarIa(chave, sistema, msg); if (r) texto = r.trim(); } catch (_) { /* usa a frase pronta */ }
       this.iaOcupada = false;
@@ -490,7 +496,7 @@ class Companheiro {
       + 'Concorde com o gênero do dono ao se dirigir a ele/ela. Use os dados abaixo para falar de progresso, prazos, faturamento e ranking; não invente números. '
       + "Se o dono contar algo pessoal útil pra lembrar depois (gostos, objetivos, dificuldades), termine com uma linha separada no formato 'LEMBRAR: <fato curto>'.\n\nDADOS:\n"
       + JSON.stringify(dados) + '\n\nPERSONALIDADE ESCOLHIDA PELO DONO (siga sempre, ela manda no tom mais que o resto): '
-      + P.PERSONALIDADES[this.pers].estilo;
+      + P.PERSONALIDADES[this.pers].estilo + this.idiomaIa;
     const msgs = [];
     for (const x of this.mem.d.conversa.slice(-16)) {
       const papel = x.q === 'dono' ? 'user' : 'assistant';

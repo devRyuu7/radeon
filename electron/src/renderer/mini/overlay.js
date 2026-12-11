@@ -132,8 +132,13 @@
     drag = { x: e.screenX, y: e.screenY, moveu: false };
   };
   for (const el of [pilula, caixa, $('#dc-pilula'), $('#dc-mini')]) el.addEventListener('mousedown', pegar);
+  function soltar() {
+    if (drag && drag.moveu) { acao('overlaySoltou'); suprimirClique = true; setTimeout(() => { suprimirClique = false; }, 60); }
+    drag = null; document.body.classList.remove('arrastando'); caixa.classList.remove('arrastando'); pilula.classList.remove('arrastando');
+  }
   window.addEventListener('mousemove', (e) => {
     if (!drag) return;
+    if (!(e.buttons & 1)) { soltar(); return; }          // o botao ja foi solto fora (o mouseup se perdeu): para de arrastar
     const dx = e.screenX - drag.x, dy = e.screenY - drag.y;
     if (!drag.moveu && Math.abs(dx) + Math.abs(dy) < 4) return;
     if (!drag.moveu) { acao('arrastarInicio'); clearTimeout(tHover); clearTimeout(tDcFechar); }
@@ -141,10 +146,8 @@
     drag.x = e.screenX; drag.y = e.screenY;
     acao('overlayMover', dx, dy);
   });
-  window.addEventListener('mouseup', () => {
-    if (drag && drag.moveu) { acao('overlaySoltou'); suprimirClique = true; setTimeout(() => { suprimirClique = false; }, 60); }
-    drag = null; document.body.classList.remove('arrastando'); caixa.classList.remove('arrastando'); pilula.classList.remove('arrastando');
-  });
+  window.addEventListener('mouseup', soltar);
+  window.addEventListener('blur', soltar);
   caixa.addEventListener('dblclick', (e) => { if (!e.target.closest('button')) acao('abrirPainel'); });
   const menu = () => acao('overlayMenu');
   $('#menu').onclick = menu;

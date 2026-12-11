@@ -28,6 +28,7 @@
         <button class="btn peq primario" id="fl-importar-bt">Importar planilha</button></div>
       <p class="fl-imp-dica">${DICA_IA} <a href="#" id="fl-prompt">Copiar prompt para IA</a></p>
     </div>
+    <div class="fl-total entra" id="fl-total" hidden></div>
     <div class="fila-lista entra" id="fl-lista"></div>`;
 
   R.$('#fl-nova').onclick = () => R.editarComissao(null);
@@ -81,11 +82,48 @@
 
   let arrastando = null;
 
+  // ---- valor total das comissoes na fila (por moeda; com dolar ao vivo, tudo somado em reais)
+  let cot = null, pedindoCot = false;
+  function pedirCotacao() {
+    if (cot || pedindoCot) return;
+    pedindoCot = true;
+    R.acao('cotacoes').then((c) => { if (c && !c.falhou) { cot = c; if (R.dados) pintarTotal(R.dados.fila, false); } })
+      .catch(() => {}).finally(() => { pedindoCot = false; });
+  }
+  function pintarTotal(fila, filtrada) {
+    const el = R.$('#fl-total');
+    const soma = { BRL: 0, USD: 0, ROBUX: 0 };
+    let comValor = 0;
+    for (const c of fila) {
+      const v = Number(String(c.valor || 0).replace(',', '.')) || 0;
+      if (v <= 0) continue;
+      const m = soma[c.moeda] !== undefined ? c.moeda : 'BRL';
+      soma[m] += v; comValor++;
+    }
+    if (!fila.length) { el.hidden = true; return; }
+    el.hidden = false;
+    const moedas = Object.keys(soma).filter((m) => soma[m] > 0);
+    if (moedas.some((m) => m !== 'BRL')) pedirCotacao();
+    const dolar = cot && (cot.global || cot.wise);
+    let emReais = null;
+    if (moedas.length > 1 && dolar) emReais = soma.BRL + soma.USD * dolar + soma.ROBUX * (cot.devex || 0) * dolar;
+    const principal = moedas.length === 1 ? R.fmtValor(soma[moedas[0]], moedas[0])
+      : emReais != null ? R.fmtValor(emReais, 'BRL') : moedas.length ? R.fmtValor(soma[moedas[0]], moedas[0]) : R.fmtValor(0, 'BRL');
+    const partes = moedas.length > 1 ? moedas.map((m) => `<span class="chip">${R.esc(R.fmtValor(soma[m], m))}</span>`).join('') : '';
+    const n = fila.length;
+    el.innerHTML = `<div class="flt-txt"><small>${filtrada ? 'TOTAL DA BUSCA' : 'VALOR TOTAL DAS COMISSÕES'}</small>
+        <b>${moedas.length > 1 && emReais != null ? '≈ ' : ''}${R.esc(principal)}</b></div>
+      <div class="flt-dir">${partes}
+        <span class="flt-n">${n} ${n === 1 ? 'comissão' : 'comissões'}${comValor < n ? ` · ${n - comValor} sem valor` : ''}</span>
+        ${moedas.length > 1 && emReais != null ? `<span class="flt-nota" title="dólar ao vivo${soma.ROBUX ? ' e Robux pelo DevEx' : ''}">somado em reais pela cotação de hoje</span>` : ''}</div>`;
+  }
+
   function pintar(d) {
     const q = R.$('#fl-busca').value.trim().toLowerCase();
     const fila = d.fila.filter((c) => !q || `${c.cliente} ${c.descricao} ${c.apelido}`.toLowerCase().includes(q));
     R.$('#n-fila').textContent = d.fila.length || '';
     const lista = R.$('#fl-lista');
+    pintarTotal(fila, !!q);
     if (!fila.length) {
       lista.innerHTML = `<div class="vazio"><b>${q ? 'NADA ENCONTRADO' : 'FILA VAZIA'}</b>${q ? '' : 'Adicione uma comissão no Foco (Ctrl+N) ou no botão aqui em cima.'}</div>`;
       return;

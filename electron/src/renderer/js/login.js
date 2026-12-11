@@ -11,7 +11,7 @@
     <span class="logo" data-txt="VERTEX">VERTEX<b class="inc">INC.</b></span></div><div class="gate-sub"><span class="cruz">✛</span> FOCO NO BLENDER · COMISSÕES · RANKING <span class="cruz">✛</span></div>`;
 
   function tela(titulo, texto, corpo, rodape = '') {
-    gate.innerHTML = `<div class="gate-fundo"></div><div class="gate-caixa">${marca}
+    gate.innerHTML = `<div class="gate-fundo"></div><div class="gate-idioma">${window.VX_I18N ? VX_I18N.seletor() : ''}</div><div class="gate-caixa">${marca}
       <div class="cartao hud gate-cartao"><i class="risco-acc"></i><h2>${titulo}</h2>${texto ? `<p class="mudo">${texto}</p>` : ''}
       ${corpo}<div class="erro" id="g-erro"></div></div>${rodape}</div>`;
     gate.classList.remove('escondido');

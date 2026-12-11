@@ -21,6 +21,9 @@
   pg.innerHTML = `
     <div class="cab entra"><h1><small>03 · Conta</small>Ajustes</h1></div>
     <div class="aj-grade">
+      <div class="cartao entra"><div class="kick">Idioma · Language</div>
+        ${linha('Idioma', 'o app, o overlay e os avisos mudam na hora', window.VX_I18N ? VX_I18N.seletor('aj-idioma') : '')}
+      </div>
       <div class="cartao entra"><div class="kick">Trabalho e metas</div>
         ${linha('Dias de trabalho', 'a meta é dividida só por esses dias', `<div class="dias" id="aj-dias">${DIAS.map((d, i) => `<button data-d="${i}">${d}</button>`).join('')}</div>`)}
         ${linha('Outros programas de trabalho', 'separados por vírgula', '<input type="text" data-txt="apps_trabalho_extra">')}
@@ -463,3 +466,11 @@ function procurarVoz(aoUsar) {
   });
   return fecharModal;
 }
+
+// idioma do app -> processo principal (a IA da conversa responde nesse idioma)
+(() => {
+  if (!window.VX_I18N) return;
+  const mandar = (l) => { R.acao('setCfg', 'idioma_ui', l).catch(() => {}); };
+  mandar(VX_I18N.idioma);
+  VX_I18N.aoMudar(mandar);
+})();

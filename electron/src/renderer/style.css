@@ -390,6 +390,15 @@ select option { background: var(--card); }
 
 /* ---------------- FILA */
 .fila-lista { display: flex; flex-direction: column; gap: 8px; }
+.fl-total { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 0 0 10px;
+  padding: 14px 18px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--acc, #ff7a1a) 35%, transparent);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--acc, #ff7a1a) 14%, transparent), transparent 70%); }
+.fl-total[hidden] { display: none; }
+.fl-total .flt-txt small { display: block; font-size: 10.5px; letter-spacing: .14em; opacity: .65; margin-bottom: 3px; }
+.fl-total .flt-txt b { font-size: 26px; font-weight: 800; letter-spacing: .01em; font-variant-numeric: tabular-nums; }
+.fl-total .flt-dir { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.fl-total .flt-n { font-size: 12.5px; opacity: .75; }
+.fl-total .flt-nota { flex-basis: 100%; text-align: right; font-size: 11px; opacity: .5; }
 .item {
   display: grid; grid-template-columns: 22px 40px 1fr 120px 110px 120px auto; align-items: center; gap: 14px;
   padding: 12px 14px; background: var(--card); border: 1px solid var(--borda); position: relative;
@@ -1848,3 +1857,8 @@ body.wg-esticando, body.wg-esticando * { cursor: ew-resize !important; user-sele
 .nm-sug { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .nm-erro { min-height: 18px; margin: 8px 0 2px; font-size: 12px; color: #ff6b6f; }
 .nm-ok { width: 100%; padding: 12px; font-size: 13px; }
+
+/* idioma: seletor (Ajustes e tela de entrar) */
+select.vx-idioma { background: var(--card2); color: var(--txt); border: 1px solid var(--borda); border-radius: 9px; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+select.vx-idioma:hover { border-color: var(--acc); }
+.gate-idioma { position: fixed; top: 46px; right: 18px; z-index: 2; }
