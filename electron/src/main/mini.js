@@ -134,25 +134,29 @@ function criarMini(ctx) {
     const c = lat ? (b.y + b.height / 2 - a.y) / a.height : (b.x + b.width / 2 - a.x) / a.width;
     return { lado, ancora: c < 1 / 3 ? 'inicio' : c > 2 / 3 ? 'fim' : 'meio' };
   }
-  // a janela segue o cursor de verdade (lido do sistema), nao a soma de "quanto o mouse andou" que a propria janelinha
-  // calcula enquanto se mexe: essa soma errava um pouco a cada passo (pior com escala 125%/150% e dois monitores) e a ilha
-  // ia escorregando sozinha depois de solta
+  // a janela segue o cursor de verdade (lido do sistema) e fica presa no PONTO ONDE A PESSOA CLICOU dentro dela
+  // (ox, oy). Antes o ponto de partida era lido so quando o arrasto "comecava" (depois do mouse andar uns pixels e da
+  // mensagem chegar aqui): a cada arrastada ela ficava uns pixels pra tras e ia se afastando do mouse.
   let dragIni = null, tDrag = null;
   function seguirCursor() {
     if (!ov || !dragIni) return;
     const c = screen.getCursorScreenPoint();
-    const x = Math.round(dragIni.x + c.x - dragIni.cx), y = Math.round(dragIni.y + c.y - dragIni.cy);
+    const x = Math.round(c.x - dragIni.ox), y = Math.round(c.y - dragIni.oy);
     const [ax, ay] = ov.getPosition();
     if (ax !== x || ay !== y) ov.setPosition(x, y);
     const g = bordaPerto();
     if (JSON.stringify(g) !== JSON.stringify(grudar)) { grudar = g; if (bd && !bd.isDestroyed()) bd.webContents.send('borda', g); }
   }
   function pararSeguir() { clearInterval(tDrag); tDrag = null; }
-  function arrastarInicio() {
+  function arrastarInicio(ox, oy) {
     arrastando = true; grudar = null;
     if (ov && !dragIni) {
-      const c = screen.getCursorScreenPoint(), [x, y] = ov.getPosition();
-      dragIni = { x, y, cx: c.x, cy: c.y };
+      const c = screen.getCursorScreenPoint(), [x, y] = ov.getPosition(), [w, h] = ov.getSize();
+      const z = ov.webContents.getZoomFactor() || 1;
+      ox = Number(ox) * z; oy = Number(oy) * z;
+      // ponto do clique dentro da janela; se nao veio (ou veio fora dela), usa onde o cursor esta agora
+      if (!(Number.isFinite(ox) && Number.isFinite(oy) && ox >= 0 && oy >= 0 && ox <= w && oy <= h)) { ox = c.x - x; oy = c.y - y; }
+      dragIni = { ox, oy };
       pararSeguir(); tDrag = setInterval(seguirCursor, 16);
     }
     if (bd && !bd.isDestroyed()) return;
@@ -211,10 +215,10 @@ function criarMini(ctx) {
       if (!ov || nova === ovLarg) return;
       const [x, y] = ov.getPosition();
       ov.setBounds({ x: x + ovLarg - nova, y, width: nova, height: ovAltura });
-      if (dragIni) dragIni.x += ovLarg - nova;      // abriu/fechou no meio do arrasto: o cursor continua no mesmo ponto dela
+      if (dragIni) dragIni.ox += nova - ovLarg;     // abriu/fechou no meio do arrasto: a borda direita fica, o ponto pego anda junto
       ovLarg = nova;
     },
-    arrastarInicio: () => arrastarInicio(),
+    arrastarInicio: (ox, oy) => arrastarInicio(ox, oy),
     overlayMover: () => arrastarMover(),
     overlaySoltou: () => arrastarFim(),
     overlayMenu: () => { if (ov) Menu.buildFromTemplate(ctx.menuItens()).popup({ window: ov }); },

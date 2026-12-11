@@ -21,21 +21,21 @@
   pg.innerHTML = `
     <div class="cab entra"><h1><small>03 · Conta</small>Ajustes</h1></div>
     <div class="aj-grade">
-      <div class="cartao entra"><div class="kick">Idioma · Language</div>
+      <div class="cartao entra" data-cat="trabalho"><div class="kick">Idioma · Language</div>
         ${linha('Idioma', 'o app, o overlay e os avisos mudam na hora', window.VX_I18N ? VX_I18N.seletor('aj-idioma') : '')}
       </div>
-      <div class="cartao entra"><div class="kick">Trabalho e metas</div>
+      <div class="cartao entra" data-cat="trabalho"><div class="kick">Trabalho e metas</div>
         ${linha('Dias de trabalho', 'a meta é dividida só por esses dias', `<div class="dias" id="aj-dias">${DIAS.map((d, i) => `<button data-d="${i}">${d}</button>`).join('')}</div>`)}
         ${linha('Outros programas de trabalho', 'separados por vírgula', '<input type="text" data-txt="apps_trabalho_extra">')}
       </div>
-      <div class="cartao entra"><div class="kick">Blender e entregas</div>
+      <div class="cartao entra" data-cat="trabalho"><div class="kick">Blender e entregas</div>
         ${linha('Ao terminar um render', '', segm('ao_renderizar', MODOS))}
         ${linha('Ao exportar (FBX, glTF…)', '', segm('ao_exportar', MODOS))}
         ${linha('Arquivo novo na pasta de entregas', '', segm('ao_entregar_pasta', MODOS))}
         ${linha('Pasta de entregas', '<span id="aj-pasta">nenhuma</span>', '<button class="btn peq" id="aj-pasta-bt">Escolher</button>')}
         ${linha('Só contar o blender.exe', 'ignora abas “Blender” no navegador', tog('exigir_processo_blender'))}
       </div>
-      <div class="cartao entra"><div class="kick">Avisos</div>
+      <div class="cartao entra" data-cat="avisos"><div class="kick">Avisos</div>
         ${linha('Overlay', 'mini timer por cima de tudo', '<div class="aj-par"><button class="btn peq" id="aj-recentrar" title="Volta o overlay flutuante pro canto">Centralizar</button><div class="toggle" id="aj-overlay"></div></div>')}
         ${linha('Onde fica o overlay', 'clique num lugar da telinha · ou arraste o overlay até a borda (ela acende) · no meio = solto', MONITOR)}
         ${linha('Tamanho do overlay', '', segm('overlay_tamanho', [['p', 'Pequeno'], ['m', 'Médio'], ['g', 'Grande']]))}
@@ -47,16 +47,16 @@
         ${linha('O X só minimiza', 'fica na bandeja contando', tog('x_minimiza'))}
         ${linha('Abrir com o Windows', 'só aparece quando abre Blender, ZBrush ou Substance', tog('iniciar_com_windows'))}
       </div>
-      <div class="cartao entra"><div class="kick">Tela ao vivo</div>
+      <div class="cartao entra" data-cat="social"><div class="kick">Tela ao vivo</div>
         ${linha('Pedidos para ver minha tela', 'amigos só conseguem pedir quando você está online', segm('tela_pedidos', [['perguntar', 'Perguntar'], ['aprovar', 'Aprovar sempre'], ['negar', 'Negar sempre']]))}
       </div>
-      <div class="cartao entra"><div class="kick">Discord e automações</div>
+      <div class="cartao entra" data-cat="social"><div class="kick">Discord e automações</div>
         ${linha('Webhook', '<span id="aj-wh">resumo no canal a cada entrega</span>', '<div class="aj-par"><input type="text" data-txt="webhook_url" placeholder="https://discord.com/api/webhooks/…" style="width:190px"><button class="btn peq" id="aj-wh-bt">Testar</button></div>')}
         ${linha('Avisar ao entregar', '', '<div class="aj-par"><button class="btn peq" id="aj-resumo" title="Manda o resumo de hoje agora">Enviar resumo</button><div class="toggle" data-tog="discord_ao_concluir"></div></div>')}
         ${linha('Status no perfil', '<span id="aj-drpc">“Jogando Vertex · Pintando no Substance”</span>', tog('discord_presence'))}
         ${linha('No status, mostrar', '', '<div class="aj-par"><button class="btn peq aj-chip" data-tog="discord_mostrar_projeto">Projeto</button><button class="btn peq aj-chip" data-tog="discord_procrastinacao">Procrastinação</button></div>')}
       </div>
-      <div class="cartao entra"><div class="kick">DMs do Discord</div>
+      <div class="cartao entra" data-cat="social"><div class="kick">DMs do Discord</div>
         ${linha('Mostrar DMs do Discord enquanto trabalho', 'só quando o timer está contando · só DM de pessoa (servidor e grupo não) · só leitura', tog('dm_ativo'))}
         ${linha('Onde aparece', 'clique no quadrado da telinha onde a notificação vai aparecer',
     `<div class="dm-mapa-caixa"><div class="dm-mapa" id="aj-dm-pos">${POS_DM.filter(([v]) => v !== 'auto').map(([v, t]) => `<button type="button" class="dm-slot ${v}" data-v="${v}" title="${t}"></button>`).join('')}<i class="dm-barra"></i></div>
@@ -67,7 +67,7 @@
         <div class="aj-bts"><button class="btn peq" id="aj-dm-teste">Testar</button></div>
         <p class="mudo peq-txt">Lê as notificações que o próprio Discord mostra no Windows (sem token, sem login). As notificações do Discord precisam estar ativadas no Windows.</p>
       </div>
-      <div class="cartao entra"><div class="kick">Voz do <span data-nome-ia>Vertex</span></div>
+      <div class="cartao entra" data-cat="voz"><div class="kick">Voz do <span data-nome-ia>Vertex</span></div>
         ${linha('Nome do assistente', 'é assim que ele se apresenta e aparece na conversa', '<div class="aj-par"><input type="text" id="aj-nome-ia" maxlength="16" style="width:150px" spellcheck="false"><button class="btn peq" id="aj-nome-ia-ok">Salvar</button></div>')}
         ${linha('Falar comigo', '', '<div class="toggle" id="aj-voz-on"></div>')}
         ${linha('Voz', '', '<div class="aj-par"><select id="aj-voz-id" style="width:170px"></select><button class="btn peq" id="aj-voz-busca">Procurar</button><button class="btn peq" id="aj-voz-teste" title="Testar voz">▶</button></div>')}
@@ -77,7 +77,7 @@
         ${linha('IA na conversa', '', '<div class="toggle" id="aj-ia-on"></div>')}
         <div class="aj-bts"><button class="btn peq" id="aj-conversar">Conversar</button><button class="btn peq" id="aj-calar">Calar</button><span class="aj-status" id="aj-voz-st"></span></div>
       </div>
-      <div class="cartao entra"><div class="kick">Add-on do Blender</div>
+      <div class="cartao entra" data-cat="sistema"><div class="kick">Add-on do Blender</div>
         <p class="mudo peq-txt">Avisa o app quando o render termina ou você exporta, e mostra o nome do projeto no Discord.</p>
         <div class="aj-bts"><button class="btn primario" id="aj-addon">⚡ Instalar no Blender</button><button class="btn peq" id="aj-addon-rm">Remover</button>
           <button class="btn peq" id="aj-leia">LEIA-ME</button></div>
@@ -85,7 +85,7 @@
         <div class="kick mt">Atualização</div>
         <div class="aj-status" id="aj-att-st"></div>
       </div>
-      <div class="cartao entra"><div class="kick">Aparência</div>
+      <div class="cartao entra" data-cat="aparencia"><div class="kick">Aparência</div>
         ${linha('Cor de destaque', 'muda o laranja do app inteiro', `<div class="cores" id="aj-cores">${CORES.map((c) => `<button style="--c:${c}" data-c="${c}"></button>`).join('')}<label class="cor-livre" id="aj-cor-livre" title="Qualquer cor"><input type="color"></label></div>`)}
         ${linha('Tema', 'noite (escuro) ou dia (claro) · também no botão do topo', `<div class="segm" id="aj-modo"><button data-m="noite">☾ Noite</button><button data-m="dia">☀ Dia</button></div>`)}
         ${linha('Cor do fundo', 'o cinza do app inteiro · cada tema guarda a sua', `<div class="cores" id="aj-fundos"></div>`)}
@@ -93,7 +93,7 @@
         ${linha('Força da imagem', 'quanto a imagem aparece', '<input type="range" min="10" max="100" id="aj-inten">')}
         ${linha('Opacidade da janela', 'menos = janela translúcida', '<input type="range" min="60" max="100" id="aj-opac">')}
       </div>
-      <div class="cartao entra"><div class="kick">Registro <span class="dir"><a href="#" id="aj-abrir">abrir pasta dos dados</a></span></div>
+      <div class="cartao entra" data-cat="sistema"><div class="kick">Registro <span class="dir"><a href="#" id="aj-abrir">abrir pasta dos dados</a></span></div>
         <div class="log" id="aj-log"></div></div>
     </div>`;
 
@@ -106,9 +106,9 @@
     ['aparencia', 'Aparência', 'cores, tema e fundo', 'paleta'],
     ['sistema', 'Sistema', 'add-on, versão e registro', 'servidor'],
   ];
-  const CAT_DO_CARTAO = ['trabalho', 'trabalho', 'avisos', 'social', 'social', 'social', 'voz', 'sistema', 'aparencia', 'sistema'];
+  // cada cartao diz a sua categoria (data-cat no proprio cartao); pela posicao desalinhava quando entrava um cartao novo
   const grade = R.$('.aj-grade', pg);
-  [...grade.children].forEach((c, i) => { c.dataset.cat = CAT_DO_CARTAO[i] || 'sistema'; });
+  [...grade.children].forEach((c) => { if (!c.dataset.cat) c.dataset.cat = 'sistema'; });
   const corpo = document.createElement('div');
   corpo.className = 'aj-corpo entra';
   corpo.innerHTML = `<nav class="aj-nav">${CATS.map(([id, t, d, ic]) => `<button type="button" data-cat="${id}">

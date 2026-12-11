@@ -129,7 +129,7 @@
   let drag = null;
   const pegar = (e) => {
     if (e.button !== 0 || e.target.closest('.ov-menu, .btn, #banner')) return;
-    drag = { x: e.screenX, y: e.screenY, moveu: false };
+    drag = { x: e.screenX, y: e.screenY, ox: e.clientX, oy: e.clientY, moveu: false };   // ox/oy: onde clicou dentro dela
   };
   for (const el of [pilula, caixa, $('#dc-pilula'), $('#dc-mini')]) el.addEventListener('mousedown', pegar);
   function soltar() {
@@ -141,7 +141,7 @@
     if (!(e.buttons & 1)) { soltar(); return; }          // o botao ja foi solto fora (o mouseup se perdeu): para de arrastar
     const dx = e.screenX - drag.x, dy = e.screenY - drag.y;
     if (!drag.moveu && Math.abs(dx) + Math.abs(dy) < 4) return;
-    if (!drag.moveu) { acao('arrastarInicio'); clearTimeout(tHover); clearTimeout(tDcFechar); }
+    if (!drag.moveu) { acao('arrastarInicio', drag.ox, drag.oy); clearTimeout(tHover); clearTimeout(tDcFechar); }
     drag.moveu = true; document.body.classList.add('arrastando'); caixa.classList.add('arrastando'); pilula.classList.add('arrastando');
     drag.x = e.screenX; drag.y = e.screenY;
     acao('overlayMover', dx, dy);
