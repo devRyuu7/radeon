@@ -113,14 +113,44 @@
     return ['focos', 'rank'];
   };
   let meus = lerWidgets(), ultimosDados = null, comp = null, compEm = 0;
+  // tamanho de cada widget: p (1 coluna), m (2 colunas), g (linha inteira); o conteudo cresce junto
+  let tams = (() => { try { return JSON.parse(localStorage.getItem('foco-wg-tam')) || {}; } catch (_) { return {}; } })();
+  const tamDe = (id) => (['p', 'm', 'g'].includes(tams[id]) ? tams[id] : 'p');
+  const isoDia = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
   const salvarWidgets = () => { localStorage.setItem('foco-widgets', JSON.stringify(meus)); pintarWidgets(true); };
   const grade = R.$('#wg-grade');
 
-  function corpoWidget(id, d) {
+  // widget de elo maior: as ultimas entregas/metas com o RR que cada uma deu (e as punicoes)
+  function partidasHtml(lista, n) {
+    const itens = lista.slice(0, n).map((x) => {
+      const quando = [R.fmtData(String(x.quando).slice(0, 10)), ...(x.motivos || [])].join(' · ');
+      return `<div class="wg-partida ${x.delta < 0 ? 'perdeu' : ''} ${x.tipo}"><span class="d">${x.delta > 0 ? '+' : ''}${x.delta}</span>
+        <div><b>${R.esc(x.titulo)}</b><small>${R.esc(quando)}</small></div><em>${x.rr} RR</em></div>`;
+    }).join('');
+    return `<div class="wg-partidas">${itens || '<div class="apagado">Entregue uma comissão pra começar a ganhar RR.</div>'}</div>`;
+  }
+
+  function corpoWidget(id, d, t = 'p') {
     if (id === 'focos') {
-      const vals = Object.values(d.focoDias || {});
+      const semanas = { p: 5, m: 26, g: 53 }[t];
+      const desde = new Date(); desde.setDate(desde.getDate() - semanas * 7);
+      const dias = Object.fromEntries(Object.entries(d.focoDias || {}).filter(([k]) => k >= isoDia(desde)));
+      const vals = Object.values(dias);
       const total = vals.reduce((a, b) => a + b, 0);
-      return `${R.heatmap(d.focoDias || {}, 5)}<div class="wg-rodape"><span>${R.fmtHm(total)} em 5 semanas</span><span>${vals.length} dia${vals.length === 1 ? '' : 's'} com foco</span></div>`;
+      const quando = { p: 'no último mês', m: 'em 6 meses', g: 'no último ano' }[t];
+      return `${R.heatmap(dias, semanas)}<div class="wg-rodape"><span>${R.fmtHm(total)} ${quando}</span><span>${vals.length} dia${vals.length === 1 ? '' : 's'} com foco</span></div>`;
+    }
+    if (id === 'horas' && t !== 'p') {        // maior: 30 ou 60 dias, tirados do foco por dia
+      const n = t === 'm' ? 30 : 60;
+      const lista = Array.from({ length: n }, (_, i) => { const dt = new Date(); dt.setDate(dt.getDate() - (n - 1 - i)); return { k: isoDia(dt), dt, total: (d.focoDias || {})[isoDia(dt)] || 0 }; });
+      const max = Math.max(3600, ...lista.map((x) => x.total));
+      const comFoco = lista.filter((x) => x.total > 0);
+      const media = comFoco.reduce((a, x) => a + x.total, 0) / Math.max(1, comFoco.length);
+      const melhor = lista.reduce((a, x) => (x.total > a.total ? x : a), lista[0]);
+      const rotulo = (x, i) => (x.dt.getDate() === 1 || i === 0 || i === n - 1 || (n <= 30 && i % 5 === 0) ? x.dt.getDate() : '');
+      return `<div class="wg-barras longo">${lista.map((x, i) => `<div class="${i === n - 1 ? 'hoje' : ''}" title="${R.fmtData(x.k)} · ${R.fmtHm(x.total)}">
+        <i style="height:${Math.max(2, (x.total / max) * 100)}%"></i><span>${rotulo(x, i)}</span></div>`).join('')}</div>
+        <div class="wg-rodape"><span>média ${R.fmtHm(media)} · ${comFoco.length}/${n} dias</span><span>melhor: ${R.fmtData(melhor.k)} · ${R.fmtHm(melhor.total)}</span></div>`;
     }
     if (id === 'horas') {
       const max = Math.max(3600, ...d.dias.map((x) => Math.max(x.total, x.meta)));
@@ -144,7 +174,8 @@
       return `<div class="wg-elo" style="--ec:${e.cor};--el:${e.clara}">${R.emblema(e, 72)}
         <div><b>${R.esc(R.nomeElo(e))}</b><small>${e.div ? `${e.rrDiv} / 100 RR` : `${e.rrDiv.toLocaleString('pt-BR')} RR acima do topo`}${pos ? ` · #${pos} no geral` : ''}</small>
         <div class="cp-barra"><i style="width:${pct}%"></i></div>
-        <small>${e.prox ? `faltam ${e.prox} RR pra ${R.esc(R.nomeElo(R.eloDe(comp.rr + e.prox)))}` : 'topo: agora é disputar o #1'}</small></div></div>`;
+        <small>${e.prox ? `faltam ${e.prox} RR pra ${R.esc(R.nomeElo(R.eloDe(comp.rr + e.prox)))}` : 'topo: agora é disputar o #1'}</small></div></div>
+        ${t === 'p' ? '' : partidasHtml(comp.partidas || [], t === 'm' ? 5 : 10)}`;
     }
     if (id === 'fila') {
       const fila = d.fila.filter((c) => !c.atual).slice(0, 4);
@@ -170,14 +201,24 @@
     }
     const html = meus.map((id) => {
       const w = WIDGETS.find((x) => x.id === id);
-      return `<div class="cartao wg" data-id="${id}"><div class="kick wg-pega" title="Segure e arraste pra mudar de lugar"><span class="wg-alca" aria-hidden="true">⠿</span>${R.esc(w.nome)} <span class="wg-tipo">${w.tipo}</span>
-        <button class="wg-x" title="Tirar este widget">✕</button></div><div class="wg-corpo">${corpoWidget(id, d)}</div></div>`;
+      return `<div class="cartao wg t-${tamDe(id)}" data-id="${id}"><div class="kick wg-pega" title="Segure e arraste pra mudar de lugar"><span class="wg-alca" aria-hidden="true">⠿</span>${R.esc(w.nome)} <span class="wg-tipo">${w.tipo}</span>
+        <span class="wg-tam" title="Tamanho do widget">${['p', 'm', 'g'].map((x) => `<button data-t="${x}" class="${tamDe(id) === x ? 'on' : ''}">${x.toUpperCase()}</button>`).join('')}</span>
+        <button class="wg-x" title="Tirar este widget">✕</button></div><div class="wg-corpo">${corpoWidget(id, d, tamDe(id))}</div></div>`;
     }).join('');
     if (!forcar && grade.dataset.h === html) return;
     grade.dataset.h = html;
     grade.innerHTML = html;
     R.$$('.wg-x', grade).forEach((b) => {
       b.onclick = () => { meus = meus.filter((id) => id !== b.closest('.wg').dataset.id); R.som('clique'); salvarWidgets(); };
+    });
+    R.$$('.wg-tam button', grade).forEach((b) => {
+      b.onclick = () => {
+        const id = b.closest('.wg').dataset.id;
+        if (tamDe(id) === b.dataset.t) return;
+        R.som('clique'); tams = { ...tams, [id]: b.dataset.t };
+        localStorage.setItem('foco-wg-tam', JSON.stringify(tams));
+        flip(() => pintarWidgets(true));
+      };
     });
     R.$$('.prox', grade).forEach((el) => { el.onclick = () => { R.som('clique'); R.acao('trabalharEm', el.dataset.id).catch(R.erro); }; });
   }

@@ -322,7 +322,21 @@ function ligarMotor() {
   });
   motor.on('suspeita', (s) => {
     enviar('suspeita', s);
-    notificar('Foco travado 🛡', s.texto, 'aviso', { sempre: true, seg: 14, tag: 'suspeita' });
+    // punicao: programa de terceiro (automacao) aberto tira RR e uma patente; no maximo uma a cada 2 h
+    let punido = false;
+    if (String(s.motivo || '').startsWith('prog:')) {          // so programa aberto (o do mouse parado pode ser engano)
+      const d = motor.store.data;
+      d.punicoes = Array.isArray(d.punicoes) ? d.punicoes : [];
+      const ult = d.punicoes[d.punicoes.length - 1];
+      if (!ult || !(Date.now() - (ult.em || 0) < 2 * 3600 * 1000)) {
+        d.punicoes.push({ quando: core.nowIso(), em: Date.now(), motivo: String(s.texto || 'automação').slice(0, 120) });
+        motor.store.dirty = true; motor.salvar();
+        punido = true;
+        try { conferirElo(); } catch (_) { /* o aviso de elo e so enfeite */ }
+      }
+    }
+    notificar(punido ? `Punido: −${competitivo.RR_PUNICAO} RR 🛡` : 'Foco travado 🛡',
+      punido ? `${s.texto} · você caiu uma patente no competitivo.` : s.texto, 'aviso', { sempre: true, seg: 14, tag: 'suspeita' });
   });
   motor.on('suspeitaFim', () => enviar('suspeita', null));
   motor.on('voltou', (p) => comp.aoVoltar(p.onde, p.seg, p.app));

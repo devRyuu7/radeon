@@ -141,3 +141,16 @@ test('ocio, metas e apps liberados ficam fixos: config.json e Ajustes nao trocam
   assert.deepStrictEqual([cfg.ocio_seg, cfg.horas_max_dia, cfg.apps_liberados], [50, 8, core.CFG_FIXA.apps_liberados]);
   assert.ok(!cfg.apps_liberados.includes('youtube'));
 });
+
+test('punicao por programa de terceiro tira uma patente (125 RR) e nunca deixa o RR negativo', () => {
+  const cp = require('../src/main/competitivo');
+  const com = (d, i) => ({ status: 'feito', concluido: `2026-11-${String(d).padStart(2, '0')}T10:00:00`, horas_est: 20, valor: 900, moeda: 'BRL', cliente: `C${i}` });
+  const store = { comissoes: Array.from({ length: 25 }, (_, i) => com(1 + i, i)), data: { dias: {}, punicoes: [] } };
+  const antes = cp.calcular(store);
+  store.data.punicoes.push({ quando: '2026-11-30T10:00:00', motivo: 'AutoHotkey aberto' });
+  const depois = cp.calcular(store);
+  assert.strictEqual(depois.partidas[0].tipo, 'punicao');
+  assert.strictEqual(depois.rr, Math.max(0, antes.rr - cp.RR_PUNICAO));
+  assert.ok(antes.rr >= cp.RR_PUNICAO, `precisa de RR pra testar: ${antes.rr}`);
+  assert.ok(Math.floor(depois.rr / cp.RR_DIV) < Math.floor(antes.rr / cp.RR_DIV), `caiu de patente: ${antes.rr} -> ${depois.rr}`);
+});

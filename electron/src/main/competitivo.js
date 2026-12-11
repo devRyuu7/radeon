@@ -14,6 +14,7 @@
 'use strict';
 
 const RR_DIV = 100;
+const RR_PUNICAO = RR_DIV + 25;      // programa de terceiro (autoclicker, macro...): cai uma patente e mais 25 RR
 const ELOS = [
   // nome, cor principal, cor clara (emblema)
   { id: 'ferro', nome: 'Ferro', cor: '#7d8591', clara: '#c3c9d1' },
@@ -101,6 +102,10 @@ function calcular(store) {
     const alvo = rec.meta > 0 ? rec.meta : 2 * 3600;
     if ((rec.total || 0) >= alvo && rec.total > 0) eventos.push({ quando: `${k}T23:59:00`, tipo: 'meta', dia: k });
   }
+  // punicoes da seguranca do foco (gravadas pelo app quando pega automacao aberta)
+  for (const p of (store.data && store.data.punicoes) || []) {
+    if (p && p.quando) eventos.push({ quando: String(p.quando), tipo: 'punicao', motivo: String(p.motivo || 'automação') });
+  }
   eventos.sort((a, b) => a.quando.localeCompare(b.quando));
 
   let rr = 0, seq = 0, ultimoDiaMeta = null;
@@ -118,6 +123,13 @@ function calcular(store) {
       titulo = 'Meta do dia batida';
       motivos = seq > 1 ? [`${seq} dias seguidos`] : [];
     }
+    if (ev.tipo === 'punicao') {          // punicao nao tem multiplicador: perde a patente em qualquer elo
+      const delta = -Math.min(rr, RR_PUNICAO);
+      rr += delta;
+      partidas.push({ quando: ev.quando, tipo: 'punicao', titulo: 'Punição: programa de terceiro', delta, rr, elo: nomeElo(eloDe(rr)),
+        motivos: [ev.motivo] });
+      continue;
+    }
     const mult = cru >= 0 ? MULT_GANHO[e.indice] : MULT_PERDA[e.indice];
     let delta = Math.round(cru * mult);
     if (rr + delta < 0) delta = -rr;          // nao fica negativo
@@ -128,4 +140,4 @@ function calcular(store) {
   return { rr, elo: eloDe(rr), nome: nomeElo(eloDe(rr)), partidas: partidas.slice(0, 30), total_partidas: partidas.length };
 }
 
-module.exports = { ELOS, RR_DIV, RR_TOPO, MULT_GANHO, MULT_PERDA, eloDe, nomeElo, rrDaComissao, calcular };
+module.exports = { ELOS, RR_DIV, RR_TOPO, RR_PUNICAO, MULT_GANHO, MULT_PERDA, eloDe, nomeElo, rrDaComissao, calcular };

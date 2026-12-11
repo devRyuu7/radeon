@@ -238,8 +238,8 @@ class Motor extends EventEmitter {
         sem_prazo: m.sem_prazo.map((c) => c.id) },
       historico: core.resumoHistorico(this.store, this.cfg.taxas_brl),
       dias: ult, streak: this.streak, cfg: this.cfg, logs: this.logs.slice(-60),
-      // foco por dia das ultimas 5 semanas (widget "focos do ultimo mes" no Foco)
-      focoDias: (() => { const o = {}; for (let i = 0; i < 35; i++) { const k = core.dayKey(core.addDays(core.today(), -i)); if (dias[k] && dias[k].total) o[k] = dias[k].total; } return o; })(),
+      // foco por dia do ultimo ano (widget de focos: 1 mes, 6 meses ou o ano, conforme o tamanho)
+      focoDias: (() => { const o = {}; for (let i = 0; i < 371; i++) { const k = core.dayKey(core.addDays(core.today(), -i)); if (dias[k] && dias[k].total) o[k] = dias[k].total; } return o; })(),
       focoMes: Object.entries(dias).filter(([k]) => k.startsWith(core.dayKey(core.today()).slice(0, 7))).reduce((s, [, r]) => s + (r.total || 0), 0),
     };
   }
