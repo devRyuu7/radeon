@@ -46,7 +46,8 @@ R.$$ = (sel, raiz = document) => [...raiz.querySelectorAll(sel)];
 R.prazoChip = (c) => {
   const t = c.prazoTxt || '';
   const cls = /ATRASADO/.test(t) ? 'acc' : /HOJE|amanhã/.test(t) ? 'laranja' : '';
-  return `<span class="chip ${cls}">${R.esc(t.replace(/^prazo /, ''))}</span>`;
+  const txt = t.replace(/^prazo /, '');
+  return `<span class="chip ${cls}" title="${R.esc(txt)}">${R.esc(txt)}</span>`;
 };
 
 /** Numero que "corre" ate o valor novo. */

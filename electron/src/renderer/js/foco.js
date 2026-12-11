@@ -100,7 +100,8 @@
   // ---- widgets: a pessoa escolhe o que aparece embaixo do timer (guardado neste PC)
   const WIDGETS = [
     { id: 'focos', nome: 'Focos do último mês', desc: 'os quadradinhos de foco do perfil, das últimas 5 semanas', tipo: 'Perfil' },
-    { id: 'horas', nome: 'Horas por dia', desc: 'quanto você focou em cada um dos últimos 14 dias', tipo: 'Analítico' },
+    { id: 'horas', nome: 'Horas por dia', desc: 'quanto você focou em cada dia (gráfico, barras, quadrados, pontos ou números)', tipo: 'Analítico' },
+    { id: 'hoje', nome: 'Foco de hoje', desc: 'hora a hora: foco subindo, tempo perdido descendo', tipo: 'Analítico' },
     { id: 'ganhos', nome: 'Ganhos e ritmo', desc: 'quanto já recebeu, R$/hora e quantas entregou no tempo estimado', tipo: 'Analítico' },
     { id: 'rank', nome: 'Meu elo', desc: 'seu elo no rank competitivo, RR e quanto falta pra subir', tipo: 'Ranking' },
     { id: 'fila', nome: 'Próximos da fila', desc: 'as próximas comissões; clique pra trabalhar nelas', tipo: 'Comissões' },
@@ -139,6 +140,29 @@
       const total = vals.reduce((a, b) => a + b, 0);
       const quando = { p: 'no último mês', m: 'em 6 meses', g: 'no último ano' }[t];
       return `${R.heatmap(dias, semanas)}<div class="wg-rodape"><span>${R.fmtHm(total)} ${quando}</span><span>${vals.length} dia${vals.length === 1 ? '' : 's'} com foco</span></div>`;
+    }
+    if (id === 'horas' || id === 'hoje') {     // grafico analitico com troca de jeito (grafico, barras, quadrados, pontos, numeros)
+      const chave = `wg-${id}`;
+      let serie, o, rodape;
+      if (id === 'hoje') {
+        const hh = (R.estado && R.estado.hojeHoras) || { f: Array(24).fill(0), p: Array(24).fill(0) };
+        const agora = new Date().getHours(), n = { p: 8, m: 12, g: 24 }[t];
+        serie = Array.from({ length: Math.min(n, agora + 1) }, (_, i) => { const h = agora - Math.min(n, agora + 1) + 1 + i; return { rot: `${h}h`, f: hh.f[h] || 0, p: hh.p[h] || 0, agora: h === agora }; });
+        o = { max: 3600, cada: t === 'g' ? 2 : 1, unidade: 'hora' };
+        const sf = hh.f.reduce((a, b) => a + b, 0), sp = hh.p.reduce((a, b) => a + b, 0);
+        rodape = `<span>foco ${R.fmtHm(sf)} · perdido ${R.fmtHm(sp)}</span><span>${sf + sp ? `${Math.round((sf / (sf + sp)) * 100)}% de rendimento` : 'ainda sem foco hoje'}</span>`;
+      } else {
+        const n = { p: 14, m: 30, g: 60 }[t];
+        const proc = Object.fromEntries((d.dias || []).map((x) => [x.dia, x.procrastinacao || 0]));
+        const lista = Array.from({ length: n }, (_, i) => { const dt = new Date(); dt.setDate(dt.getDate() - (n - 1 - i)); const k = isoDia(dt); return { k, dt, f: (d.focoDias || {})[k] || 0, p: proc[k] || 0 }; });
+        serie = lista.map((x, i) => ({ rot: String(x.dt.getDate()), f: x.f, p: x.p, agora: i === n - 1, dica: `${R.fmtData(x.k)} · foco ${R.fmtHm(x.f)}${x.p ? ` · perdido ${R.fmtHm(x.p)}` : ''}` }));
+        o = { max: Math.max(3600, ...lista.map((x) => x.f)), cada: n <= 14 ? 1 : n <= 30 ? 3 : 5, unidade: 'dia' };
+        const com = lista.filter((x) => x.f > 0);
+        const media = com.reduce((a, x) => a + x.f, 0) / Math.max(1, com.length);
+        const melhor = lista.reduce((a, x) => (x.f > a.f ? x : a), lista[0]);
+        rodape = `<span>média ${R.fmtHm(media)} · ${com.length}/${n} dias</span><span>${melhor.f ? `melhor: ${R.fmtData(melhor.k)} · ${R.fmtHm(melhor.f)}` : ''}</span>`;
+      }
+      return `${R.gaBotoes(chave)}<div class="wg-ga" data-ga-wg="${id}">${R.gaDesenhar(serie, R.gaModo(chave), o)}</div><div class="wg-rodape">${rodape}</div>`;
     }
     if (id === 'horas' && t !== 'p') {        // maior: 30 ou 60 dias, tirados do foco por dia
       const n = t === 'm' ? 30 : 60;
@@ -187,7 +211,8 @@
     return '';
   }
 
-  const NOMES_TAM = { focos: { m: 'Focos dos últimos 6 meses', g: 'Focos do último ano' }, horas: { m: 'Horas por dia · 30 dias', g: 'Horas por dia · 60 dias' },
+  ['wg-horas', 'wg-hoje'].forEach((k) => R.gaAoTrocar(k, () => pintarWidgets(true)));
+  const NOMES_TAM = { hoje: { p: 'Foco de hoje · 8 horas', m: 'Foco de hoje · 12 horas', g: 'Foco de hoje · o dia todo' }, focos: { m: 'Focos dos últimos 6 meses', g: 'Focos do último ano' }, horas: { p: 'Horas por dia · 14 dias', m: 'Horas por dia · 30 dias', g: 'Horas por dia · 60 dias' },
     rank: { m: 'Meu elo · últimas entregas', g: 'Meu elo · histórico de RR' } };
   const nomeDe = (w, t) => (NOMES_TAM[w.id] && NOMES_TAM[w.id][t]) || w.nome;
 

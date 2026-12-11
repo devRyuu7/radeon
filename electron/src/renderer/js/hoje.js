@@ -15,7 +15,7 @@
       <div class="cartao hud tile"><small>Ganho por hora</small><b id="h-hora">—</b><span>no mês, pelo foco contado</span></div>
     </div>
     <div class="cartao mt entra"><div class="kick">Últimos 14 dias <span class="dir">listrado = procrastinação · tracejado = meta</span></div>
-      <div class="grafico" id="h-graf"></div></div>
+      ${R.gaBotoes('analitico')}<div class="grafico" id="h-graf"></div></div>
     <div class="grade hoje-baixo mt entra">
       <div class="cartao"><div class="kick">Ritmo por prazo <span class="dir">horas/dia para entregar tudo em dia</span></div><div id="h-prazos"></div></div>
       <div class="cartao"><div class="kick">Onde foi o tempo hoje</div><div class="fases" id="h-fases"></div><div class="legenda" id="h-leg"></div></div>
@@ -54,7 +54,14 @@
       R.$('#h-hora').textContent = focoMes >= 600 ? `${R.fmtMoney(brl / (focoMes / 3600))}/h` : '—';
       const max = Math.max(3600, ...d.dias.map((x) => Math.max(x.total, x.meta)));
       const g = R.$('#h-graf');
-      g.innerHTML = d.dias.map((x, i) => {
+      // mesmo jeito escolhido no Analitico (grafico, quadrados, pontos, numeros); "barras" e o grafico classico com a meta
+      const modo = R.gaModo('analitico');
+      g.classList.toggle('ga-no-lugar', modo !== 'barras');
+      if (modo !== 'barras') {
+        g.innerHTML = R.gaDesenhar(d.dias.map((x, i) => ({ rot: SEM[x.semana], f: x.total, p: x.procrastinacao || 0, agora: i === d.dias.length - 1,
+          dica: `${R.fmtData(x.dia)} · ${R.fmtHm(x.total)}${x.meta ? ` / meta ${R.fmtHm(x.meta)}` : ''}${x.procrastinacao ? ` · perdido ${R.fmtHm(x.procrastinacao)}` : ''}` })),
+        modo, { max, cada: 1, unidade: 'dia' });
+      } else g.innerHTML = d.dias.map((x, i) => {
         const cls = !x.trabalha && !x.total ? 'folga' : x.meta > 0 && x.total >= x.meta ? 'ok' : x.total > 0 ? 'parcial' : '';
         const h = (x.total / max) * 100;
         const proc = x.total ? Math.min(100, (x.procrastinacao / Math.max(x.total, 1)) * 100) : 0;
@@ -77,4 +84,5 @@
       }).join('') : '<div class="apagado" style="padding:14px 0">Nenhuma comissão com prazo na fila.</div>';
     },
   };
+  R.gaAoTrocar('analitico', () => { if (R.dados) R.paginas.hoje.dados(R.dados); });
 })();

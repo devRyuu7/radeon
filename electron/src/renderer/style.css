@@ -1771,3 +1771,41 @@ body.wg-movendo, body.wg-movendo * { cursor: grabbing !important; user-select: n
 .wg-tam button { width: 26px; height: 22px; font-size: 10px; color: var(--txt, #fff); opacity: .6; }
 .wg-tam button:hover { opacity: 1; background: color-mix(in srgb, var(--acc) 12%, transparent); }
 .wg-tam button.on { opacity: 1; background: var(--acc); color: #fff; }
+
+/* lista: o prazo cabe na coluna (antes "ATRASADO 2 DIAS" passava por cima do botao de play) */
+.item { grid-template-columns: 22px 40px minmax(0, 1fr) 120px 110px 132px auto; }
+.item .col { min-width: 0; }
+.item .col .chip { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle;
+  font-size: 10px; letter-spacing: .6px; padding: 3px 7px; }
+
+/* ---------------- grafico analitico (5 jeitos) */
+.ga-modos { display: flex; gap: 4px; flex-wrap: wrap; margin: 2px 0 8px; }
+.ga-modos button { padding: 4px 10px; border-radius: 4px; cursor: pointer; border: 1px solid var(--linha); background: var(--sup); color: var(--mudo);
+  font: 700 9.5px var(--f-tit); letter-spacing: .8px; text-transform: uppercase; transition: color .15s, border-color .15s, background .15s; }
+.ga-modos button:hover { color: var(--txt); border-color: color-mix(in srgb, var(--acc) 50%, transparent); }
+.ga-modos button.on { background: var(--acc); border-color: var(--acc); color: #fff; box-shadow: 0 0 10px color-mix(in srgb, var(--acc) 45%, transparent); }
+.ga-svg { display: block; width: 100%; height: auto; max-height: 170px; overflow: visible; }
+.ga-svg .ga-meio { stroke: var(--linha); stroke-dasharray: 2 3; }
+.ga-svg .ga-f { fill: var(--acc); } .ga-svg .ga-f.agora { fill: var(--acc-claro); filter: drop-shadow(0 0 4px var(--acc)); }
+.ga-svg .ga-p { fill: #ff4d5e; opacity: .85; }
+.ga-svg .ga-af { fill: color-mix(in srgb, var(--acc) 22%, transparent); } .ga-svg .ga-ap { fill: rgba(255, 77, 94, .18); }
+.ga-svg .ga-lf { fill: none; stroke: var(--acc); stroke-width: 1.6; stroke-linejoin: round; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--acc) 60%, transparent)); }
+.ga-svg .ga-lp { fill: none; stroke: #ff4d5e; stroke-width: 1.2; stroke-dasharray: 3 2; }
+.ga-svg .ga-qf { fill: var(--acc); } .ga-svg .ga-qf.agora { fill: var(--acc-claro); } .ga-svg .ga-qp { fill: #ff4d5e; } .ga-svg .ga-q0 { fill: var(--card2); }
+.ga-svg .ga-alvo { fill: transparent; }
+.ga-svg .ga-rot { fill: var(--apagado); font: 700 6.5px var(--f-tit); text-anchor: middle; } .ga-svg .ga-rot.agora { fill: var(--acc-claro); }
+.ga-num { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
+.ga-num > div { padding: 8px 10px; border-radius: 4px; background: var(--sup); border-left: 2px solid var(--acc); }
+.ga-num > .grande { grid-column: 1 / -1; }
+.ga-num small { display: block; font: 700 8.5px var(--f-tit); letter-spacing: 1.2px; color: var(--mudo); }
+.ga-num b { font: 800 15px var(--f-tit); font-variant-numeric: tabular-nums; }
+.ga-num .grande b { font-size: 26px; }
+.ga-num .bom b { color: var(--verde); } .ga-num .meh b { color: var(--laranja); } .ga-num .ruim { border-left-color: #ff4d5e; } .ga-num .ruim b { color: #ff6b6f; }
+.av-ga { padding-top: 4px; border-bottom: 1px solid var(--borda); padding-bottom: 6px; }
+.av-periodo { display: inline-flex; gap: 2px; padding: 2px; border-radius: 5px; background: var(--sup); }
+.av-periodo button { border: 0; background: none; color: var(--mudo); cursor: pointer; padding: 3px 9px; border-radius: 4px; font: 700 9px var(--f-tit); letter-spacing: 1.2px; text-transform: uppercase; }
+.av-periodo button.on { background: var(--card2); color: var(--txt); }
+.wg-ga { margin-top: 2px; }
+
+.grafico.ga-no-lugar { display: block; height: auto; padding-top: 4px; }
+.grafico.ga-no-lugar .ga-svg { max-height: 220px; }

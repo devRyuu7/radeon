@@ -16,8 +16,10 @@
         <div><small>Procrastinação</small><b id="av-proc" class="av-ruim">0s</b><em id="av-proc-sub">—</em></div>
         <div><small>Aproveitamento</small><b id="av-efic">—</b><em>foco ÷ (foco + procrastinação)</em></div>
       </div>
-      <div class="av-graf-cab"><span>Última hora, minuto a minuto</span><span class="av-leg"><i class="f"></i>foco <i class="p"></i>procrastinação</span></div>
-      <div class="av-graf" id="av-graf"></div><p class="av-vazio-txt">o gráfico enche conforme você trabalha com o Vertex aberto</p>
+      <div class="av-graf-cab"><span class="av-periodo" id="av-periodo"><button data-p="hora">Última hora</button><button data-p="hoje">Hoje, hora a hora</button></span>
+        <span class="av-leg"><i class="f"></i>foco <i class="p"></i>procrastinação</span></div>
+      ${R.gaBotoes('analitico')}
+      <div class="av-ga" id="av-graf"></div><p class="av-vazio-txt">o gráfico enche conforme você trabalha com o Vertex aberto</p>
     </div>
     <div class="grade an-dupla mt entra">
       <div class="cartao"><div class="kick">Seu rendimento <span class="dir">últimos 7 dias</span></div>
@@ -100,19 +102,37 @@
     const efEl = R.$('#av-efic');
     efEl.textContent = ef == null ? '—' : `${ef}%`;
     efEl.className = ef == null ? '' : ef >= 85 ? 'av-bom' : ef >= 60 ? 'av-medio' : 'av-ruim';
-    // grafico: 60 colunas (foco em cima, procrastinacao listrada por cima)
-    R.$('#av').classList.toggle('av-vazio', !minutos.some((x) => x.foco || x.proc));
-    const graf = R.$('#av-graf');
-    if (graf.children.length !== 60) graf.innerHTML = '<div class="av-col"><i class="f"></i><i class="p"></i></div>'.repeat(60);
-    const cols = graf.children;
-    for (let i = 0; i < 60; i++) {
-      const x = minutos[minutos.length - 60 + i];
-      const f = x ? Math.min(60, x.foco) : 0, p = x ? Math.min(60, x.proc) : 0;
-      cols[i].firstElementChild.style.height = `${(f / 60) * 100}%`;
-      cols[i].lastElementChild.style.height = `${(p / 60) * 100}%`;
-      cols[i].classList.toggle('agora', i === 59);
-      cols[i].title = x ? `${new Date(x.m * 60000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · foco ${R.fmtDur(x.foco)}${x.proc ? ` · procrastinação ${R.fmtDur(x.proc)}` : ''}` : '';
+    ultimoE = e;
+    pintarGrafico();
+  }
+  // grafico: ultima hora (minuto a minuto) ou hoje (hora a hora), no jeito escolhido (grafico, barras, quadrados, pontos, numeros)
+  let periodo = localStorage.getItem('av-periodo') || 'hora', ultimoE = null;
+  function pintarPeriodo() { R.$$('#av-periodo button').forEach((b) => b.classList.toggle('on', b.dataset.p === periodo)); }
+  R.$$('#av-periodo button').forEach((b) => { b.onclick = () => { periodo = b.dataset.p; localStorage.setItem('av-periodo', periodo); pintarPeriodo(); pintarGrafico(); }; });
+  pintarPeriodo();
+  R.gaAoTrocar('analitico', () => pintarGrafico());
+  function pintarGrafico() {
+    const hora = (d) => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    let serie, o;
+    if (periodo === 'hoje') {
+      const hh = (ultimoE && ultimoE.hojeHoras) || { f: Array(24).fill(0), p: Array(24).fill(0) };
+      const agora = new Date().getHours();
+      const ini = Math.min(agora, Math.max(0, hh.f.findIndex((v, i) => v > 0 || hh.p[i] > 0)));
+      serie = [];
+      for (let h = Math.min(ini < 0 ? agora : ini, Math.max(0, agora - 11)); h <= agora; h++) {
+        serie.push({ rot: `${h}h`, f: hh.f[h] || 0, p: hh.p[h] || 0, agora: h === agora });
+      }
+      o = { max: 3600, cada: 1, unidade: 'hora' };
+    } else {
+      const agoraM = Math.floor(Date.now() / 60000);
+      serie = Array.from({ length: 60 }, (_, i) => {
+        const m = agoraM - 59 + i, x = minutos.find((y) => y.m === m);
+        return { rot: hora(new Date(m * 60000)), f: x ? Math.min(60, x.foco) : 0, p: x ? Math.min(60, x.proc) : 0, agora: i === 59 };
+      });
+      o = { max: 60, cada: 10, unidade: 'min' };
     }
+    R.$('#av').classList.toggle('av-vazio', !serie.some((x) => x.f || x.p));
+    R.$('#av-graf').innerHTML = R.gaDesenhar(serie, R.gaModo('analitico'), o);
   }
   // conta mesmo com a aba fechada (o grafico da ultima hora nao zera quando volta)
   window.radeon.on('estado', (e) => { try { pintarAoVivo(e); } catch (_) { /* ok */ } });
