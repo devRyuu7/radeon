@@ -69,7 +69,7 @@ async function traduzirLista(textos, tl, aoAndar) {
     }
     lote.forEach((k, j) => { out[k] = devolver(linhas[j] || '', prot[k].toks); });
     if (aoAndar) aoAndar(i, textos.length);
-    await espera(1200);
+    await espera(4000);
   }
   return out;
 }
