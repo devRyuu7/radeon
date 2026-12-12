@@ -165,3 +165,17 @@ test('guarda o foco por hora do dia (grafico analitico do overlay ja abre com o 
   assert.ok(hh && hh.f.length === 24 && hh.p.length === 24);
   assert.ok(Math.abs(hh.f.reduce((a, b) => a + b, 0) - 60) <= 1, `foco por hora: ${hh.f.reduce((a, b) => a + b, 0)}`);
 });
+
+test('sem ocio (dono): parado continua contando, autoclicker continua travando', () => {
+  const { m, f } = novo();
+  const a = m.adicionarRapido('Ana dragao 850 sexta 12h');
+  m.semOcio = true;
+  f.titulo = 'dragao.blend - Blender 4.5'; f.exe = BL; f.ocio = 5000;
+  for (let t = 0; t <= 60; t++) m.tick(1000 + t);
+  assert.strictEqual(m.estado().estado, 'ativo');
+  assert.strictEqual(Math.round(m.store.get(a.id).segundos), 60);
+  m.fontes.seguranca = () => ({ motivo: 'auto', texto: 'autoclicker' });
+  for (let t = 61; t <= 70; t++) m.tick(1000 + t);
+  assert.strictEqual(m.estado().estado, 'ocioso');
+  assert.strictEqual(Math.round(m.store.get(a.id).segundos), 60);
+});

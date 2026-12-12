@@ -319,7 +319,7 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
     adminBanir: (usuario, horas, motivo) => guard(api().req('POST', '/api/v1/admin/banir', { body: { usuario, horas: Number(horas) || 0, motivo: String(motivo || '') } })),
     adminDesbanir: (usuario) => guard(api().req('POST', '/api/v1/admin/desbanir', { body: { usuario } })),
     adminRenomear: (usuario, novo) => guard(api().req('POST', '/api/v1/admin/renomear', { body: { usuario, novo } })),
-    adminOcio: (usuario, segundos) => guard(api().req('POST', '/api/v1/admin/ocio', { body: { usuario, segundos: segundos ? Number(segundos) : null } })),
+    adminOcio: (usuario, segundos) => guard(api().req('POST', '/api/v1/admin/ocio', { body: { usuario, segundos: segundos === 'sem' ? 'sem' : segundos ? Number(segundos) : null } })),
     adminComunidade: (fechar, motivo, horas) => guard(api().req('POST', '/api/v1/admin/comunidade', { body: { fechar: !!fechar, motivo: String(motivo || ''), horas: Number(horas) || 0 } })),
     amigos: () => carregarAmigos(false),
     adicionarAmigo: async (u) => { const r = await guard(api().adicionarAmigo(String(u).replace(/^@/, '').trim())); await carregarAmigos(); return r; },

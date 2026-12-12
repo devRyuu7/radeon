@@ -101,6 +101,7 @@ class Motor extends EventEmitter {
     let idle = this.fontes.ocio();
     const sus = this.fontes.seguranca ? this.fontes.seguranca(agora, idle) : null;
     if (sus) idle = Math.max(idle, 1e6);            // automacao/autoclicker: o tempo nao conta
+    else if (this.semOcio) idle = 0;                 // ocio desligado pelo admin (so o dono): parado continua contando
     if ((sus && sus.motivo) !== (this.suspeita && this.suspeita.motivo)) {
       if (sus) { this.log(`🛡 Foco travado: ${sus.texto}`); this.emit('suspeita', sus); }
       else if (this.suspeita) this.emit('suspeitaFim', this.suspeita);

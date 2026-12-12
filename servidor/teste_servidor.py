@@ -621,6 +621,12 @@ class Servidor(unittest.TestCase):
         self.assertEqual(self.req("POST", "/api/v1/admin/ocio", {"usuario": "leo_3d", "segundos": 300}, token=admin)[0], 200)
         self.assertEqual(self.req("GET", "/api/v1/eu", token=alvo)[1]["ocio_seg"], 300)
         self.assertEqual(self.req("POST", "/api/v1/admin/ocio", {"usuario": rs.ADMIN_USUARIO, "segundos": 90}, token=admin)[0], 200)
+        # sem ocio: so pra conta do dono
+        self.assertEqual(self.req("POST", "/api/v1/admin/ocio", {"usuario": "leo_3d", "segundos": "sem"}, token=admin)[0], 400)
+        self.assertEqual(self.req("POST", "/api/v1/admin/ocio", {"usuario": rs.ADMIN_USUARIO, "segundos": "sem"}, token=admin)[0], 200)
+        self.assertEqual(self.req("GET", "/api/v1/eu", token=admin)[1]["ocio_seg"], -1)
+        self.req("POST", "/api/v1/admin/ocio", {"usuario": rs.ADMIN_USUARIO, "segundos": None}, token=admin)
+        self.assertIsNone(self.req("GET", "/api/v1/eu", token=admin)[1]["ocio_seg"])
         self.req("POST", "/api/v1/admin/ocio", {"usuario": "leo_3d", "segundos": None}, token=admin)
         self.assertIsNone(self.req("GET", "/api/v1/eu", token=alvo)[1]["ocio_seg"])
         # trocar nome: livre, ocupado, invalido; o login passa a ser o nome novo

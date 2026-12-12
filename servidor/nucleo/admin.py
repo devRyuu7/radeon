@@ -63,6 +63,8 @@ class AdminMixin:
             return None
         return {"ate": ate, "motivo": r["ban_motivo"] or ""}
 
+    OCIO_DESLIGADO = -1
+
     def ocio_de(self, uid):
         r = self._admin_usuario(uid)
         return int(r["ocio_seg"]) if r and r["ocio_seg"] else None
@@ -108,8 +110,13 @@ class AdminMixin:
     def admin_ocio(self, u, ip, body):
         alvo = self._alvo_admin(u, ip, body, pode_admin=True)
         seg = body.get("segundos")
-        seg = None if seg in (None, "", 0, "0") else int(seg)
-        if seg is not None and not 15 <= seg <= 3600:
+        if seg in ("sem", -1, "-1"):                    # sem ocio: o foco nunca pausa por estar parado (so o dono)
+            if str(alvo["usuario"]).strip().lower() != ADMIN_USUARIO:
+                raise ApiErro(400, "Tirar o ócio só vale pra conta do dono.")
+            seg = self.OCIO_DESLIGADO
+        else:
+            seg = None if seg in (None, "", 0, "0") else int(seg)
+        if seg is not None and seg != self.OCIO_DESLIGADO and not 15 <= seg <= 3600:
             raise ApiErro(400, "Tempo de ócio: de 15 segundos a 60 minutos (ou vazio pro padrão).")
         self._admin_usuario_set(alvo["id"], ocio_seg=seg)
         self.esquecer_sessoes(alvo["id"])

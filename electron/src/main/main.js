@@ -758,6 +758,8 @@ app.whenReady().then(() => {
   loops.push(setInterval(() => conferirAtualizacao(false), Math.max(5, Math.min(10, Number(ATT.verificar_a_cada_min) || 10)) * 60000));
   // o admin pode escolher o tempo de ocio de cada pessoa (vem no /eu); sem isso vale o fixo do sistema
   const aplicarOcio = (p) => {
+    const sem = !!p && Number(p.ocio_seg) === -1;      // o admin tirou o ocio do dono: parado continua contando
+    if (motor.semOcio !== sem) { motor.semOcio = sem; motor.log(sem ? 'tempo de ócio: desligado' : 'tempo de ócio: ligado'); }
     const s = p && Number(p.ocio_seg) >= 15 ? Number(p.ocio_seg) : core.CFG_FIXA.ocio_seg;
     if (motor.cfg.ocio_seg !== s) { motor.cfg.ocio_seg = s; motor.log(`tempo de ócio: ${s}s`); }
   };

@@ -50,6 +50,9 @@
             <div class="segm ad-segm" id="ad-ocio-atalho"><button data-v="30">30s</button><button data-v="120">2min</button><button data-v="300">5min</button></div></div></div>
         <div class="aj-bts mt"><button class="btn peq primario" id="ad-ocio-ok">Salvar</button></div>
         <div class="aj-status" id="ad-ocio-st"></div>
+        <div class="campo mt"><label>Ócio do dono <span class="mudo">(só a sua conta)</span></label>
+          <div class="aj-bts"><button class="btn peq ad-perigo" id="ad-ocio-tira">Tirar o ócio</button><button class="btn peq" id="ad-ocio-poe">Colocar de volta</button></div></div>
+        <div class="aj-status" id="ad-ocio-dono-st"></div>
       </div>
       <div class="cartao entra ad-cartao ad-fita">
         <div class="ad-tag">!!</div>
@@ -131,6 +134,15 @@
     try { const r = await R.acao('adminOcio', u, s || null); status('#ad-ocio-st', r.ocio_seg ? `Ócio de @${r.usuario}: ${r.ocio_seg}s.` : `@${r.usuario} voltou pro padrão.`, 'verde'); }
     catch (e) { status('#ad-ocio-st', e.message, 'laranja'); }
   });
+  // ocio do dono: tirando, o foco nunca pausa por estar parado (o anti-autoclicker continua valendo)
+  const ocioDono = (bt, valor, txt) => rodar(bt, async () => {
+    const eu = (R.conta && R.conta.usuario) || '';
+    if (!eu) return status('#ad-ocio-dono-st', 'Entra na conta do dono primeiro.', 'laranja');
+    try { await R.acao('adminOcio', eu, valor); status('#ad-ocio-dono-st', txt, 'verde'); }
+    catch (e) { status('#ad-ocio-dono-st', e.message, 'laranja'); }
+  });
+  R.$('#ad-ocio-tira').onclick = () => ocioDono(R.$('#ad-ocio-tira'), 'sem', 'Ócio tirado: o seu foco não pausa mais por ficar parado. Vale em até 10 min (ou ao abrir o app).');
+  R.$('#ad-ocio-poe').onclick = () => ocioDono(R.$('#ad-ocio-poe'), null, 'Ócio de volta no padrão. Vale em até 10 min (ou ao abrir o app).');
   R.$('#ad-com-fecha').onclick = () => rodar(R.$('#ad-com-fecha'), async () => {
     const m = R.$('#ad-com-m').value.trim(), h = Number(segmV('#ad-com-h') || 0);
     if (!m) return status('#ad-com-st', 'Escreve o motivo: é o que a galera vai ver.', 'laranja');
