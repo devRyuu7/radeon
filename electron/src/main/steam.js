@@ -80,15 +80,48 @@ function blenderNaSteam() {
   let dirs = [];
   try { dirs = fs.readdirSync(path.join(steam, 'userdata')).filter((d) => /^\d+$/.test(d) && d !== '0'); } catch (_) { /* sem userdata */ }
   for (const d of dirs) {
-    const cfg = ler(path.join(steam, 'userdata', d, 'config', 'localconfig.vdf'));
+    const arq = path.join(steam, 'userdata', d, 'config', 'localconfig.vdf');
+    const cfg = ler(arq);
     const app = em(cfg, 'userlocalconfigstore', 'software', 'valve', 'steam', 'apps', BLENDER_APPID);
     if (!app || typeof app !== 'object') continue;
     const minutos = Math.max(0, parseInt(app.playtime, 10) || 0);
     const n = nomes[d] || { nome: `conta ${d}`, recente: false };
-    contas.push({ id: d, nome: n.nome, minutos, recente: n.recente });
+    let gravado = 0;
+    try { gravado = fs.statSync(arq).mtimeMs; } catch (_) { /* sem data */ }
+    contas.push({ id: d, nome: n.nome, minutos, recente: n.recente, gravado });
   }
   contas.sort((a, b) => (b.recente - a.recente) || (b.minutos - a.minutos));
   return { temSteam: true, instalado, contas };
 }
 
-module.exports = { parseVdf, blenderNaSteam, BLENDER_APPID };
+/**
+ * Quando o Blender aberto pela Steam comecou (ms), ou null se nao esta aberto.
+ * A Steam so grava as horas no localconfig.vdf quando o Blender fecha: enquanto ele esta aberto o Vertex soma o tempo
+ * que passou desde a ultima gravacao, pro ranking andar ao vivo (quando a Steam grava, o arquivo ja inclui esse tempo).
+ */
+function blenderSteamAbertoDesde() {
+  let out = '';
+  try {
+    out = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command',
+      "Get-Process blender -ErrorAction SilentlyContinue | ForEach-Object { try { $_.Path + '|' + $_.StartTime.ToUniversalTime().ToString('o') } catch {} }"],
+    { encoding: 'utf-8', windowsHide: true, timeout: 15000 });
+  } catch (_) { return null; }
+  let desde = null;
+  for (const linha of out.split(/\r?\n/)) {
+    const [exe, ini] = linha.split('|');
+    if (!exe || !/[\\/]steamapps[\\/]common[\\/]/i.test(exe)) continue;
+    const ms = Date.parse(ini);
+    if (Number.isFinite(ms) && (desde === null || ms < desde)) desde = ms;
+  }
+  return desde;
+}
+
+/** Minutos de Blender da conta agora: o que a Steam gravou + o tempo do Blender aberto desde essa gravacao. */
+function minutosAoVivo(conta, abertoDesde, agora = Date.now()) {
+  if (!conta) return 0;
+  if (!abertoDesde) return conta.minutos;
+  const desde = Math.max(abertoDesde, conta.gravado || 0);
+  return conta.minutos + Math.max(0, Math.floor((agora - desde) / 60000));
+}
+
+module.exports = { parseVdf, blenderNaSteam, blenderSteamAbertoDesde, minutosAoVivo, BLENDER_APPID };

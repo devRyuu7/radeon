@@ -461,16 +461,27 @@ async function steamTirar() {
   if (tinha && social && social.conta.logado) await social.conta.api().atualizar({ blender_steam_min: null }).catch(() => {});
   return steamInfo();
 }
-/** Rele a Steam e manda os minutos pro perfil quando mudarem (ou sempre, com forcar). */
+/**
+ * Rele a Steam (+ o Blender aberto agora) e manda os minutos pro perfil/ranking quando mudarem (ou sempre, com forcar).
+ * `enviado` guarda o que o servidor ja tem: se o envio falhar (sem internet, servidor dormindo), tenta de novo na proxima.
+ */
+let steamEnviando = false;
 async function steamEnviar(forcar = false) {
   const sb = motor.cfg.steam_blender;
-  if (!sb) return;
+  if (!sb || steamEnviando) return;
   const c = steam.blenderNaSteam().contas.find((x) => x.id === sb.conta);
-  const mudou = c && c.minutos !== sb.minutos;
-  if (c) { sb.minutos = c.minutos; sb.nome = c.nome; sb.lido = core.nowIso(); }
-  if (mudou) motor.salvarCfg();
-  if (!(mudou || forcar) || !social || !social.conta.logado) return;
-  await social.conta.api().atualizar(sb.mostrar ? { blender_steam_min: sb.minutos, steam_conta: String(sb.conta) } : { blender_steam_min: null });
+  if (c) {
+    const min = steam.minutosAoVivo(c, steam.blenderSteamAbertoDesde());
+    if (min !== sb.minutos || c.nome !== sb.nome) { sb.minutos = min; sb.nome = c.nome; sb.lido = core.nowIso(); motor.salvarCfg(); }
+  }
+  const valor = sb.mostrar ? sb.minutos : null;
+  if (!forcar && sb.enviado === valor) return;
+  if (!social || !social.conta.logado) return;
+  steamEnviando = true;
+  try {
+    await social.conta.api().atualizar(sb.mostrar ? { blender_steam_min: sb.minutos, steam_conta: String(sb.conta) } : { blender_steam_min: null });
+    if (motor.cfg.steam_blender === sb) { sb.enviado = valor; motor.salvarCfg(); }
+  } finally { steamEnviando = false; }
 }
 
 // ---------------- primeira vez: plugin RADEON no Blender (as "dependencias")
@@ -740,7 +751,7 @@ app.whenReady().then(() => {
   setTimeout(conferirAddon, 2500);
   setTimeout(() => steamEnviar().catch(() => {}), 15000);
   setTimeout(conferirElo, 4000);
-  setInterval(() => steamEnviar().catch(() => {}), 30 * 60 * 1000);
+  setInterval(() => steamEnviar().catch(() => {}), 5 * 60 * 1000);     // ranking da Steam acompanha (Blender aberto conta ao vivo)
   // toda vez que abre, ja confere e baixa sozinho; se o servidor estiver acordando (Render), tenta de novo
   const tentarAtt = async (n = 0) => { if ((await conferirAtualizacao(false)) === null && n < 4) setTimeout(() => tentarAtt(n + 1), 20000); };
   setTimeout(() => tentarAtt(), 1500);
