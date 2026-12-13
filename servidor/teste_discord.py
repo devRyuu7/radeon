@@ -7,6 +7,7 @@ Precisa de Pillow e PyNaCl (pip install -r servidor/requirements.txt); sem eles 
 """
 import io
 import json
+import time
 import os
 import shutil
 import sys
@@ -267,7 +268,7 @@ class Interacoes(unittest.TestCase):
 
     def post(self, corpo, assinar=True, sig=None):
         dados = json.dumps(corpo).encode()
-        ts = "1765200000"
+        ts = str(int(time.time()))
         h = {"Content-Type": "application/json", "X-Signature-Timestamp": ts}
         if assinar:
             h["X-Signature-Ed25519"] = sig or self.sk.sign(ts.encode() + dados).signature.hex()

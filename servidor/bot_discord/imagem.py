@@ -446,6 +446,8 @@ def _avatar(tela, cx, cy, r, item):
             from PIL import Image, ImageDraw, ImageOps
             im = Image.open(io.BytesIO(foto))
             im.seek(0)
+            if im.size[0] * im.size[1] > 2048 * 2048:      # GIF "1x1" que vira 9000x9000: nao desenha
+                raise ValueError("foto grande demais")
             lado = tela.k(2 * r)
             im = ImageOps.fit(im.convert("RGBA"), (lado, lado), Image.LANCZOS)
             m = Image.new("L", (lado, lado), 0)

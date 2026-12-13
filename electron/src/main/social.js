@@ -5,6 +5,14 @@ const core = require('./core');
 const { Api, Conta, descreverAtividade } = require('./conta');
 
 /** Abre a pagina /humano do servidor (Cloudflare Turnstile) e devolve o token quando a pessoa passa. */
+// foto/capa vindas da tela: so bytes de imagem e ate o tamanho que o servidor aceita (nada de buffer gigante na memoria)
+function imagemOk(dados, tipo, mb) {
+  if (!(dados instanceof Uint8Array || Array.isArray(dados))) throw new Error('Imagem inválida.');
+  if (dados.length > mb * 1024 * 1024) throw new Error(`Imagem grande demais (máximo ${mb} MB).`);
+  if (!/^image\/(png|gif|jpeg|webp)$/.test(String(tipo || ''))) throw new Error('Imagem inválida.');
+  return Buffer.from(dados);
+}
+
 function provarQueEGente(servidor) {
   const { BrowserWindow } = require('electron');
   return new Promise((ok, falhou) => {
@@ -310,6 +318,8 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
       new URL(url);
       // senha e login nunca em texto puro: so https (ou o servidor rodando no proprio PC, pra testes)
       if (!/^https:\/\//i.test(url) && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(url)) throw new Error('Use um endereço https://');
+      // outro servidor: a sessao do antigo nao vai junto (o token nao vaza pra um servidor que alguem colou)
+      if (url !== conta.servidor && conta.token) conta.saiu();
       conta.servidor = url; conta.servidorEscolhido = true; conta.salvar(); mudou();
       return conta.servidor;
     },
@@ -339,11 +349,11 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
       return motor.cfg;
     },
     atualizarPerfil: (campos) => guard(api().atualizar(campos)),
-    enviarFoto: (dados, tipo) => guard(api().enviarFoto(Buffer.from(dados), tipo)),
+    enviarFoto: (dados, tipo) => guard(api().enviarFoto(imagemOk(dados, tipo, 1), tipo)),
     removerFoto: () => guard(api().removerFoto()),
-    enviarCapa: (dados, tipo) => guard(api().enviarCapa(Buffer.from(dados), tipo)),
+    enviarCapa: (dados, tipo) => guard(api().enviarCapa(imagemOk(dados, tipo, 2), tipo)),
     removerCapa: () => guard(api().removerCapa()),
-    definirEmail: (email) => guard(api().definirEmail(email)),
+    definirEmail: (email, senha) => guard(api().definirEmail(String(email || ''), String(senha || ''))),
     reenviarEmail: () => guard(api().reenviarEmail()),
     verificarEmail: (codigo) => guard(api().verificarEmail(codigo)),
     seguranca: (on, senha) => guard(api().seguranca(on, senha)),

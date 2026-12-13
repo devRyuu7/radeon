@@ -24,7 +24,7 @@ class AutenticacaoMixin:
         c = self.sessoes.get(h)
         if c and t - c[2] < self.SESSAO_CACHE_S:
             return c[0], c[1]
-        row = self._q("SELECT t.id tid, t.tipo, t.usado t_usado, u.* FROM tokens t JOIN usuarios u "
+        row = self._q(f"SELECT t.id tid, t.tipo, t.usado t_usado, {self.COLS_U} FROM tokens t JOIN usuarios u "
                       "ON u.id=t.usuario_id WHERE t.hash=?", (h,), um=True)
         if not row:
             self.sessoes.pop(h, None)
@@ -49,6 +49,8 @@ class AutenticacaoMixin:
     FALHAS_CONTA = 20            # senhas erradas na mesma conta (qualquer IP) em 15 min: trava o chute distribuido
 
     def _checar_limite(self, ip, conta=None):
+        # conta travada por chute: quem ja entrou nessa conta a partir deste IP continua podendo tentar
+        # (senao qualquer um trava o login de outra pessoa so errando a senha dela 20 vezes)
         t = time.time()
         if len(self.falhas) > 20000:          # IPs inventados nao enchem a memoria pra sempre
             for k in [k for k, v in self.falhas.items() if not v or t - v[-1] >= 900]:
@@ -67,12 +69,14 @@ class AutenticacaoMixin:
                 self.falhas[k] = lc
             else:
                 self.falhas.pop(k, None)
-            if len(lc) >= self.FALHAS_CONTA:
+            bons = self.__dict__.setdefault("_ips_bons", {}).get(conta.lower(), ())
+            if len(lc) >= self.FALHAS_CONTA and ip not in bons:
                 raise ApiErro(429, "Muitas tentativas erradas nessa conta. Espere uns minutos e tente de novo.")
 
     def registrar(self, body, ip="?"):
         usuario = str(body.get("usuario") or "").strip()
         senha = str(body.get("senha") or "")
+        self._checar_limite(ip)          # antes de qualquer resposta que diga se o nome/e-mail ja existe
         if not RE_USUARIO.fullmatch(usuario):
             raise ApiErro(400, "Usuário: 3 a 20 letras, números, _ ou . (sem espaço).")
         if usuario.lower() == ADMIN_USUARIO and os.environ.get("RADEON_ADMIN_CADASTRO") != "1":
@@ -122,6 +126,13 @@ class AutenticacaoMixin:
             if u is not None:
                 self.falhas.setdefault("conta:" + usuario.lower(), []).append(time.time())
             raise ApiErro(401, "Usuário ou senha errados.")
+        if not self._limite(f"login_ok:{u['id']}", 30, 600):     # login certo tambem custa (senha forte + token novo)
+            raise ApiErro(429, "Muitos logins seguidos nessa conta. Espere uns minutos.")
+        bons = self.__dict__.setdefault("_ips_bons", {})
+        if len(bons) > 20000:
+            bons.clear()
+        lst = [x for x in bons.get(usuario.lower(), ()) if x != ip][-4:]
+        bons[usuario.lower()] = lst + [ip]
         ban = self.ban_de(u["id"])
         if ban:
             quando = "pra sempre" if ban["ate"] == self.BAN_SEMPRE else "até " + time.strftime("%d/%m %H:%M", time.localtime(ban["ate"]))
@@ -144,7 +155,7 @@ class AutenticacaoMixin:
         if not hmac.compare_digest(hash_senha(str(body.get("atual") or ""), u["sal"]), u["senha_hash"]):
             raise ApiErro(401, "Senha atual errada.")
         nova = str(body.get("nova") or "")
-        if len(nova) < 6:
+        if len(nova) < 6 or len(nova) > 200:
             raise ApiErro(400, "A senha nova precisa ter pelo menos 6 caracteres.")
         sal = secrets.token_bytes(16)
         self._q("UPDATE usuarios SET senha_hash=?, sal=? WHERE id=?", (hash_senha(nova, sal), sal, u["id"]))

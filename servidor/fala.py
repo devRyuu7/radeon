@@ -66,7 +66,7 @@ def pcm_para_wav(pcm, taxa=TAXA):
             struct.pack("<IHHIIHH", 16, 1, 1, taxa, taxa * 2, 2, 16) + b"data" + struct.pack("<I", len(pcm)) + pcm)
 
 
-def fish_http(texto, voz_id, chave, modelo, timeout=40):
+def fish_http(texto, voz_id, chave, modelo, timeout=15):
     body = {"text": texto, "format": "pcm", "sample_rate": TAXA, "latency": "normal", "normalize": True,
             "reference_id": voz_id}
     for tent in range(3):
@@ -105,6 +105,8 @@ class Fala:
         self.cache = collections.OrderedDict()      # hash -> wav
         self.bytes = 0
         self.uso = {}                               # usuario_id -> [tempos]
+        self.uso_total = collections.deque()        # todas as falas pagas (teto do servidor inteiro por dia)
+        self.teto_dia = int(os.environ.get("FISH_TETO_DIA") or 1500)
 
     @property
     def ligada(self):
@@ -112,6 +114,13 @@ class Fala:
 
     def _contar(self, uid):
         agora = time.time()
+        while self.uso_total and agora - self.uso_total[0] >= 86400:
+            self.uso_total.popleft()
+        if len(self.uso_total) >= self.teto_dia:     # muitas contas juntas nao estouram a conta do Fish
+            raise ErroFala(429, "A voz realista bateu o limite de hoje do servidor. Amanhã ela volta (até lá, voz do Windows).")
+        if len(self.uso) > 5000:
+            for k in [k for k, v in self.uso.items() if not v or agora - v[-1] >= 86400]:
+                del self.uso[k]
         lst = [t for t in self.uso.get(uid, []) if agora - t < 86400]
         if len(lst) >= POR_DIA:
             raise ErroFala(429, "Você usou a voz demais hoje. Amanhã ela volta (até lá, voz do Windows).")
@@ -119,6 +128,7 @@ class Fala:
             raise ErroFala(429, "Muitas falas nesta hora. Daqui a pouco a voz volta.")
         lst.append(agora)
         self.uso[uid] = lst
+        self.uso_total.append(agora)
 
     def gerar(self, uid, texto, voz_id):
         texto = " ".join(str(texto or "").split())

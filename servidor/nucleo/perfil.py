@@ -117,6 +117,7 @@ class PerfilMixin:
         u = self._usuario_por_nome(usuario)
         if not u:
             raise ApiErro(404, "Usuário não encontrado.")
+        u = self._q("SELECT * FROM usuarios WHERE id=?", (u["id"],), um=True)
         if u["foto"] is not None:
             return bytes(u["foto"]), u["foto_tipo"]
         if u["roblox_id"]:

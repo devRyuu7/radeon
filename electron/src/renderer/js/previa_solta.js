@@ -46,8 +46,8 @@
       olhos.textContent = '';
       for (const u of quem.slice(0, 6)) {
         const s = document.createElement('span'); s.className = 'ps-olho'; s.title = `@${u} está vendo`;
-        const b = document.createElement('b'); b.textContent = String(u)[0].toUpperCase(); s.appendChild(b);
-        if (fotos[u] && /^data:image\//.test(fotos[u])) { const im = document.createElement('img'); im.src = fotos[u]; im.alt = ''; s.appendChild(im); }
+        const b = document.createElement('b'); b.textContent = (String(u || '?')[0] || '?').toUpperCase(); s.appendChild(b);
+        if (typeof fotos[u] === 'string' && /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(fotos[u])) { const im = document.createElement('img'); im.src = fotos[u]; im.alt = ''; s.appendChild(im); }
         olhos.appendChild(s);
       }
       if (quem.length > 6) { const s = document.createElement('span'); s.className = 'ps-olho mais'; s.textContent = `+${quem.length - 6}`; olhos.appendChild(s); }

@@ -19,6 +19,7 @@ import datetime as dt
 import gzip
 import hashlib
 import json
+import re
 import os
 import sys
 import threading
@@ -130,6 +131,8 @@ def importar(servico, dados):
             cols = d.get("cols") or []
             if not cols:
                 continue
+            if not all(isinstance(c, str) and re.fullmatch(r"[a-z_][a-z0-9_]{0,40}", c) for c in cols):
+                raise ErroReserva(f"coluna estranha na cópia ({t}): recusei")
             sql = f"INSERT OR REPLACE INTO {t}({', '.join(cols)}) VALUES({', '.join('?' * len(cols))})"
             for i, linha in enumerate(d.get("linhas") or []):
                 servico.db.execute(sql, tuple(_de_json(v) for v in linha))
@@ -148,6 +151,7 @@ class Guardiao:
         self.servico, self.reserva, self.log = servico, reserva, log
         self.intervalo = max(0.25, float(horas)) * 3600
         self._assinatura = None
+        self._maior = 0             # mais contas que ja vimos: uma copia que "perdeu" metade nao sobrescreve a boa
         self.ultimo = None          # (quando, erro)
 
     def banco_vazio(self):
@@ -164,7 +168,16 @@ class Guardiao:
         self.log(f"Reserva: banco estava vazio; restaurei {n} linha(s) da cópia de {quando}.")
         return True
 
+    def _contas(self):
+        return self.servico._q("SELECT COUNT(*) n FROM usuarios", um=True)["n"]
+
     def copiar(self, forcar=False):
+        n = self._contas()
+        if not forcar and self._maior >= 10 and n < self._maior * 0.5:
+            self.log(f"Reserva: NÃO enviei a cópia: o banco tem {n} conta(s), já teve {self._maior}. "
+                     "Algo apagou dados; a última cópia boa ficou guardada.")
+            return False
+        self._maior = max(self._maior, n)
         dados, assin = exportar(self.servico)
         if not forcar and assin == self._assinatura:
             return False
@@ -176,11 +189,18 @@ class Guardiao:
         return True
 
     def iniciar(self):
+        # restaura ANTES de o servidor abrir a porta: ninguem cria conta num banco vazio que depois e
+        # sobrescrito pela copia (a conta nova podia herdar o id - e o login - de alguem do backup)
+        try:
+            self.restaurar_se_vazio()
+        except Exception as e:  # noqa: BLE001 - reserva nunca derruba o servidor
+            self.log(f"Reserva: não consegui restaurar: {e}")
+        try:
+            self._maior = self._contas()
+        except Exception:  # noqa: BLE001
+            pass
+
         def rodar():
-            try:
-                self.restaurar_se_vazio()
-            except Exception as e:  # noqa: BLE001 - reserva nunca derruba o servidor
-                self.log(f"Reserva: não consegui restaurar: {e}")
             time.sleep(120)
             while True:
                 try:

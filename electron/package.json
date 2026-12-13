@@ -25,6 +25,11 @@
     "appId": "com.radeon.app",
     "productName": "RADEON 2",
     "asar": false,
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false
+    },
     "directories": {
       "output": "dist"
     },

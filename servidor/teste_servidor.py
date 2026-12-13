@@ -798,7 +798,8 @@ class ServidorNaTurso(Servidor):
         st, p = self.req("GET", "/api/v1/usuarios/capa_3d")
         self.assertIsNone(p["capa"])
         self.assertEqual(self.req("PUT", "/api/v1/eu/capa", raw=b"JFIF....", token=tok, ctype="image/jpeg")[0], 415)
-        gif = b"GIF89a" + (2).to_bytes(2, "little") + (1).to_bytes(2, "little") + bytes(20)
+        gif = (b"GIF89a\x02\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff,\x00\x00\x00\x00\x02\x00\x01\x00"
+               b"\x00\x02\x02\x04\n\x00;")      # GIF de verdade (2x1): o servidor confere o tamanho real
         st, p = self.req("PUT", "/api/v1/eu/capa", raw=gif, token=tok, ctype="image/gif")
         self.assertEqual(st, 200, p)
         self.assertTrue(p["capa"].startswith("/api/v1/usuarios/capa_3d/capa?v=1"))
@@ -911,9 +912,61 @@ class ServidorNaTurso(Servidor):
                                                                          "senha": "novasenha"}, token=tok)[0], 200)
             st, d = self.req("POST", "/api/v1/sessoes", {"usuario": "mail_3d", "senha": "novasenha"})
             self.assertIn("token", d)
+            tok = d["token"]
             self.serv.falhas.clear()
+            # esqueci nao conta qual e o e-mail (nem mascarado)
+            self.serv.envios.clear()
+            st, d = self.req("POST", "/api/v1/senha/esqueci", {"login": "mail_3d"})
+            self.assertEqual(st, 200)
+            self.assertNotIn("email", d)
+            # trocar um e-mail ja confirmado pede a senha (token roubado nao troca o e-mail da conta)
+            self.serv.envios.clear()
+            self.assertEqual(self.req("PUT", "/api/v1/eu/email", {"email": "outro3d@exemplo.com"}, token=tok)[0], 401)
+            self.assertEqual(self.req("PUT", "/api/v1/eu/email", {"email": "outro3d@exemplo.com", "senha": "x"},
+                                      token=tok)[0], 401)
+            self.assertEqual(self.req("PUT", "/api/v1/eu/email", {"email": "outro3d@exemplo.com", "senha": "novasenha"},
+                                      token=tok)[0], 200)
+            codigo_outro = enviados[-1][2]
+            self.assertEqual(enviados[-1][0], "outro3d@exemplo.com")
+            # o codigo vale so pro e-mail que recebeu: trocou de novo, o codigo velho nao confirma o novo
+            self.serv.envios.clear()
+            self.assertEqual(self.req("PUT", "/api/v1/eu/email", {"email": "terceiro3d@exemplo.com"}, token=tok)[0], 200)
+            st, d = self.req("POST", "/api/v1/eu/email/verificar", {"codigo": codigo_outro}, token=tok)
+            self.assertEqual(st, 400, d)
+            self.assertEqual(self.req("POST", "/api/v1/eu/email/verificar", {"codigo": enviados[-1][2]}, token=tok)[0], 200)
         finally:
             self.serv.correio = antes
+
+    def test_25_sessoes_ranking_e_reserva(self):
+        # no maximo 20 sessoes por conta (as mais velhas caem)
+        self.conta("muitas_3d")
+        toks = [self.req("POST", "/api/v1/sessoes", {"usuario": "muitas_3d", "senha": "segredo1"})[1]["token"]
+                for _ in range(22)]
+        self.serv.falhas.clear()
+        self.assertEqual(self.req("GET", "/api/v1/eu", token=toks[-1])[0], 200)
+        self.assertEqual(self.req("GET", "/api/v1/eu", token=toks[0])[0], 401)
+        # ranking guardado por 30 s, mas quem salva stats ve a posicao nova na hora
+        tok = self.conta("rank_cache_3d")
+        mes = rs.mes_atual() if hasattr(rs, "mes_atual") else __import__("datetime").date.today().strftime("%Y-%m")
+        self.req("GET", "/api/v1/ranking?por=foco")
+        st, d = self.req("PUT", "/api/v1/eu/stats", {"meses": {mes: {"foco_seg": 60, "entregas": 1}}}, token=tok)
+        self.assertEqual(st, 200, d)
+        itens = self.req("GET", "/api/v1/ranking?por=foco")[1]["itens"]
+        self.assertIn("rank_cache_3d", [i["usuario"] for i in itens])
+        # GIF que diz 1x1 no cabecalho mas tem um quadro de 5000x5000: recusado
+        bomba = (b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff,\x00\x00\x00\x00"
+                 + (5000).to_bytes(2, "little") * 2 + b"\x00\x02\x02\x04\n\x00;")
+        self.assertEqual(self.req("PUT", "/api/v1/eu/foto", raw=bomba, token=tok, ctype="image/gif")[0], 400)
+        # reserva: copia que encolheu de repente (banco vazio por engano) nao sobrescreve a boa
+        import reserva
+        g = reserva.Guardiao.__new__(reserva.Guardiao)
+        g._maior = 100
+        g._contas = lambda: 3
+        enviou = []
+        g.reserva = type("R", (), {"enviar": lambda _s, *a, **k: enviou.append(1)})()
+        g.log = lambda m: None
+        self.assertFalse(g.copiar())
+        self.assertEqual(enviou, [])
 
     def test_13_atualizacao_pelo_servidor(self):
         import io, zipfile

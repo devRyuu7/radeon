@@ -33,7 +33,7 @@
     card.innerHTML = `${DECO}<div class="pp-ic">${p.tipo === 'voz' || p.tipo === 'rank' ? COROA : ic}</div><button class="pp-x" title="Fechar">✕</button>
       <div class="pp-rot">${esc(p.rotulo || rot)}</div><div class="pp-tit">${esc(p.titulo)}</div>
       ${p.texto ? `<div class="pp-txt">${esc(p.texto)}</div>` : ''}<div class="bts"></div>
-      ${p.seg ? `<i class="pp-tempo" style="animation:ppTempo ${p.seg}s linear forwards"></i>` : ''}`;
+      ${Number(p.seg) > 0 ? `<i class="pp-tempo" style="animation:ppTempo ${Number(p.seg)}s linear forwards"></i>` : ''}`;
     const bts = card.querySelector('.bts');
     for (const [txt, nome, args, prim] of p.botoes || []) {
       const b = document.createElement('button');

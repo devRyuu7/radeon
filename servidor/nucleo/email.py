@@ -1,6 +1,7 @@
 import hmac
 import re
 import secrets
+import threading
 import time
 
 from nucleo.constantes import CODIGO_TENTATIVAS, CODIGO_VALIDADE, ENVIOS_POR_DIA, ENVIO_INTERVALO, RE_USUARIO
@@ -8,6 +9,9 @@ from nucleo.erros import ApiErro
 from nucleo.utilitarios import agora, hash_senha, hash_token
 
 import correio
+
+
+_TRAVA_CODIGO = threading.Lock()      # conferir + contar tentativa de uma vez (pedidos em paralelo nao furam os 5 erros)
 
 
 class EmailMixin:
@@ -47,6 +51,10 @@ class EmailMixin:
     def _conferir_codigo(self, cid, codigo, tipo, ip="?", uid=None):
         """Linha do codigo se estiver certo (e apaga ele). Erros contam tentativas; 5 erros apagam o codigo."""
         codigo = re.sub(r"\D", "", str(codigo or ""))
+        with _TRAVA_CODIGO:
+            return self._conferir_codigo_travado(cid, codigo, tipo, ip, uid)
+
+    def _conferir_codigo_travado(self, cid, codigo, tipo, ip, uid):
         if uid is not None:
             row = self._q("SELECT * FROM codigos WHERE usuario_id=? AND tipo=?", (uid, tipo), um=True)
         else:
@@ -71,9 +79,21 @@ class EmailMixin:
         e = self._email_de(u["id"])
         if e and e["email"] == email and e["verificado"]:
             return {"ok": True, "email": email, "email_verificado": True}
+        if e and e["verificado"] and not hmac.compare_digest(hash_senha(str(body.get("senha") or ""), u["sal"]),
+                                                             u["senha_hash"]):
+            # trocar um e-mail ja confirmado pede a senha (sessao roubada nao troca o e-mail e depois a senha)
+            raise ApiErro(401, "Senha errada. Pra trocar um e-mail confirmado, digite sua senha.")
         self._q("INSERT OR REPLACE INTO emails(usuario_id, email, verificado, dois_fatores) VALUES(?,?,0,?)",
                 (u["id"], email, e["dois_fatores"] if e else 1))
-        self._mandar_codigo(u, "verificar")
+        try:
+            self._mandar_codigo(u, "verificar", email)       # o codigo fica preso a ESTE e-mail
+        except ApiErro:
+            if e:                                            # nao mandou: o e-mail antigo continua valendo
+                self._q("INSERT OR REPLACE INTO emails(usuario_id, email, verificado, dois_fatores) VALUES(?,?,?,?)",
+                        (u["id"], e["email"], e["verificado"], e["dois_fatores"]))
+            else:
+                self._q("DELETE FROM emails WHERE usuario_id=?", (u["id"],))
+            raise
         return {"ok": True, "email": email, "email_verificado": False}
 
     def reenviar_verificacao(self, u):
@@ -82,13 +102,15 @@ class EmailMixin:
             raise ApiErro(400, "Coloque um e-mail primeiro.")
         if e["verificado"]:
             return {"ok": True, "email_verificado": True}
-        self._mandar_codigo(u, "verificar")
+        self._mandar_codigo(u, "verificar", e["email"])
         return {"ok": True}
 
     def verificar_email(self, u, body, ip="?"):
         self._checar_limite(ip)
-        self._conferir_codigo("", body.get("codigo"), "verificar", ip, uid=u["id"])
+        row = self._conferir_codigo("", body.get("codigo"), "verificar", ip, uid=u["id"])
         e = self._email_de(u["id"])
+        if not e or (row["dados"] and row["dados"] != e["email"]):
+            raise ApiErro(400, "Esse código era de outro e-mail. Peça um novo.")
         self._email_livre(e["email"], u["id"])
         self._q("UPDATE emails SET verificado=1 WHERE usuario_id=?", (u["id"],))
         return {"ok": True, "email_verificado": True, "dois_fatores": bool(e["dois_fatores"])}
@@ -122,8 +144,13 @@ class EmailMixin:
         if not (e and e["verificado"]):
             self.falhas.setdefault(ip, []).append(time.time())     # conta chute de nomes
             return {"ok": True, "msg": msg}
-        self._mandar_codigo(u, "recuperar")
-        return {"ok": True, "msg": msg, "email": correio.mascarar(e["email"])}
+        if not self._limite(f"recuperar:{u['id']}", 3, 86400):    # nao vira spam na caixa de quem e dono
+            return {"ok": True, "msg": msg}
+        try:
+            self._mandar_codigo(u, "recuperar")
+        except ApiErro:
+            pass                        # mesma resposta sempre: nao revela se a conta existe
+        return {"ok": True, "msg": msg}
 
     def redefinir_senha(self, body, ip="?"):
         self._checar_limite(ip)

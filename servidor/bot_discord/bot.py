@@ -327,6 +327,11 @@ class BotDiscord:
             raise ApiErro(503, "Bot do Discord desligado neste servidor.")
         if not assinatura.verificar(self.cfg.chave_publica, assinatura_hex, timestamp, corpo):
             raise ApiErro(401, "Assinatura inválida.")
+        try:                                   # assinatura velha (gravada e reenviada depois) nao vale
+            if abs(time.time() - int(timestamp)) > 300:
+                raise ApiErro(401, "Assinatura vencida.")
+        except ValueError:
+            raise ApiErro(401, "Assinatura inválida.")
         try:
             it = json.loads(corpo.decode("utf-8"))
         except (UnicodeDecodeError, ValueError):

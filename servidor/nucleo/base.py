@@ -1,3 +1,4 @@
+import re
 import time
 import secrets
 import threading
@@ -38,25 +39,41 @@ class ServicoBase:
         """Limite simples na memoria: True se ainda pode (e ja conta esta vez); False se estourou."""
         t = time.time()
         mem = self.__dict__.setdefault("_limites", {})
-        if len(mem) > 50000:
-            mem.clear()
-        lst = [x for x in mem.get(chave, ()) if t - x < janela_s]
-        if len(lst) >= n:
+        trava = self.__dict__.setdefault("_limites_trava", threading.Lock())
+        with trava:                                   # duas requisicoes juntas nao passam as duas do limite
+            if len(mem) > 50000:                      # tira so o que ja venceu (nao zera o limite de todo mundo)
+                for k in [k for k, v in mem.items() if not v or t - v[-1] > 86400]:
+                    del mem[k]
+                if len(mem) > 50000:
+                    mem.clear()
+            lst = [x for x in mem.get(chave, ()) if t - x < janela_s]
+            if len(lst) >= n:
+                mem[chave] = lst
+                return False
+            lst.append(t)
             mem[chave] = lst
-            return False
-        lst.append(t)
-        mem[chave] = lst
-        return True
+            return True
+
+    _RE_MUDA_RANK = re.compile(r"^\s*(INSERT|UPDATE|DELETE|REPLACE)\b.*\b(usuarios|stats|steam|competitivo)\b",
+                               re.I | re.S)
 
     def _q(self, sql, args=(), um=False):
         with self.lock:
             cur = self.db.execute(sql, args)
             rows = cur.fetchall()
             self.db.commit()
-            return (rows[0] if rows else None) if um else rows
+        if self._RE_MUDA_RANK.match(sql):          # mudou algo que aparece no ranking: refaz na proxima
+            self.__dict__.get("_rank_mem", {}).clear()
+        return (rows[0] if rows else None) if um else rows
+
+    # Colunas de usuarios SEM as imagens (foto/roblox_img ate 1 MB): o cache de sessoes e as buscas por nome
+    # nao podem segurar a foto na memoria (centenas de logins com foto grande derrubavam o servidor).
+    COLS_U = ("u.id, u.usuario, u.senha_hash, u.sal, u.nome, u.bio, u.cor, u.foto_tipo, u.foto_ver, "
+              "u.roblox_id, u.roblox_usuario, u.roblox_nome, u.roblox_img_em, u.discord_webhook, "
+              "u.avisar_discord, u.criado, (u.foto IS NOT NULL) tem_foto")
 
     def _usuario_por_nome(self, usuario):
-        return self._q("SELECT * FROM usuarios WHERE usuario=?", (usuario,), um=True)
+        return self._q(f"SELECT {self.COLS_U} FROM usuarios u WHERE u.usuario=?", (usuario,), um=True)
 
     def avatar_url(self, u):
         tem_foto = u["tem_foto"] if "tem_foto" in u.keys() else u["foto"] is not None
@@ -100,4 +117,8 @@ class ServicoBase:
         token = ("c3d_" if tipo == "api" else "") + secrets.token_urlsafe(32)
         self._q("INSERT INTO tokens(usuario_id, hash, tipo, nome, criado) VALUES(?,?,?,?,?)",
                 (uid, hash_token(token), tipo, nome[:40], agora()))
+        if tipo == "sessao":                          # no maximo 20 logins por conta: os mais antigos saem
+            self._q("DELETE FROM tokens WHERE usuario_id=? AND tipo='sessao' AND id NOT IN "
+                    "(SELECT id FROM tokens WHERE usuario_id=? AND tipo='sessao' ORDER BY id DESC LIMIT 20)",
+                    (uid, uid))
         return token

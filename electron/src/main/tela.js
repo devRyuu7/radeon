@@ -248,6 +248,16 @@ function criarTela(d) {
   }
 
   const pendentes = new Set();          // sessoes esperando a pessoa aceitar/recusar
+  const pendentesDe = new Set();        // quem tem pedido esperando resposta (um por pessoa: nada de enxurrada de pop-ups)
+  const recusadoEm = new Map();         // quem foi recusado -> quando (60 s sem poder pedir de novo)
+  function cortar(sessao, motivo) {     // tira uma pessoa so (as outras continuam vendo)
+    const u = transmitindo.get(sessao);
+    if (!u) return;
+    transmitindo.delete(sessao);
+    paraTx({ sessao, de: u, tipo: 'fim', dados: { motivo } });
+    enviarSinal('transmissor', u, sessao, 'fim', { motivo }).catch(() => {});
+    talvezFecharTx();
+  }
   async function aoPedido(s, novo) {
     let amigo = false;
     try { amigo = (await d.amigos()).some((x) => x.usuario === s.de); } catch (_) { amigo = false; }
@@ -280,8 +290,12 @@ function criarTela(d) {
     if (s.em && Date.now() / 1000 - Number(s.em) > 20) { log(`tela: pedido antigo de @${s.de} ignorado.`); return; }
     // perguntar (padrao): pop-up Aceitar/Recusar; aprovar: entra direto
     if ((d.modoPedidos ? d.modoPedidos() : 'aprovar') !== 'aprovar' && d.perguntar) {
-      if (pendentes.has(s.sessao)) return;              // o mesmo pedido de novo enquanto espera a resposta
-      pendentes.add(s.sessao);
+      if (pendentes.has(s.sessao) || pendentesDe.has(s.de)) return;      // o mesmo pedido (ou outro da mesma pessoa) esperando
+      if (Date.now() - (recusadoEm.get(s.de) || 0) < 60000) {
+        enviarSinal('transmissor', s.de, s.sessao, 'recusa', { motivo: 'negou' });
+        return;
+      }
+      pendentes.add(s.sessao); pendentesDe.add(s.de);
       // enquanto a pessoa decide, ja prepara a janela que transmite e as rotas: aceitou, a tela aparece logo
       // (nada sai do PC antes do Aceitar: a imagem so e enviada quando o pedido chega na janela)
       iceInfo().catch(() => {});
@@ -294,8 +308,10 @@ function criarTela(d) {
           sim = r === null ? null : r !== false;
           if (sim) telaDe.set(s.sessao, r);
         } else sim = await d.perguntar(s.de);
-      } catch (_) { sim = false; } finally { pendentes.delete(s.sessao); }
+      } catch (_) { sim = false; } finally { pendentes.delete(s.sessao); pendentesDe.delete(s.de); }
       if (sim !== true) {
+        recusadoEm.set(s.de, Date.now());
+        if (recusadoEm.size > 200) recusadoEm.clear();
         log(`tela: pedido de @${s.de} ${sim === null ? 'sem resposta' : 'recusado por você'}.`);
         enviarSinal('transmissor', s.de, s.sessao, 'recusa', { motivo: sim === null ? 'sem_resposta' : 'negou' });
         talvezFecharTx();
@@ -303,6 +319,7 @@ function criarTela(d) {
       }
       if (transmitindo.size >= L.MAX_ESPECTADORES) { enviarSinal('transmissor', s.de, s.sessao, 'recusa', { motivo: 'cheio' }); talvezFecharTx(); return; }
     }
+    for (const [sessao, u] of [...transmitindo]) if (u === s.de && sessao !== s.sessao) cortar(sessao, 'outra_sessao');   // uma por pessoa
     transmitindo.set(s.sessao, s.de);
     garantirTx(monitores);
     const k = telaDe.get(s.sessao) || 'todas';
@@ -561,6 +578,7 @@ function criarTela(d) {
   // ---------------------------------------------------------------- loop (1 s)
   let infoTeto = null;
   let infoSom;
+  let conferidoAmigos = 0;
   function tick() {
     if (parado) return;
     if (d.loopback) return;
@@ -576,6 +594,14 @@ function criarTela(d) {
     const som = d.cfg().tela_som !== false;
     if (som !== infoSom) { const antes = infoSom; infoSom = som; if (antes !== undefined && vivo(tx.janela) && tx.pronto) tx.janela.webContents.send('tela:som', som); }
     for (const k of [...telaDe.keys()]) if (!transmitindo.has(k) && !pendentes.has(k)) telaDe.delete(k);
+    // desfez a amizade (ou bloqueou) no meio da transmissao: a pessoa para de ver (confere a cada 20 s)
+    if (transmitindo.size && Date.now() - conferidoAmigos > 20000) {
+      conferidoAmigos = Date.now();
+      d.amigos().then((lista) => {
+        const ok = new Set((lista || []).map((x) => x.usuario));
+        for (const [sessao, u] of [...transmitindo]) if (!ok.has(u)) { log(`tela: @${u} não é mais amigo; parou de ver.`); cortar(sessao, 'nao_amigo'); }
+      }).catch(() => {});
+    }
     if (precisaBomba() && !bomba.rodando) rodarBomba();
     // rotas/ICE sempre quentes: assistir ou aceitar nao espera medir ping (3 amostras por rota)
     if (!iceProm && (!iceCache || Date.now() - iceCache.em > ICE_CACHE_MS - 30000)) iceInfo(true).catch(() => {});

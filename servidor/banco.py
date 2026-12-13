@@ -165,7 +165,7 @@ class _Cursor:
 
 
 class TursoDB:
-    def __init__(self, url, token, timeout=20):
+    def __init__(self, url, token, timeout=8):      # 20 s x 3 tentativas segurava o servidor inteiro ~1 min
         u = urllib.parse.urlparse(_url_http(url))
         self.https = u.scheme == "https"
         self.host, self.porta = u.hostname, u.port
@@ -189,13 +189,17 @@ class TursoDB:
         corpo = json.dumps({"requests": [{"type": "execute", "stmt": s} for s in stmts] + [{"type": "close"}]})
         cab = {"Authorization": "Bearer " + self.token, "Content-Type": "application/json"}
         ultimo = None
-        for tentativa in range(3):
+        # so repete o que e so leitura: se a escrita chegou e so a resposta se perdeu, repetir duplicava dados
+        so_leitura = all(str(s.get("sql", "")).lstrip()[:6].upper() == "SELECT" for s in stmts)
+        for tentativa in range(2):
+            enviado = False
             try:
                 c = self._conexao()
                 c.request("POST", self.caminho, body=corpo, headers=cab)
+                enviado = True
                 r = c.getresponse()
                 dados = r.read()
-                if r.status >= 500 and tentativa < 2:
+                if r.status >= 500 and tentativa < 1 and so_leitura:
                     ultimo = ErroTurso(f"Turso respondeu {r.status}")
                     time.sleep(0.4 * (tentativa + 1))
                     continue
@@ -209,6 +213,8 @@ class TursoDB:
                 except Exception:
                     pass
                 self._conn = None
+                if enviado and not so_leitura and isinstance(e, TimeoutError):
+                    break       # a Turso pode ter gravado: nao repete (conexao velha fechada repete normal)
                 time.sleep(0.3 * (tentativa + 1))
         raise ErroTurso(f"Não consegui falar com a Turso: {ultimo}")
 

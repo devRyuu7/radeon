@@ -58,12 +58,27 @@
         <div class="rapido"><input type="text" id="pf-cod" class="codigo" maxlength="6"><button class="btn primario" id="pf-cod-ok">Confirmar</button><button class="btn peq" id="pf-reenviar">Reenviar</button></div></div>` : ''}
       <div class="aj-linha mt"><div><b>Verificação em 2 etapas</b><span class="mudo">${eu.email_verificado ? 'Pede um código do e-mail quando você entra.' : 'Confirme o e-mail para ligar.'}</span></div>
         <div class="toggle ${eu.dois_fatores ? 'on' : ''} ${eu.email_verificado ? '' : 'trava'}" id="pf-2fa"></div></div>`;
+    const salvarEmail = async (email, senha) => {
+      const r = await R.acao('definirEmail', email, senha);
+      R.aviso('E-mail salvo', r.email_verificado ? 'Esse e-mail já está confirmado.' : 'Mandamos um código para confirmar.', 'ok');
+      carregar();
+    };
     R.$('#pf-email-ok').onclick = async () => {
-      try {
-        const r = await R.acao('definirEmail', R.$('#pf-email').value.trim());
-        R.aviso('E-mail salvo', r.email_verificado ? 'Esse e-mail já está confirmado.' : 'Mandamos um código para confirmar.', 'ok');
-        carregar();
-      } catch (e) { R.erro(e); }
+      const email = R.$('#pf-email').value.trim();
+      if (!(eu.email_verificado && email.toLowerCase() !== String(eu.email || '').toLowerCase())) {
+        try { await salvarEmail(email, ''); } catch (e) { R.erro(e); }
+        return;
+      }
+      // trocar um e-mail ja confirmado pede a senha
+      R.modal(`<h3>Trocar e-mail</h3><p class="mudo">Confirme com sua senha para trocar o e-mail da conta.</p>
+        <div class="campo"><label>Senha</label><input type="password" name="s"></div>
+        <div class="bts"><button class="btn" data-n>Cancelar</button><button class="btn primario" data-s>Trocar</button></div>`, (cx, fechar) => {
+        cx.querySelector('[name=s]').focus();
+        cx.querySelector('[data-n]').onclick = fechar;
+        cx.querySelector('[data-s]').onclick = async () => {
+          try { await salvarEmail(email, cx.querySelector('[name=s]').value); fechar(); } catch (e) { R.erro(e); }
+        };
+      });
     };
     const cod = R.$('#pf-cod-ok');
     if (cod) {

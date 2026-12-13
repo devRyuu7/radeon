@@ -12,7 +12,7 @@ from html import unescape
 from nucleo import links
 from nucleo.constantes import ADMIN_USUARIO
 from nucleo.erros import ApiErro
-from nucleo.utilitarios import agora
+from nucleo.utilitarios import agora, tamanho_real
 
 # GIF so de onde o GIPHY/Tenor servem (nada de link qualquer: evita rastreador e conteudo de fora)
 RE_GIF = re.compile(r"^https://(media\d*\.giphy\.com|i\.giphy\.com|media\d*\.tenor\.com)/[^\s\"'<>]{1,300}$")
@@ -143,7 +143,14 @@ class ComunidadeMixin:
             campos["oculta"] = 1 if body["oculta"] else 0
         return campos
 
+    def _checar_aberta(self, u):
+        """Com a Comunidade fechada, ninguem (alem do dono) publica nada: mensagem, sala ou figurinha."""
+        fechada = self.comunidade_fechada()
+        if fechada and not self._eh_dono_vertex(u):
+            raise ApiErro(423, "A Comunidade está fechada agora." + (f" Motivo: {fechada['motivo']}" if fechada["motivo"] else ""))
+
     def criar_sala(self, u, body):
+        self._checar_aberta(u)
         if (self._q("SELECT COUNT(*) n FROM com_salas WHERE dono_id=?", (u["id"],), um=True)["n"] or 0) >= 10:
             raise ApiErro(400, "Você já tem 10 salas. Apague uma para criar outra.")
         c = {"descricao": "", "quem": "todos", "convidados": "", "oculta": 0, **self._ler_config_sala(body)}
@@ -160,6 +167,7 @@ class ComunidadeMixin:
         return s
 
     def mudar_sala(self, u, sala_id, body):
+        self._checar_aberta(u)
         s = self._minha_sala(u, sala_id)
         c = self._ler_config_sala(body, s)
         if c:
@@ -206,6 +214,7 @@ class ComunidadeMixin:
                 "limite": MAX_FIGS_PESSOA}
 
     def criar_figurinha(self, u, body):
+        self._checar_aberta(u)
         img = body.get("imagem")
         if not isinstance(img, str) or len(img) > MAX_FIG * 4 // 3 + 8:
             raise ApiErro(413, "Figurinha grande demais (até 320 KB).")
@@ -216,6 +225,9 @@ class ComunidadeMixin:
         mime = _tipo_img(dados)
         if not mime or len(dados) > MAX_FIG:
             raise ApiErro(400, "Figurinha tem que ser PNG, JPG, GIF ou WEBP de até 320 KB.")
+        lados = tamanho_real(dados)
+        if lados is None or max(lados) > 1024:          # todo mundo ve as figurinhas: nada de imagem gigante
+            raise ApiErro(400, "Figurinha com no máximo 1024x1024 pixels.")
         n = self._q("SELECT COUNT(*) n FROM com_figs WHERE usuario_id=?", (u["id"],), um=True)
         if n and n["n"] >= MAX_FIGS_PESSOA:
             raise ApiErro(400, f"Você já tem {MAX_FIGS_PESSOA} figurinhas. Apague alguma pra importar outra.")
@@ -300,6 +312,9 @@ class ComunidadeMixin:
             img_mime = _tipo_img(img_dados)
             if not img_mime or len(img_dados) > MAX_IMG:
                 raise ApiErro(400, "Só dá pra mandar imagem PNG, JPG, GIF ou WEBP de até 900 KB.")
+            lados = tamanho_real(img_dados)
+            if lados is None or max(lados) > 4096 or lados[0] * lados[1] > 12_000_000:
+                raise ApiErro(400, "Imagem grande demais (até 4096 pixels de lado).")
             n = self._q("SELECT COUNT(*) n FROM com_imgs WHERE usuario_id=? AND em>?", (u["id"], time.time() - 3600), um=True)
             if n and n["n"] >= MAX_IMGS_HORA:
                 raise ApiErro(429, "Muitas imagens em pouco tempo. Espera um pouco.")
@@ -316,7 +331,7 @@ class ComunidadeMixin:
         self._anti_spam(u, sala_id, texto, t)
         if texto:
             try:
-                links.conferir(texto)
+                links.conferir(texto, u["id"])
             except ValueError as e:
                 raise ApiErro(400, str(e))
         ult[u["id"]] = t
@@ -368,8 +383,9 @@ class ComunidadeMixin:
         if len(r["ts"]) > 6:
             r["ate"] = t + 30
             raise ApiErro(429, "Muitas mensagens seguidas. Espera 30 s.")
-        if len(reg) > 5000:
-            reg.clear()
+        if len(reg) > 5000:                       # tira so quem ja esfriou (nao zera o castigo de todo mundo)
+            for k in [k for k, v in reg.items() if v["ate"] < t and not any(t - x < 60 for x in v["ts"])]:
+                del reg[k]
 
     def apagar_msg(self, u, msg_id):
         r = self._q("SELECT m.usuario_id, m.sala, s.dono_id FROM com_msgs m LEFT JOIN com_salas s ON 's' || s.id = m.sala WHERE m.id=?",
@@ -393,11 +409,14 @@ class ComunidadeMixin:
         nomes = {s["id"]: s["nome"] for s in SALAS_FIXAS}
         mencoes = []
         for r in rows:
+            try:                                   # perdeu o acesso a sala (tirado/oculta/amizade): nao ve mais o texto
+                s = self._sala(r["sala"])
+            except ApiErro:
+                continue
+            if not self._pode_ver(s, u):
+                continue
             if r["sala"] not in nomes:
-                try:
-                    nomes[r["sala"]] = self._sala(r["sala"])["nome"]
-                except ApiErro:
-                    continue
+                nomes[r["sala"]] = s["nome"]
             mencoes.append({"id": r["msg_id"], "sala": r["sala"], "sala_nome": nomes[r["sala"]], "de": r["de"],
                             "texto": (r["texto"] or "GIF")[:140], "em": r["em"], "nova": r["em"] > depois})
         return {"mencoes": mencoes, "total": len(mencoes)}
@@ -456,7 +475,7 @@ class ComunidadeMixin:
             for fonte, url in self.FONTES_NOTICIAS:
                 try:
                     with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Vertex/2 (noticias)"}), timeout=8) as r:
-                        raiz = ET.fromstring(r.read())
+                        raiz = ET.fromstring(r.read(2_000_000))
                 except Exception:
                     continue
                 for it in raiz.iter("item"):
@@ -464,7 +483,7 @@ class ComunidadeMixin:
                     link = (it.findtext("link") or "").strip()
                     if not titulo or not link.startswith("https://"):
                         continue
-                    resumo = re.sub(r"<[^>]+>", " ", unescape(it.findtext("description") or ""))
+                    resumo = re.sub(r"<[^>]+>", " ", unescape(it.findtext("description") or "")[:4000])
                     resumo = re.sub(r"\s+", " ", resumo).strip()[:220]
                     itens.append({"fonte": fonte, "titulo": titulo[:160], "link": link, "resumo": resumo,
                                   "data": (it.findtext("pubDate") or "").strip()})

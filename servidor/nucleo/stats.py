@@ -81,6 +81,7 @@ class StatsMixin:
                     "fat_robux=excluded.fat_robux, atualizado=excluded.atualizado",
                     (u["id"], mes, foco, ent, brl, usd, rbx, agora()))
             self.db.commit()
+        self.esquecer_ranking()
         depois = self.posicoes(u["id"], mes_atual())
         subiu = {k: (antes.get(k), p) for k, p in depois.items() if p and (antes.get(k) is None or p < antes[k])}
         if subiu:
@@ -148,19 +149,59 @@ class StatsMixin:
         reais = brl * self.taxas["BRL"] + usd * self.taxas["USD"] + rbx * self.taxas["ROBUX"]
         return reais / self.taxas[moeda]
 
+    RANK_CACHE_S = 30.0      # o ranking/perfil publico refazia tudo a cada pedido (1 s de CPU com 3000 contas)
+
+    def _rank_cache(self):
+        return self.__dict__.setdefault("_rank_mem", {})
+
+    def esquecer_ranking(self):
+        self._rank_cache().clear()
+
+    def _rank_lista(self, periodo, por, moeda):
+        """Lista completa ja ordenada (com _id e pos). Guardada por 30 s; nao mexer nos itens."""
+        chave = (periodo, por, moeda)
+        mem = self._rank_cache()
+        t = time.time()
+        c = mem.get(chave)
+        if c and t - c[0] < self.RANK_CACHE_S:
+            return c[1]
+        if por == "blender":
+            itens = self._itens_blender()
+        elif por == "competitivo":
+            itens = self._itens_competitivo()
+        else:
+            itens = self._itens_mes(periodo, por, moeda)
+        itens.sort(key=lambda x: (-x["valor"], x["nome"].lower()))
+        pos, ult = 0, None
+        for i, it in enumerate(itens):
+            if it["valor"] != ult:
+                pos, ult = i + 1, it["valor"]
+            it["pos"] = pos
+        if len(mem) > 200:
+            mem.clear()
+        mem[chave] = (t, itens)
+        return itens
+
     def ranking(self, periodo=None, por="foco", moeda="BRL", limite=50, eu=None):
         periodo = periodo or mes_atual()
         if periodo != "total" and not RE_MES.fullmatch(periodo):
             raise ApiErro(400, "periodo = AAAA-MM ou total")
         if por not in RANKINGS:
             raise ApiErro(400, "por = foco, entregas, faturamento ou blender")
-        if por == "blender":
-            return self.ranking_blender(limite, eu)
-        if por == "competitivo":
-            return self.ranking_competitivo(limite, eu)
-        moeda = (moeda or "BRL").upper()
-        if moeda not in MOEDAS:
-            raise ApiErro(400, "moeda = BRL, USD ou ROBUX")
+        if por in ("blender", "competitivo"):
+            periodo, moeda = "total", "BRL"
+        else:
+            moeda = (moeda or "BRL").upper()
+            if moeda not in MOEDAS:
+                raise ApiErro(400, "moeda = BRL, USD ou ROBUX")
+        itens = self._rank_lista(periodo, por, moeda)
+        tira = lambda it: {k: v for k, v in it.items() if k != "_id"}
+        meu = next((tira(it) for it in itens if eu is not None and it["_id"] == eu), None)
+        limite = max(1, min(200, int(limite or 50)))
+        return {"periodo": periodo, "por": por, "moeda": moeda, "taxas_brl": self.taxas,
+                "participantes": len(itens), "itens": [tira(it) for it in itens[:limite]], "eu": meu}
+
+    def _itens_mes(self, periodo, por, moeda):
         itens = []
         for r in self._linhas(periodo):
             fat = {"BRL": round(r["brl"] or 0, 2), "USD": round(r["usd"] or 0, 2), "ROBUX": round(r["robux"] or 0)}
@@ -172,66 +213,37 @@ class StatsMixin:
                           "avatar": self.avatar_url(r), "dono": str(r["usuario"]).strip().lower() == ADMIN_USUARIO, "verificado": self.verificado(r),
                           "roblox": r["roblox_usuario"], "foco_seg": r["foco"] or 0, "entregas": r["entregas"] or 0,
                           "faturamento": fat, "faturamento_total": round(total, 2), "valor": valor, "_id": r["id"]})
-        itens.sort(key=lambda x: (-x["valor"], x["nome"].lower()))
-        pos, ult = 0, None
-        for i, it in enumerate(itens):
-            if it["valor"] != ult:
-                pos, ult = i + 1, it["valor"]
-            it["pos"] = pos
-        meu = None
-        for it in itens:
-            if eu is not None and it["_id"] == eu:
-                meu = dict(it)
-            it.pop("_id")
-        if meu:
-            meu.pop("_id")
-        limite = max(1, min(200, int(limite or 50)))
-        return {"periodo": periodo, "por": por, "moeda": moeda, "taxas_brl": self.taxas,
-                "participantes": len(itens), "itens": itens[:limite], "eu": meu}
+        return itens
 
-    def ranking_competitivo(self, limite=50, eu=None):
+    def _itens_competitivo(self):
         """Rank competitivo (RR que o app calcula do historico: foco, entregas, prazos). Nao muda por mes."""
         rows = self._q(
             "SELECT u.id, u.usuario, u.nome, u.cor, u.foto IS NOT NULL tem_foto, u.foto_ver, u.roblox_id, "
             "u.roblox_usuario, c.rr, c.partidas FROM usuarios u JOIN competitivo c ON c.usuario_id=u.id WHERE c.partidas>0")
-        itens = [{"usuario": r["usuario"], "nome": r["nome"] or r["usuario"], "cor": r["cor"], "avatar": self.avatar_url(r),
-                  "dono": str(r["usuario"]).strip().lower() == ADMIN_USUARIO, "verificado": self.verificado(r),
-                  "roblox": r["roblox_usuario"], "rr": r["rr"], "partidas": r["partidas"], "valor": r["rr"], "_id": r["id"]}
-                 for r in rows]
-        return self._ordenar(itens, "competitivo", limite, eu)
+        return [{"usuario": r["usuario"], "nome": r["nome"] or r["usuario"], "cor": r["cor"], "avatar": self.avatar_url(r),
+                 "dono": str(r["usuario"]).strip().lower() == ADMIN_USUARIO, "verificado": self.verificado(r),
+                 "roblox": r["roblox_usuario"], "rr": r["rr"], "partidas": r["partidas"], "valor": r["rr"], "_id": r["id"]}
+                for r in rows]
 
-    def ranking_blender(self, limite=50, eu=None):
+    def _itens_blender(self):
         """Ranking das horas de Blender na Steam (o total da conta; vale para qualquer periodo)."""
         rows = self._q(
             "SELECT u.id, u.usuario, u.nome, u.cor, u.foto IS NOT NULL tem_foto, u.foto_ver, u.roblox_id, "
             "u.roblox_usuario, st.blender_min FROM usuarios u JOIN steam st ON st.usuario_id=u.id WHERE st.blender_min>0")
-        itens = [{"usuario": r["usuario"], "nome": r["nome"] or r["usuario"], "cor": r["cor"], "avatar": self.avatar_url(r),
-                  "dono": str(r["usuario"]).strip().lower() == ADMIN_USUARIO, "verificado": self.verificado(r),
-                  "roblox": r["roblox_usuario"], "blender_min": r["blender_min"], "valor": r["blender_min"], "_id": r["id"]}
-                 for r in rows]
-        return self._ordenar(itens, "blender", limite, eu)
+        return [{"usuario": r["usuario"], "nome": r["nome"] or r["usuario"], "cor": r["cor"], "avatar": self.avatar_url(r),
+                 "dono": str(r["usuario"]).strip().lower() == ADMIN_USUARIO, "verificado": self.verificado(r),
+                 "roblox": r["roblox_usuario"], "blender_min": r["blender_min"], "valor": r["blender_min"], "_id": r["id"]}
+                for r in rows]
 
-    def _ordenar(self, itens, por, limite, eu):
-        itens.sort(key=lambda x: (-x["valor"], x["nome"].lower()))
-        pos, ult = 0, None
-        for i, it in enumerate(itens):
-            if it["valor"] != ult:
-                pos, ult = i + 1, it["valor"]
-            it["pos"] = pos
-        meu = None
-        for it in itens:
-            if eu is not None and it["_id"] == eu:
-                meu = dict(it)
-            it.pop("_id")
-        if meu:
-            meu.pop("_id")
-        limite = max(1, min(200, int(limite or 50)))
-        return {"periodo": "total", "por": por, "moeda": "BRL", "taxas_brl": self.taxas,
-                "participantes": len(itens), "itens": itens[:limite], "eu": meu}
+    def ranking_competitivo(self, limite=50, eu=None):
+        return self.ranking("total", "competitivo", "BRL", limite, eu)
+
+    def ranking_blender(self, limite=50, eu=None):
+        return self.ranking("total", "blender", "BRL", limite, eu)
 
     def posicoes(self, uid, periodo):
         out = {}
         for por in RANKINGS:
-            r = self.ranking(periodo, por, "BRL", 200, eu=uid)
-            out[por] = r["eu"]["pos"] if r["eu"] else None
+            itens = self._rank_lista("total" if por in ("blender", "competitivo") else periodo, por, "BRL")
+            out[por] = next((it["pos"] for it in itens if it["_id"] == uid), None)
         return out

@@ -15,7 +15,13 @@ import time
 import urllib.parse
 import urllib.request
 
-RE_URL = re.compile(r"(?i)\b(?:https?://|www\.)[^\s<>\"']{2,300}")
+RE_URL = re.compile(r"(?i)\b(?:https?://|www\.)[^\s<>\"']{2,300}"
+                    # sem http/www tambem conta (golpe.ru/nitro.exe passava sem conferir)
+                    r"|\b[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63}){0,4}\.(?:com|net|org|ru|br|xyz|gg|io|co|info|top|site|"
+                    r"online|app|me|tk|ml|ga|cf|gq|cc|ly|link|shop|click|live|store|pw|su|cn)\b(?:/[^\s<>\"']{0,300})?")
+# sufixos de 2 partes: em loja-roblox.com.br o dominio de verdade e "loja-roblox.com.br", nao "com.br"
+SUFIXOS_DUPLOS = {"com.br", "net.br", "org.br", "art.br", "blog.br", "co.uk", "org.uk", "com.ar", "com.mx", "com.co",
+                  "co.jp", "com.au", "co.nz", "co.za", "com.tr", "com.pt", "co.in", "com.ru", "com.cn", "co.kr"}
 OFICIAIS = {
     "discord": ("discord.com", "discord.gg", "discordapp.com", "discordapp.net", "discord.media", "discordcdn.com"),
     "steam": ("steamcommunity.com", "steampowered.com", "steamstatic.com", "steam.tv", "steamdb.info"),
@@ -27,6 +33,8 @@ ISCA = re.compile(r"(?i)(free|gratis|gift|claim|presente)[-_.]?(nitro|robux|skin
 _cache = {}
 _trava = threading.Lock()
 _ult_vt = []
+_vt_pessoa = {}          # quem -> tempos das consultas (uma pessoa sozinha nao gasta a cota de todo mundo)
+VT_POR_PESSOA = 2        # consultas novas por minuto por pessoa
 
 
 def urls(texto):
@@ -66,7 +74,9 @@ def motivo_local(url):
         pass
     if any(parte.startswith("xn--") for parte in host.split(".")):
         return "domínio disfarçado com letras parecidas"
-    registravel = ".".join(host.split(".")[-2:])       # so o dominio de verdade (roblox.fandom.com nao e imitacao)
+    partes = host.split(".")
+    n = 3 if ".".join(partes[-2:]) in SUFIXOS_DUPLOS else 2
+    registravel = ".".join(partes[-n:])      # so o dominio de verdade (roblox.fandom.com nao e imitacao)
     for marca, ok in OFICIAIS.items():
         sem_pontos = registravel.replace("-", "").replace(".", "")
         parecido = marca in sem_pontos or marca.replace("o", "0") in sem_pontos or marca.replace("i", "1") in sem_pontos
@@ -84,7 +94,7 @@ def _vt_id(url):
     return base64.urlsafe_b64encode(url.encode()).decode().strip("=")
 
 
-def virustotal(url, chave=None, timeout=4.0):
+def virustotal(url, chave=None, timeout=4.0, quem=None):
     """'perigoso' | 'limpo' | None (sem chave, sem cota ou nunca analisado)."""
     chave = chave if chave is not None else os.environ.get("VIRUSTOTAL_KEY", "").strip()
     if not chave:
@@ -96,6 +106,15 @@ def virustotal(url, chave=None, timeout=4.0):
             return c[1]
         while _ult_vt and agora - _ult_vt[0] > 60:
             _ult_vt.pop(0)
+        if quem is not None:
+            if len(_vt_pessoa) > 5000:
+                for k in [k for k, v in _vt_pessoa.items() if not v or agora - v[-1] > 60]:
+                    del _vt_pessoa[k]
+            minhas = [x for x in _vt_pessoa.get(quem, ()) if agora - x < 60]
+            if len(minhas) >= VT_POR_PESSOA:
+                _vt_pessoa[quem] = minhas
+                return "sem_cota"
+            _vt_pessoa[quem] = minhas + [agora]
         if len(_ult_vt) >= 4:
             return "sem_cota"
         _ult_vt.append(agora)
@@ -124,13 +143,13 @@ def virustotal(url, chave=None, timeout=4.0):
     return res
 
 
-def conferir(texto):
+def conferir(texto, quem=None):
     """Levanta ValueError(motivo) se a mensagem tiver link perigoso."""
     for u in urls(texto):
         m = motivo_local(u)
         if m:
             raise ValueError(f"Link bloqueado ({m}): {_host(u)[0] or u[:40]}")
-        vt = virustotal(u)
+        vt = virustotal(u, quem=quem)
         if vt == "perigoso":
             raise ValueError(f"Link bloqueado: o VirusTotal marcou {_host(u)[0]} como perigoso.")
         if vt == "sem_cota":       # sem conferir nao passa (antes: 4 links bobos e o 5o, perigoso, entrava sem checar)

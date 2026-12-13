@@ -1,4 +1,6 @@
 import argparse
+import hmac
+import ipaddress
 import json
 import os
 import re
@@ -17,8 +19,11 @@ PASTA_SERVIDOR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROTAS = []
 # corpo maximo: so as rotas com imagem aceitam os 3 MB; o resto fica bem menor (um JSON gigante na rota de
 # login ocupava ~80 MB de RAM no parse e poucos derrubavam a instancia)
-CORPO_PADRAO = 256 * 1024
-RE_CORPO_GRANDE = re.compile(r"^/api/v1/(eu/foto|eu/capa|comunidade/figurinhas|comunidade/[^/]+/msgs)$")
+CORPO_PADRAO = 128 * 1024
+# 3 MB so pra foto/capa; a imagem do chat (900 KB) e a figurinha (320 KB) vem em base64 dentro de JSON
+RE_CORPO_GRANDE = re.compile(r"^/api/v1/(eu/foto|eu/capa)$")
+RE_CORPO_MEDIO = re.compile(r"^/api/v1/comunidade/(figurinhas|[^/]+/msgs)$")
+CORPO_MEDIO = 1300 * 1024
 CAMINHO_LONGPOLL = "/api/v1/tela/sinais"
 LONGPOLL_MAX = 160          # long-polls parados ao mesmo tempo (cada um segura uma thread ate 25 s)
 
@@ -50,6 +55,14 @@ class Handler(BaseHTTPRequestHandler):
             sys.stderr.write(f"{self.log_date_time_string()} {self.address_string()} {fmt % args}\n")
 
     def ip(self):
+        # pelo portal do Cloudflare (vertex3d.pages.dev): ele manda o IP de quem acessou junto com um segredo
+        # que so ele e o servidor conhecem (PROXY_SEGREDO). Sem o segredo, esse cabecalho e ignorado.
+        seg = os.environ.get("PROXY_SEGREDO", "")
+        if seg and hmac.compare_digest(self.headers.get("X-Vertex-Proxy", ""), seg):
+            try:
+                return str(ipaddress.ip_address(self.headers.get("X-Vertex-IP", "").strip()))
+            except ValueError:
+                pass
         # atras do proxy do Render (ou outro com CONFIAR_PROXY=1) o IP real vem no X-Forwarded-For
         if os.environ.get("RENDER") or os.environ.get("CONFIAR_PROXY"):
             cf = self.headers.get("CF-Connecting-IP", "").strip()     # o Cloudflare na frente do Render: nao da pra forjar
@@ -155,7 +168,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             caminho = urllib.parse.urlparse(self.path).path.rstrip("/") or "/"
             n = int(self.headers.get("Content-Length") or 0)
-            if n > (MAX_BODY if RE_CORPO_GRANDE.match(caminho) else CORPO_PADRAO):      # recusa antes de ler
+            if n > (MAX_BODY if RE_CORPO_GRANDE.match(caminho) else
+                    CORPO_MEDIO if RE_CORPO_MEDIO.match(caminho) else CORPO_PADRAO):      # recusa antes de ler
                 self.close_connection = True
                 raise ApiErro(413, "Requisição grande demais.")
             self.corpo = self.rfile.read(n) if n > 0 else b""

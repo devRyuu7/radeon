@@ -43,6 +43,8 @@ function lerArquivoPlanilha(p) {
  */
 // ajustes que nenhuma tela muda pelo setCfg generico (tem acao propria, ou nao mudam nunca)
 const CFG_TRAVADA = new Set(['pasta_eventos', 'n8n_segredo']);
+// ajustes com lista fechada de valores (uma tela comprometida nao liga "aceitar tela sem perguntar")
+const CFG_OPCOES = { tela_pedidos: ['perguntar', 'negar'] };
 let ultimaPastaEscolhida = null;
 
 function criarAcoes(ctx) {
@@ -232,6 +234,10 @@ function criarAcoes(ctx) {
       if (!Object.hasOwn(core.DEFAULT_CFG, k) || Object.hasOwn(core.CFG_FIXA, k)) return ctx.motor.cfg;
       // ajustes sensiveis: so com valor conferido (uma tela comprometida nao aponta o app pra onde quiser)
       if (CFG_TRAVADA.has(k)) throw new Error('esse ajuste não pode ser mudado assim');
+      if (Object.hasOwn(CFG_OPCOES, k) && !CFG_OPCOES[k].includes(v)) throw new Error('valor inválido');
+      const pad = core.DEFAULT_CFG[k];                // nada de objeto gigante num ajuste que e texto/numero
+      if (v !== null && typeof v === 'object' && (pad === null || typeof pad !== 'object')) throw new Error('valor inválido');
+      if (typeof v === 'string' && v.length > 2000) throw new Error('valor grande demais');
       if (k === 'fundo_imagem' && v !== '') throw new Error('use o botão de escolher imagem');
       if (k === 'webhook_url' && v && !core.validWebhook(String(v))) throw new Error('isso não parece um webhook do Discord');
       if (k === 'n8n_url' && v && !core.validN8n(String(v))) throw new Error('URL do n8n inválida');
@@ -247,7 +253,7 @@ function criarAcoes(ctx) {
     },
     // so abre a pasta de dados do app (antes aceitava qualquer caminho, e o Windows executa .exe/.lnk)
     abrirPasta: () => shell.openPath(ctx.motor.pasta),
-    abrirLink: (u) => { if (/^https?:\/\//.test(u)) shell.openExternal(u); },
+    abrirLink: (u) => { if (typeof u === 'string' && /^https:\/\/[^\s]+$/i.test(u)) shell.openExternal(u); },
     testarWebhook: () => core.validWebhook(ctx.motor.cfg.webhook_url)
       ? core.sendWebhook(ctx.motor.cfg.webhook_url, '🔔 Teste do Vertex', [['Status', 'funcionando']]) : 'webhook inválido',
     testarN8n: () => core.validN8n(ctx.motor.cfg.n8n_url)

@@ -13,7 +13,8 @@ TIPOS_SINAL = {"pedido", "oferta", "resposta", "ice", "qualidade", "recusa", "fi
 RE_SESSAO = re.compile(r"[A-Za-z0-9_-]{1,64}")
 RE_ROTA_ID = re.compile(r"[A-Za-z0-9_-]{1,32}")
 STUN_PUBLICOS = [{"urls": ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"]}]
-MAX_CORPO_SINAL = 64 * 1024
+MAX_CORPO_SINAL = 32 * 1024
+MAX_BYTES_FILA = 1024 * 1024   # bytes guardados por destinatario (o JSON vira objetos Python ~16x maiores)
 ESPERA_MAX = 25.0
 
 
@@ -73,9 +74,14 @@ class SinalizacaoMixin:
 
     def mandar_sinal(self, u, body, tamanho=0):
         if tamanho > MAX_CORPO_SINAL:
-            raise ApiErro(413, "Sinal grande demais (máx. 64 KB).")
+            raise ApiErro(413, "Sinal grande demais (máx. 32 KB).")
         sessao, tipo, dados = self._sinal_validar(body)
+        txt = json.dumps(dados, separators=(",", ":"))     # guarda como texto: ocupa o tamanho real
+        if len(txt) > MAX_CORPO_SINAL:
+            raise ApiErro(413, "Sinal grande demais (máx. 32 KB).")
         x = self._sinal_destino(u, body.get("para"))      # banco: fora do lock dos sinais
+        if tipo == "pedido" and not self._limite(f"pedido_tela:{u['id']}:{x['id']}", 10, 60):
+            raise ApiErro(429, "Pedidos demais para essa pessoa; espere um pouco.")
         with self.sinal_cond:
             agora_m = time.monotonic()
             self._sinal_limite(u["id"], agora_m)
@@ -84,7 +90,10 @@ class SinalizacaoMixin:
             if fila is None:
                 fila = self.sinal_filas[x["id"]] = collections.deque(maxlen=self.sinal_fila)
             fila.append({"id": self.sinal_ultimo, "de": u["usuario"], "sessao": sessao, "tipo": tipo,
-                         "dados": dados, "em": round(time.time(), 3), "_vence": agora_m + self.sinal_ttl})
+                         "dados": txt, "em": round(time.time(), 3), "_vence": agora_m + self.sinal_ttl})
+            total = sum(len(m["dados"]) for m in fila)
+            while total > MAX_BYTES_FILA and len(fila) > 1:      # fila cheia de bytes: a mais velha sai
+                total -= len(fila.popleft()["dados"])
             self._sinal_varrer(agora_m)
             self.sinal_cond.notify_all()
             return {"ok": True, "id": self.sinal_ultimo}
@@ -116,7 +125,7 @@ class SinalizacaoMixin:
             return []
         agora_m = time.monotonic()
         self._sinal_tirar_vencidas(fila, agora_m)
-        return [{k: v for k, v in m.items() if k != "_vence"} for m in fila
+        return [{**{k: v for k, v in m.items() if k != "_vence"}, "dados": json.loads(m["dados"])} for m in fila
                 if m["id"] > desde and m["_vence"] > agora_m]
 
     def buscar_sinais(self, u, desde=0, espera=0.0):

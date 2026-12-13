@@ -130,7 +130,11 @@ class AdminMixin:
     def admin_ocio(self, u, ip, body):
         alvo = self._alvo_admin(u, ip, body, pode_admin=True)
         seg = body.get("segundos")
-        if seg in ("sem", -1, "-1"):                    # sem ocio: o foco nunca pausa por estar parado (so o dono)
+        try:                                   # -1.0 / "-1.0" passavam direto e tiravam o ocio de qualquer conta
+            seg = seg if seg in (None, "", "sem") else int(float(seg))
+        except (TypeError, ValueError, OverflowError):
+            raise ApiErro(400, "Tempo de ócio inválido.")
+        if seg in ("sem", -1):                    # sem ocio: o foco nunca pausa por estar parado (so o dono)
             if str(alvo["usuario"]).strip().lower() != ADMIN_USUARIO:
                 raise ApiErro(400, "Tirar o ócio só vale pra conta do dono.")
             seg = self.OCIO_DESLIGADO

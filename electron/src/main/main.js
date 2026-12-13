@@ -2,7 +2,7 @@
 'use strict';
 
 const { app, BrowserWindow, ipcMain, Tray, Menu, globalShortcut, powerMonitor, Notification, shell,
-  nativeImage, screen } = require('electron');
+  nativeImage, screen, session } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const win = require('./win');
@@ -232,7 +232,8 @@ function perguntarTela(de) {
     const t = setTimeout(() => fim(null), 30000);
     pedidosTela.set(id, fim);
     if (!mini) return;
-    mini.popup(`@${de} quer ver sua tela`, 'Se aceitar, a pessoa vê a sua tela inteira (todos os monitores) até você parar.', 'info',
+    const som = motor.cfg.tela_som !== false ? ' e ouve o som do PC' : '';
+    mini.popup(`@${de} quer ver sua tela`, `Se aceitar, a pessoa vê a sua tela inteira (todos os monitores)${som} até você parar.`, 'info',
       { seg: 30, tag: id, rotulo: 'TELA AO VIVO', botoes: [['Aceitar', 'telaResponder', [id, true], true], ['Recusar', 'telaResponder', [id, false], false]] });
     // o mesmo pedido dentro da janela do RADEON (janela normal: o clique sempre chega); responder num fecha o outro
     try { enviar('pedidoTela', { id, de: String(de) }); } catch (_) { /* ok */ }
@@ -641,9 +642,16 @@ const ctx = {
 };
 const ACOES = criarAcoes(ctx);
 
-ipcMain.handle('acao', async (_e, nome, ...args) => {
+// as janelinhas (overlay, pop-up, DMs, previa solta) so podem pedir estas acoes; o resto (conta, senha, ajustes,
+// instalar addon...) so a janela principal. Uma janelinha comprometida nao vira a janela principal.
+const ACOES_MINI = new Set(['docaTamanho', 'overlayTamanho', 'overlayVoltar', 'overlayModo', 'bannerFechou', 'overlaySoltou',
+  'arrastarInicio', 'overlayMover', 'abrirPainel', 'overlayMenu', 'popupTamanho', 'popupClicou', 'abrirConversa', 'telaResponder',
+  'desfazer', 'concluir', 'reiniciar', 'abrirLink', 'pausar', 'dmTamanho', 'dmMouse', 'dmAbrir', 'alternarChatTela', 'previaSolta']);
+ipcMain.handle('acao', async (e, nome, ...args) => {
   const fn = typeof nome === 'string' && Object.hasOwn(ACOES, nome) ? ACOES[nome] : null;     // nada herdado (constructor...)
   if (!fn) throw new Error(`ação desconhecida: ${nome}`);
+  const principal = janela && !janela.isDestroyed() && e.sender === janela.webContents;
+  if (!principal && !ACOES_MINI.has(nome)) throw new Error(`ação não permitida aqui: ${nome}`);
   try {
     return { ok: true, valor: await fn(...args) };
   } catch (e) {
@@ -652,7 +660,21 @@ ipcMain.handle('acao', async (_e, nome, ...args) => {
 });
 
 // ---------------- vida do app
+// app instalado aberto com porta de depuracao: qualquer programa do PC controlaria o app (e a conta). Fecha.
+if (app.isPackaged && process.argv.some((a) => /^--(remote-debugging-(port|pipe)|inspect(-brk)?)(=|$)/.test(a))) app.exit(0);
+
 app.whenReady().then(() => {
+  // nenhuma janela pede camera, microfone, localizacao, notificacao do Chromium etc. (a tela ao vivo usa a particao dela).
+  // Unica excecao: a previa dos monitores (so video da tela, pedido pelas paginas do proprio app).
+  const doApp = (url) => /^file:/i.test(String(url || ''));
+  const PERM_OK = ['clipboard-sanitized-write'];
+  session.defaultSession.setPermissionRequestHandler((wc, perm, cb, det) => {
+    const soVideo = perm === 'media' && Array.isArray(det && det.mediaTypes) && det.mediaTypes.length > 0
+      && det.mediaTypes.every((t) => t === 'video');
+    cb((soVideo || PERM_OK.includes(perm)) && doApp(wc && wc.getURL()));
+  });
+  session.defaultSession.setPermissionCheckHandler((wc, perm, origem) =>
+    (perm === 'media' || PERM_OK.includes(perm)) && doApp(origem || (wc && wc.getURL())));
   // teste da tela ao vivo: transmite e assiste no mesmo processo (sem servidor, sem login) e fecha sozinho
   if (process.env.RADEON_TELA_TESTE) { require('./tela_teste').rodar(pastaDados(), ICONE); return; }
   const pasta = pastaDados();

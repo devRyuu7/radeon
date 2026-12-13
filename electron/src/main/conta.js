@@ -59,7 +59,7 @@ class Api {
   entrarCodigo(desafio, codigo) { return this.req('POST', '/api/v1/sessoes/codigo', { body: { desafio, codigo } }); }
   esqueciSenha(login) { return this.req('POST', '/api/v1/senha/esqueci', { body: { login } }); }
   redefinirSenha(login, codigo, nova) { return this.req('POST', '/api/v1/senha/redefinir', { body: { login, codigo, nova } }); }
-  definirEmail(email) { return this.req('PUT', '/api/v1/eu/email', { body: { email }, timeout: 30 }); }
+  definirEmail(email, senha) { return this.req('PUT', '/api/v1/eu/email', { body: { email, senha: senha || '' }, timeout: 30 }); }
   reenviarEmail() { return this.req('POST', '/api/v1/eu/email/reenviar', { timeout: 30 }); }
   verificarEmail(codigo) { return this.req('POST', '/api/v1/eu/email/verificar', { body: { codigo } }); }
   seguranca(dois_fatores, senha = '') { return this.req('PATCH', '/api/v1/eu/seguranca', { body: { dois_fatores: !!dois_fatores, senha } }); }

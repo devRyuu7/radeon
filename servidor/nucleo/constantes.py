@@ -78,6 +78,8 @@ CREATE TABLE IF NOT EXISTS emails(
   usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
   email TEXT NOT NULL, verificado INTEGER NOT NULL DEFAULT 0, dois_fatores INTEGER NOT NULL DEFAULT 1);
 CREATE INDEX IF NOT EXISTS emails_email ON emails(email);
+CREATE INDEX IF NOT EXISTS stats_mes ON stats(mes);
+CREATE INDEX IF NOT EXISTS tokens_usuario ON tokens(usuario_id);
 CREATE TABLE IF NOT EXISTS codigos(
   id TEXT PRIMARY KEY,
   usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
