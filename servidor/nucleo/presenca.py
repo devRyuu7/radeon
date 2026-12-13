@@ -1,7 +1,7 @@
 import json
 import time
 
-from nucleo.constantes import ADMIN_USUARIO, ONLINE_ATE, STATUS
+from nucleo.constantes import ADMIN_USUARIO, ONLINE_ATE, STATUS, SEM_BANIDOS
 from nucleo.erros import ApiErro
 
 
@@ -19,7 +19,7 @@ class PresencaMixin:
         So o que ja e publico no perfil (nome, foto, status, RR); quem esta invisivel aparece offline."""
         rows = self._q("SELECT u.id, u.usuario, u.nome, u.cor, u.foto IS NOT NULL tem_foto, u.foto_ver, u.roblox_id, u.criado, "
                        "p.status, p.visto, c.rr, c.partidas FROM usuarios u "
-                       "LEFT JOIN presenca p ON p.usuario_id=u.id LEFT JOIN competitivo c ON c.usuario_id=u.id")
+                       f"LEFT JOIN presenca p ON p.usuario_id=u.id LEFT JOIN competitivo c ON c.usuario_id=u.id WHERE {SEM_BANIDOS}")
         itens = []
         for r in rows:
             st = self._status_de(r if r["visto"] is not None else None)

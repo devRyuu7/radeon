@@ -24,6 +24,7 @@ class Api {
 
   async req(metodo, caminho, { body, raw, tipo = 'application/json', timeout = 12, binario = false, signal = null } = {}) {
     const h = { Accept: 'application/json', 'User-Agent': 'RADEON-App/2.0' };
+    if (Api.dispositivo) h['X-Vertex-Dispositivo'] = Api.dispositivo;       // id do PC (ban pra sempre vale pro PC)
     let data;
     if (raw !== undefined) { data = raw; h['Content-Type'] = tipo; }
     else if (body !== undefined) { data = JSON.stringify(body); h['Content-Type'] = 'application/json'; }
@@ -38,7 +39,10 @@ class Api {
     }
     if (r.status >= 400) {
       let msg = `O servidor respondeu erro ${r.status}.`;
-      try { msg = (await r.json()).erro || msg; } catch (_) { /* sem json */ }
+      let j = {};
+      try { j = await r.json(); msg = j.erro || msg; } catch (_) { /* sem json */ }
+      // conta sem a verificacao do Discord: avisa a tela (abre o passo a passo) em qualquer pedido que der isso
+      if (r.status === 403 && j && j.verificar_discord && Api.aoVerificar) { try { Api.aoVerificar(j); } catch (_) { /* ok */ } }
       throw new ErroApi(r.status, msg);
     }
     if (r.status === 204) return binario ? Buffer.alloc(0) : {};
@@ -65,6 +69,8 @@ class Api {
   seguranca(dois_fatores, senha = '') { return this.req('PATCH', '/api/v1/eu/seguranca', { body: { dois_fatores: !!dois_fatores, senha } }); }
   sair() { return this.req('DELETE', '/api/v1/sessoes'); }
   eu() { return this.req('GET', '/api/v1/eu'); }
+  verificarDiscord(codigo) { return this.req('POST', '/api/v1/eu/discord/verificar', { body: { codigo } }); }
+  informarDiscord(id, nome) { return this.req('PUT', '/api/v1/eu/discord', { body: { id, nome } }); }
   atualizar(campos) { return this.req('PATCH', '/api/v1/eu', { body: campos, timeout: 25 }); }
   enviarFoto(dados, tipo) { return this.req('PUT', '/api/v1/eu/foto', { raw: dados, tipo, timeout: 30 }); }
   removerFoto() { return this.req('DELETE', '/api/v1/eu/foto'); }

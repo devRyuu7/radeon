@@ -383,6 +383,8 @@ function iniciarDiscord() {
   discord = new Presenca(cid, { botaoUrl: serv, log: (m) => motor.log(m) });
   discord.iniciar();
   loops.push(setInterval(() => { try { discord.atualizar(motor.infoDiscord()); } catch (_) { /* ok */ } }, 5000));
+  // Discord aberto no PC: o nome vai pro perfil sozinho (pra saber quem e quem)
+  loops.push(setInterval(() => { try { social.informarDiscord(discord.info().conta); } catch (_) { /* ok */ } }, 30000));
 }
 
 // ---------------- add-on do Blender
@@ -673,6 +675,8 @@ app.whenReady().then(() => {
       && det.mediaTypes.every((t) => t === 'video');
     cb((soVideo || PERM_OK.includes(perm)) && doApp(wc && wc.getURL()));
   });
+  // id do PC em todo pedido ao servidor (ban pra sempre pega o computador, nao so a conta)
+  require('./dispositivo').idDoPc().then((id) => { require('./conta').Api.dispositivo = id; }).catch(() => {});
   session.defaultSession.setPermissionCheckHandler((wc, perm, origem) =>
     (perm === 'media' || PERM_OK.includes(perm)) && doApp(origem || (wc && wc.getURL())));
   // teste da tela ao vivo: transmite e assiste no mesmo processo (sem servidor, sem login) e fecha sozinho

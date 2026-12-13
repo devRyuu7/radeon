@@ -4,7 +4,7 @@ import threading
 import time
 import urllib.error
 
-from nucleo.constantes import ADMIN_USUARIO, MOEDAS, RANKINGS, RE_COR, RE_MES
+from nucleo.constantes import ADMIN_USUARIO, MOEDAS, RANKINGS, RE_COR, RE_MES, SEM_BANIDOS
 from nucleo.erros import ApiErro
 from nucleo.utilitarios import agora, mes_atual, nome_mes
 
@@ -138,7 +138,7 @@ class StatsMixin:
         return {"ok": True}
 
     def _linhas(self, periodo):
-        where, args = ("", ()) if periodo == "total" else ("WHERE s.mes=?", (periodo,))
+        where, args = (f"WHERE {SEM_BANIDOS}", ()) if periodo == "total" else (f"WHERE s.mes=? AND {SEM_BANIDOS}", (periodo,))
         return self._q(
             "SELECT u.id, u.usuario, u.nome, u.cor, u.foto IS NOT NULL tem_foto, u.foto_ver, u.roblox_id, "
             "u.roblox_usuario, u.roblox_nome, "
@@ -219,7 +219,7 @@ class StatsMixin:
         """Rank competitivo (RR que o app calcula do historico: foco, entregas, prazos). Nao muda por mes."""
         rows = self._q(
             "SELECT u.id, u.usuario, u.nome, u.cor, u.foto IS NOT NULL tem_foto, u.foto_ver, u.roblox_id, "
-            "u.roblox_usuario, c.rr, c.partidas FROM usuarios u JOIN competitivo c ON c.usuario_id=u.id WHERE c.partidas>0")
+            f"u.roblox_usuario, c.rr, c.partidas FROM usuarios u JOIN competitivo c ON c.usuario_id=u.id WHERE c.partidas>0 AND {SEM_BANIDOS}")
         return [{"usuario": r["usuario"], "nome": r["nome"] or r["usuario"], "cor": r["cor"], "avatar": self.avatar_url(r),
                  "dono": str(r["usuario"]).strip().lower() == ADMIN_USUARIO, "verificado": self.verificado(r),
                  "roblox": r["roblox_usuario"], "rr": r["rr"], "partidas": r["partidas"], "valor": r["rr"], "_id": r["id"]}
@@ -229,7 +229,7 @@ class StatsMixin:
         """Ranking das horas de Blender na Steam (o total da conta; vale para qualquer periodo)."""
         rows = self._q(
             "SELECT u.id, u.usuario, u.nome, u.cor, u.foto IS NOT NULL tem_foto, u.foto_ver, u.roblox_id, "
-            "u.roblox_usuario, st.blender_min FROM usuarios u JOIN steam st ON st.usuario_id=u.id WHERE st.blender_min>0")
+            f"u.roblox_usuario, st.blender_min FROM usuarios u JOIN steam st ON st.usuario_id=u.id WHERE st.blender_min>0 AND {SEM_BANIDOS}")
         return [{"usuario": r["usuario"], "nome": r["nome"] or r["usuario"], "cor": r["cor"], "avatar": self.avatar_url(r),
                  "dono": str(r["usuario"]).strip().lower() == ADMIN_USUARIO, "verificado": self.verificado(r),
                  "roblox": r["roblox_usuario"], "blender_min": r["blender_min"], "valor": r["blender_min"], "_id": r["id"]}

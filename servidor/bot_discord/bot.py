@@ -352,6 +352,8 @@ class BotDiscord:
         return str(u.get("id") or "?")
 
     def _clique(self, it):
+        if (it.get("data") or {}).get("custom_id") == "verif:gerar":
+            return self._verificacao(it)
         lido = ler_custom_id((it.get("data") or {}).get("custom_id"))
         if not lido:
             return {"type": 4, "data": {"content": "Esse botão é antigo; use /ranking de novo.", "flags": FLAG_EFEMERA}}
@@ -394,6 +396,32 @@ class BotDiscord:
         per = opcoes.get("periodo") if opcoes.get("periodo") in PERIODOS else "mes"
         self._agendar(lambda: self._editar_original(it, aba, per))
         return {"type": 5}                             # "Vertex esta pensando..." e a mensagem chega em seguida
+
+    def _verificacao(self, it):
+        """Botao do canal de verificacao: codigo unico que so a pessoa ve (resposta efemera)."""
+        if not it.get("guild_id"):
+            return {"type": 4, "data": {"content": "Use o botão no canal de verificação do servidor.", "flags": FLAG_EFEMERA}}
+        u = (it.get("member") or {}).get("user") or it.get("user") or {}
+        did = str(u.get("id") or "")
+        nome = str(u.get("global_name") or u.get("username") or "")
+        if u.get("username") and u.get("global_name") and u["username"] != u["global_name"]:
+            nome = f"{u['global_name']} (@{u['username']})"
+        def fazer():
+            try:
+                texto = self.servico.gerar_codigo_discord(did, nome)
+            except Exception as e:  # noqa: BLE001 - a pessoa nunca fica no "pensando..." pra sempre
+                self.log(f"[discord] verificacao: {type(e).__name__}")
+                texto = "Deu um erro aqui. Tente de novo em um minuto."
+            self._responder_original(it, texto)
+        self._agendar(fazer)
+        return {"type": 5, "data": {"flags": FLAG_EFEMERA}}          # "pensando..." so pra pessoa; o codigo vem logo
+
+    def _responder_original(self, it, texto):
+        app = str(it.get("application_id") or self.cfg.app_id)
+        token = str(it.get("token") or "")
+        if not re.fullmatch(r"\d{5,25}", app) or not re.fullmatch(r"[A-Za-z0-9._\-]{10,500}", token):
+            return
+        self.rest.pedir("PATCH", f"/webhooks/{app}/{token}/messages/@original", {"content": texto}, com_token=False)
 
     def _editar_original(self, it, aba, per):
         app = str(it.get("application_id") or self.cfg.app_id)

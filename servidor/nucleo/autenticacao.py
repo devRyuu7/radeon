@@ -77,6 +77,7 @@ class AutenticacaoMixin:
         usuario = str(body.get("usuario") or "").strip()
         senha = str(body.get("senha") or "")
         self._checar_limite(ip)          # antes de qualquer resposta que diga se o nome/e-mail ja existe
+        self.barrar_hw(body.get("_hw"))   # PC banido nao cria conta nova
         if not RE_USUARIO.fullmatch(usuario):
             raise ApiErro(400, "Usuário: 3 a 20 letras, números, _ ou . (sem espaço).")
         if usuario.lower() == ADMIN_USUARIO and os.environ.get("RADEON_ADMIN_CADASTRO") != "1":
@@ -103,6 +104,7 @@ class AutenticacaoMixin:
         u = self._usuario_por_nome(usuario)
         self._registrar_dono("nome", self.chave_nome(nome), u["id"])
         res = {"token": self._novo_token(u["id"], "sessao", "app")}
+        self.lembrar_hw(u["id"], body.get("_hw"))
         if email:
             self._q("INSERT OR REPLACE INTO emails(usuario_id, email, verificado, dois_fatores) VALUES(?,?,0,1)",
                     (u["id"], email))
@@ -133,10 +135,13 @@ class AutenticacaoMixin:
             bons.clear()
         lst = [x for x in bons.get(usuario.lower(), ()) if x != ip][-4:]
         bons[usuario.lower()] = lst + [ip]
+        self.barrar_hw(body.get("_hw"), u)
         ban = self.ban_de(u["id"])
         if ban:
+            self.lembrar_hw(u["id"], body.get("_hw"))       # banido tentando de outro PC: esse PC tambem fica marcado
             quando = "pra sempre" if ban["ate"] == self.BAN_SEMPRE else "até " + time.strftime("%d/%m %H:%M", time.localtime(ban["ate"]))
             raise ApiErro(403, f"Conta banida {quando}." + (f" Motivo: {ban['motivo']}" if ban["motivo"] else ""))
+        self.lembrar_hw(u["id"], body.get("_hw"))
         disp = str(body.get("dispositivo") or "app")[:40]
         e = self._email_de(u["id"])
         if e and e["verificado"] and e["dois_fatores"] and self.correio.ligado:
@@ -179,7 +184,8 @@ class AutenticacaoMixin:
             for sql in ("DELETE FROM com_msgs WHERE sala IN (SELECT 's' || id FROM com_salas WHERE dono_id=?)",
                         "DELETE FROM com_salas WHERE dono_id=?", "DELETE FROM com_msgs WHERE usuario_id=?",
                         "DELETE FROM com_figs WHERE usuario_id=?", "DELETE FROM com_imgs WHERE usuario_id=?",
-                        "DELETE FROM com_lidas WHERE usuario_id=?",
+                        "DELETE FROM com_lidas WHERE usuario_id=?", "DELETE FROM discord_vinculo WHERE usuario_id=?",
+                        "DELETE FROM discord_auto WHERE usuario_id=?", "DELETE FROM dispositivos WHERE usuario_id=?",
                         "DELETE FROM com_mencoes WHERE usuario_id=? OR de_id=?",
                         "DELETE FROM visitas WHERE usuario_id=? OR visitante_id=?",
                         "DELETE FROM admin_usuario WHERE usuario_id=?","DELETE FROM tokens WHERE usuario_id=?", "DELETE FROM stats WHERE usuario_id=?",

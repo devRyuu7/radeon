@@ -98,6 +98,19 @@ CREATE TABLE IF NOT EXISTS admin_usuario(
 CREATE TABLE IF NOT EXISTS admin_log(
   id INTEGER PRIMARY KEY AUTOINCREMENT, texto TEXT NOT NULL, ip TEXT NOT NULL DEFAULT '', em TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS discord_estado(chave TEXT PRIMARY KEY, valor TEXT NOT NULL, em TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS discord_vinculo(
+  usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
+  discord_id TEXT UNIQUE NOT NULL, discord_nome TEXT NOT NULL DEFAULT '', em TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS discord_auto(
+  usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
+  discord_id TEXT NOT NULL, discord_nome TEXT NOT NULL DEFAULT '', em TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS dispositivos(
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, hw TEXT NOT NULL, em TEXT NOT NULL,
+  PRIMARY KEY(usuario_id, hw));
+CREATE TABLE IF NOT EXISTS hw_banidos(hw TEXT PRIMARY KEY, usuario_id INTEGER NOT NULL, em TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS discord_codigos(
+  hash TEXT PRIMARY KEY, discord_id TEXT NOT NULL, discord_nome TEXT NOT NULL DEFAULT '', criado REAL NOT NULL,
+  usado INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS donos(
   tipo TEXT NOT NULL, chave TEXT NOT NULL,
   usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, em TEXT NOT NULL,
@@ -141,3 +154,8 @@ REPO_GITHUB = "devRyuu7/radeon"
 ADMIN_USUARIO = (os.environ.get("RADEON_ADMIN_USUARIO") or "yRyuu3D").strip().lower()
 ADMIN_IPS = {x.strip() for x in (os.environ.get("RADEON_ADMIN_IPS") or "").split(",") if x.strip()}
 NO_AR_DESDE = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+# quem esta banido (pra sempre ou ainda no prazo) some do ranking, da galera e do perfil publico.
+# Usar com a tabela de usuarios com o apelido "u". Os dados ficam guardados: desbaniu, volta tudo.
+SEM_BANIDOS = ("NOT EXISTS (SELECT 1 FROM admin_usuario b WHERE b.usuario_id=u.id AND b.ban_ate IS NOT NULL "
+               "AND (b.ban_ate=-1 OR b.ban_ate>CAST(strftime('%s','now') AS REAL)))")

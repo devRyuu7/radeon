@@ -284,6 +284,19 @@ class Interacoes(unittest.TestCase):
         return {"type": 3, "application_id": APP, "token": "tok_interacao_abcdef", "data": {"custom_id": cid},
                 "member": {"user": {"id": usuario}}, "message": {"id": msg}}
 
+    def test_botao_de_verificacao_manda_codigo_so_pra_pessoa(self):
+        it = self.clique("verif:gerar", usuario="31415926")
+        it["guild_id"] = "1234567"
+        it["member"]["user"].update(username="ze3d", global_name="Zé")
+        st, r = self.post(it)
+        self.assertEqual((st, r["type"], r["data"]["flags"]), (200, 5, 64))
+        patch = [p for p in self.rest.pedidos if p["metodo"] == "PATCH" and p["caminho"].endswith("@original")][-1]
+        self.assertIn("VTX-", patch["payload"]["content"])
+        self.assertFalse(patch["com_token"])
+        it.pop("guild_id")                                   # fora do servidor (DM): nao gera
+        st, r = self.post(it)
+        self.assertEqual((r["type"], r["data"]["flags"]), (4, 64))
+
     def test_ping(self):
         self.assertEqual(self.post({"type": 1}), (200, {"type": 1}))
 

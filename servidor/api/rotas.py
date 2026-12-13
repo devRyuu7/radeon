@@ -54,14 +54,50 @@ def r_moedas(s, h, m, u):
     return {"taxas_brl": s.taxas, "obs": "quanto 1 unidade vale em reais; usado para somar faturamentos"}
 
 
+def _com_hw(h):
+    b = h.json()
+    b["_hw"] = h.headers.get("X-Vertex-Dispositivo", "")       # id do PC (ban pra sempre vale pro PC)
+    return b
+
+
 @rota("POST", "/api/v1/contas")
 def r_registrar(s, h, m, u):
-    return 201, s.registrar(h.json(), h.ip())
+    return 201, s.registrar(_com_hw(h), h.ip())
 
 
 @rota("POST", "/api/v1/sessoes")
 def r_entrar(s, h, m, u):
-    return s.entrar(h.json(), h.ip())
+    return s.entrar(_com_hw(h), h.ip())
+
+
+@rota("POST", "/api/v1/eu/discord/verificar", auth="sessao")
+def r_discord_verificar(s, h, m, u):
+    return s.verificar_codigo_discord(u, h.json())
+
+
+@rota("PUT", "/api/v1/eu/discord", auth="sessao")
+def r_discord_auto(s, h, m, u):
+    return s.discord_automatico(u, h.json())
+
+
+@rota("POST", "/api/v1/admin/verificacao", auth="sessao")
+def r_admin_verificacao(s, h, m, u):
+    return s.admin_verificacao(u, h.ip(), h.json())
+
+
+@rota("POST", "/api/v1/admin/quem", auth="sessao", muda_conta=False)
+def r_admin_quem(s, h, m, u):
+    return s.admin_quem(u, h.ip(), h.json())
+
+
+@rota("POST", "/api/v1/admin/desvincular", auth="sessao")
+def r_admin_desvincular(s, h, m, u):
+    return s.admin_desvincular(u, h.ip(), h.json())
+
+
+@rota("GET", "/api/v1/admin/banidos", auth="sessao", muda_conta=False)
+def r_admin_banidos(s, h, m, u):
+    return s.admin_banidos(u, h.ip())
 
 
 @rota("POST", "/api/v1/sessoes/codigo")

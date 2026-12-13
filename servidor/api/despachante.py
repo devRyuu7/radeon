@@ -188,6 +188,14 @@ class Handler(BaseHTTPRequestHandler):
                         raise ApiErro(401, "Entre na sua conta (token ausente ou expirado).")
                     if auth == "sessao" and tipo != "sessao":
                         raise ApiErro(403, "Tokens de API não podem fazer isso; use o app.")
+                    if u and auth in ("conta", "sessao"):
+                        hw = self.headers.get("X-Vertex-Dispositivo", "")
+                        if hw:
+                            self.servico.barrar_hw(hw, u)       # PC banido: nada funciona
+                            self.servico.lembrar_hw(u["id"], hw)
+                        self.servico.barrar_sem_verificar(u, self.command, caminho)
+                    elif u and self.servico.precisa_verificar(u):
+                        u = None                                  # rota aberta: sem verificar conta como visitante
                 try:
                     res = fn(self.servico, self, m, u)
                 finally:
@@ -206,7 +214,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._enviar(status, dados)
             raise ApiErro(405 if achou_caminho else 404, "Método não permitido." if achou_caminho else "Não existe.")
         except ApiErro as e:
-            self._enviar(e.status, {"erro": e.msg})
+            self._enviar(e.status, {"erro": e.msg, **getattr(e, "extra", {})})
         except Exception as e:      # nunca derruba o servidor
             sys.stderr.write(f"ERRO {self.command} {self.path}: {e!r}\n")
             self._enviar(500, {"erro": "Erro interno do servidor."})

@@ -44,14 +44,17 @@ const AUSENTE_APOS = 5 * 60;
 
 function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abrirLink, popup, ao = {} }) {
   const conta = new Conta(pasta);
-  const st = { enviando: false, erroEnvio: '', amigos: null, avisadosOnline: new Set(), pedidosVistos: null, perfil: null };
+  const st = { enviando: false, erroEnvio: '', amigos: null, avisadosOnline: new Set(), pedidosVistos: null, perfil: null,
+    verificar: null };      // {convite} enquanto a conta precisa da verificacao do Discord
+  Api.aoVerificar = (j) => { if (!st.verificar) { st.verificar = { convite: String(j.convite || '') }; mudou(); } };
   motor.pausado = !conta.logado;
   motor.usuario = conta.usuario;
 
   const api = () => conta.api();
   const info = () => ({ logado: conta.logado, usuario: conta.usuario, servidor: conta.servidor,
     ultimoEnvio: conta.ultimoEnvio, posicoes: conta.posicoes, erroEnvio: st.erroEnvio, enviando: st.enviando,
-    admin: conta.logado && String(conta.usuario || '').trim().toLowerCase() === ADMIN_USUARIO });
+    admin: conta.logado && String(conta.usuario || '').trim().toLowerCase() === ADMIN_USUARIO,
+    verificarDiscord: conta.logado ? st.verificar : null });
   const mudou = () => enviar('conta', info());
 
   function sessaoExpirou() {
@@ -229,7 +232,28 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
     } catch (_) { /* sem internet: tenta de novo depois */ }
   }
 
+  // a conta ja esta verificada no Discord? (o servidor decide; o dono nunca precisa)
+  async function conferirVerificacao() {
+    if (!conta.logado) return;
+    try {
+      const eu = await api().eu();
+      const d = eu.discord || {};
+      const novo = d.precisa ? { convite: String(d.convite || '') } : null;
+      if (JSON.stringify(novo) !== JSON.stringify(st.verificar)) { st.verificar = novo; mudou(); }
+    } catch (_) { /* sem internet: confere depois */ }
+  }
+  // Discord aberto no PC: manda o nome pro perfil (automatico; so quando muda)
+  let discordInformado = '';
+  async function informarDiscord(d) {
+    if (!conta.logado || !d || !/^\d{5,25}$/.test(String(d.id || '')) || !d.nome) return;
+    const k = `${conta.usuario}|${d.id}|${d.nome}`;
+    if (k === discordInformado) return;
+    try { await api().informarDiscord(String(d.id), String(d.nome).slice(0, 40)); discordInformado = k; } catch (_) { /* depois */ }
+  }
+
   function iniciar() {
+    loops.push(setTimeout(conferirVerificacao, 2500));
+    loops.push(setInterval(conferirVerificacao, 5 * 60000));
     loops.push(setTimeout(avisosComunidade, 6000));
     loops.push(setInterval(avisosComunidade, 30000));
     loops.push(setTimeout(() => { enviarStats(); presenca(); }, 1500));
@@ -254,6 +278,8 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
     mudou();
     if (ao.entrou) ao.entrou(res.perfil || { usuario: conta.usuario });
     setTimeout(() => { enviarStats(); presenca(); }, 500);
+    discordInformado = '';
+    conferirVerificacao();
     return { entrou: true, perfil: res.perfil };
   }
 
@@ -371,7 +397,20 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
     return (st.amigos && st.amigos.amigos) || [];
   }
 
-  return { conta, acoes, iniciar, parar, info, enviarStats, compartilhando, podeTransmitir, blenderNaFrente,
+  acoes.verificarDiscord = async (codigo) => {
+    const r = await guard(api().verificarDiscord(String(codigo || '').slice(0, 40)));
+    st.verificar = null; mudou();
+    setTimeout(() => { enviarStats(); presenca(); }, 300);
+    return r;
+  };
+  acoes.adminVerificacao = (o) => guard(api().req('POST', '/api/v1/admin/verificacao', { body: {
+    ...(o && o.canal !== undefined ? { canal: String(o.canal || '') } : {}),
+    ...(o && o.convite !== undefined ? { convite: String(o.convite || '') } : {}),
+    ...(o && o.exigir !== undefined ? { exigir: !!o.exigir } : {}) } }));
+  acoes.adminQuem = (usuario) => guard(api().req('POST', '/api/v1/admin/quem', { body: { usuario: String(usuario || '') } }));
+  acoes.adminDesvincular = (usuario) => guard(api().req('POST', '/api/v1/admin/desvincular', { body: { usuario: String(usuario || '') } }));
+  acoes.adminBanidos = () => guard(api().req('GET', '/api/v1/admin/banidos'));
+  return { conta, acoes, iniciar, parar, info, enviarStats, compartilhando, podeTransmitir, blenderNaFrente, informarDiscord,
     listaAmigos, statusAtual };
 }
 

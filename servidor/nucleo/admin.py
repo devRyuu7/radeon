@@ -4,7 +4,7 @@ import math
 import secrets
 import time
 
-from nucleo.constantes import ADMIN_IPS, ADMIN_USUARIO, RE_USUARIO
+from nucleo.constantes import ADMIN_IPS, ADMIN_USUARIO, RE_USUARIO, SEM_BANIDOS
 from nucleo.erros import ApiErro
 from nucleo.utilitarios import agora, hash_senha, mes_atual
 
@@ -97,17 +97,21 @@ class AdminMixin:
             raise ApiErro(400, "Duração inválida.")
         ate = self.BAN_SEMPRE if horas == 0 else time.time() + horas * 3600
         self._admin_usuario_set(alvo["id"], ban_ate=ate, ban_motivo=motivo)
+        pcs = self.banir_hws(alvo["id"]) if ate == self.BAN_SEMPRE else 0     # pra sempre: os PCs dela tambem
+        self.esquecer_ranking()                                               # some do ranking na hora
         self._q("DELETE FROM tokens WHERE usuario_id=?", (alvo["id"],))      # sai de todo lugar na hora
         self.esquecer_sessoes(alvo["id"])
         for h, c in list(self.sessoes.items()):
             if c[0]["id"] == alvo["id"]:
                 self.sessoes.pop(h, None)
         self._log_admin(ip, f"[admin] {u['usuario']} baniu @{alvo['usuario']} ({'pra sempre' if horas == 0 else f'{horas}h'}) em {agora()}")
-        return {"ok": True, "usuario": alvo["usuario"], "ban": self.ban_de(alvo["id"])}
+        return {"ok": True, "usuario": alvo["usuario"], "ban": self.ban_de(alvo["id"]), "pcs": pcs}
 
     def admin_desbanir(self, u, ip, body):
         alvo = self._alvo_admin(u, ip, body)
         self._admin_usuario_set(alvo["id"], ban_ate=None, ban_motivo=None)
+        self.desbanir_hws(alvo["id"])
+        self.esquecer_ranking()
         self._log_admin(ip, f"[admin] {u['usuario']} desbaniu @{alvo['usuario']} em {agora()}")
         return {"ok": True, "usuario": alvo["usuario"]}
 
@@ -217,7 +221,7 @@ class AdminMixin:
 
     def perfil_publico(self, usuario, periodo=None, visitante_id=None):
         u = self._usuario_por_nome(usuario)
-        if not u:
+        if not u or self.ban_de(u["id"]):              # banido some: o perfil fica como se nao existisse
             raise ApiErro(404, "Usuário não encontrado.")
         try:
             self.contar_visita(u["id"], visitante_id)
@@ -225,6 +229,7 @@ class AdminMixin:
             print(f"[visitas] erro: {e}")
         d = self.publico(u)
         d["visualizacoes"] = self.visitas_de(u["id"])
+        d["discord_nome"] = self.discord_nome_publico(u["id"])     # pra galera reconhecer quem e quem
         d["status"] = self.status_publico(u["id"])
         d["capa"] = self.capa_url(u)
         d["blender_steam"] = self.blender_steam(u["id"])

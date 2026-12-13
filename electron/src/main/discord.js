@@ -91,7 +91,11 @@ class Conexao {
       this.fechar();
       throw new Error(`o Discord recusou o Application ID (${d.message || (d.data || {}).message || 'recusou'})`);
     }
-    this.usuario = ((d.data || {}).user || {}).username || null;
+    const u = (d.data || {}).user || {};
+    this.usuario = u.username || null;
+    // quem esta logado no Discord deste PC (vai pro perfil do Vertex pra saber quem e quem)
+    this.conta = /^\d{5,25}$/.test(String(u.id || '')) ? { id: String(u.id),
+      nome: u.global_name && u.global_name !== u.username ? `${u.global_name} (@${u.username})` : String(u.username || '') } : null;
     return this.usuario;
   }
 
@@ -187,7 +191,7 @@ class Presenca {
     } finally { this.ocupado = false; }
   }
   info() {
-    return { estado: this.estado, erro: this.erro, usuario: this.usuario };
+    return { estado: this.estado, erro: this.erro, usuario: this.usuario, conta: this.con.conta || null };
   }
 }
 

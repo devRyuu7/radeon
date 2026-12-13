@@ -13,9 +13,10 @@ from nucleo.sinalizacao import SinalizacaoMixin
 from nucleo.stats import StatsMixin
 from nucleo.tela import TelaMixin
 from nucleo.tokens import TokensMixin
+from nucleo.verificacao import DispositivoMixin, VerificacaoMixin
 
 
 class Servico(AutenticacaoMixin, EmailMixin, DonosMixin, PerfilMixin, CapaMixin, TokensMixin,
               EntradaMixin, PresencaMixin, AmigosMixin, TelaMixin, SinalizacaoMixin, StatsMixin, AdminMixin,
-              ComunidadeMixin, ServicoBase):
+              ComunidadeMixin, VerificacaoMixin, DispositivoMixin, ServicoBase):
     """Tudo que o servidor faz, sem HTTP (da pra testar direto)."""

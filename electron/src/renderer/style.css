@@ -1887,3 +1887,12 @@ body.wg-esticando, body.wg-esticando * { cursor: ew-resize !important; user-sele
 .vxi-q.on { background: var(--acc); border-color: var(--acc); }
 .vxi-q.on b, .vxi-q.on span, .vxi-q.on small { color: #111; }
 .gate-idioma { position: fixed; top: 46px; right: 18px; z-index: 2; }
+
+/* admin: lista de banidos */
+.ad-lista { display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow: auto; }
+.ad-ban-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px;
+  border: 1px solid rgba(255,255,255,.08); border-radius: 8px; }
+.ad-ban-item .mudo { margin-left: 6px; }
+/* tela de verificacao do Discord */
+.vf-passos { margin: 10px 0 4px; padding-left: 20px; line-height: 1.7; }
+.vf-codigo { font-family: ui-monospace, Consolas, monospace; letter-spacing: 2px; text-transform: uppercase; text-align: center; font-size: 18px; }

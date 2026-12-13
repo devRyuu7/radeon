@@ -49,9 +49,9 @@ class Servidor(unittest.TestCase):
         cls.serv.db.close()
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
-    def req(self, metodo, caminho, body=None, token=None, raw=None, ctype="application/json"):
+    def req(self, metodo, caminho, body=None, token=None, raw=None, ctype="application/json", headers=None):
         data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
-        h = {"Content-Type": ctype}
+        h = {"Content-Type": ctype, **(headers or {})}
         if token:
             h["Authorization"] = "Bearer " + token
         r = urllib.request.Request(self.base + caminho, data=data, method=metodo, headers=h)
@@ -936,6 +936,81 @@ class ServidorNaTurso(Servidor):
             self.assertEqual(self.req("POST", "/api/v1/eu/email/verificar", {"codigo": enviados[-1][2]}, token=tok)[0], 200)
         finally:
             self.serv.correio = antes
+
+    def test_26_ban_pra_sempre_pc_e_verificacao_discord(self):
+        st, d = self.req("POST", "/api/v1/sessoes", {"usuario": rs.ADMIN_USUARIO, "senha": "segredo1"})
+        admin = d["token"] if st == 200 else self.conta(rs.ADMIN_USUARIO)
+        pc = {"X-Vertex-Dispositivo": "ab" * 32}
+        st, d = self.req("POST", "/api/v1/contas", {"usuario": "trapaca_3d", "senha": "segredo1"}, headers=pc)
+        tok = d["token"]
+        self.assertEqual(self.req("PUT", "/api/v1/eu/stats", {"meses": {MES: {"foco_seg": 900, "entregas": 2}}},
+                                  token=tok, headers=pc)[0], 200)
+        self.assertEqual(self.req("PUT", "/api/v1/eu/discord", {"id": "123456789", "nome": "Trapaceiro"},
+                                  token=tok, headers=pc)[0], 200)
+        self.assertEqual(self.req("GET", "/api/v1/usuarios/trapaca_3d")[1]["discord_nome"], "Trapaceiro")
+        nomes = lambda: [i["usuario"] for i in self.req("GET", "/api/v1/ranking?por=foco&limite=200")[1]["itens"]]
+        self.assertIn("trapaca_3d", nomes())
+        # ban pra sempre: some do ranking, da galera e do perfil; o PC fica banido
+        st, r = self.req("POST", "/api/v1/admin/banir", {"usuario": "trapaca_3d", "horas": 0}, token=admin)
+        self.assertEqual((st, r["pcs"]), (200, 1))
+        self.assertNotIn("trapaca_3d", nomes())
+        self.assertNotIn("trapaca_3d", [i["usuario"] for i in self.req("GET", "/api/v1/galera?limite=200")[1]["itens"]])
+        self.assertEqual(self.req("GET", "/api/v1/usuarios/trapaca_3d")[0], 404)
+        self.assertIn("trapaca_3d", [i["usuario"] for i in self.req("GET", "/api/v1/admin/banidos", token=admin)[1]["itens"]])
+        # o PC do dono nunca e banido (alguem que logou no computador do dono)
+        dono_pc = {"X-Vertex-Dispositivo": "cd" * 32}
+        self.assertEqual(self.req("GET", "/api/v1/eu", token=admin, headers=dono_pc)[0], 200)
+        t2 = self.req("POST", "/api/v1/contas", {"usuario": "visita_3d", "senha": "segredo1"}, headers=dono_pc)[1]["token"]
+        self.assertEqual(self.req("GET", "/api/v1/eu", token=t2, headers=dono_pc)[0], 200)
+        self.assertEqual(self.req("POST", "/api/v1/admin/banir", {"usuario": "visita_3d", "horas": 0}, token=admin)[1]["pcs"], 0)
+        self.assertEqual(self.req("GET", "/api/v1/eu", token=admin, headers=dono_pc)[0], 200)
+        # outra conta no mesmo PC: nao entra nem cria
+        st, d = self.req("POST", "/api/v1/contas", {"usuario": "outra_3d", "senha": "segredo1"}, headers=pc)
+        self.assertEqual(st, 403, d)
+        self.conta("limpa_3d")
+        self.serv.falhas.clear()
+        self.assertEqual(self.req("POST", "/api/v1/sessoes", {"usuario": "limpa_3d", "senha": "segredo1"}, headers=pc)[0], 403)
+        # o Discord da conta banida nao gera codigo
+        self.assertIn("banida", self.serv.gerar_codigo_discord("123456789", "Trapaceiro"))
+        # desbanir: volta tudo
+        self.assertEqual(self.req("POST", "/api/v1/admin/desbanir", {"usuario": "trapaca_3d"}, token=admin)[0], 200)
+        self.assertIn("trapaca_3d", nomes())
+        self.serv.falhas.clear()
+        self.assertEqual(self.req("POST", "/api/v1/sessoes", {"usuario": "limpa_3d", "senha": "segredo1"}, headers=pc)[0], 200)
+
+        # verificacao pelo Discord: o bot posta o botao; ligado, quem nao verificou so ve o pedido de verificacao
+        postados = []
+
+        class Rest:
+            def pedir(self, metodo, caminho, payload=None, *a, **k):
+                postados.append((metodo, caminho, payload))
+                return {"id": "5555555"}
+        self.serv.bot_discord = type("Bot", (), {"cfg": type("C", (), {"token": "x"})(), "rest": Rest()})()
+        try:
+            self.assertEqual(self.req("POST", "/api/v1/admin/verificacao", {"exigir": True}, token=admin)[0], 400)
+            st, r = self.req("POST", "/api/v1/admin/verificacao", {"canal": "12345678", "convite": "https://discord.gg/vertex",
+                                                                    "exigir": True}, token=admin)
+            self.assertEqual((st, r["msg"]), (200, "5555555"), r)
+            self.assertEqual(postados[-1][2]["components"][0]["components"][0]["custom_id"], "verif:gerar")
+            novo = self.conta("novato_3d")
+            st, d = self.req("GET", "/api/v1/eu/amigos", token=novo)
+            self.assertEqual((st, d.get("verificar_discord"), d.get("convite")), (403, True, "https://discord.gg/vertex"))
+            eu = self.req("GET", "/api/v1/eu", token=novo)[1]
+            self.assertTrue(eu["discord"]["precisa"])
+            self.assertEqual(self.req("GET", "/api/v1/eu/amigos", token=admin)[0], 200)        # o dono nunca precisa
+            texto = self.serv.gerar_codigo_discord("987654321", "Novato (@novato)")
+            cod = texto.split("`")[1]
+            self.assertEqual(self.req("POST", "/api/v1/eu/discord/verificar", {"codigo": "VTX-AAAA-AAAA"}, token=novo)[0], 400)
+            st, d = self.req("POST", "/api/v1/eu/discord/verificar", {"codigo": cod.lower()}, token=novo)
+            self.assertEqual((st, d["discord"]), (200, "Novato (@novato)"), d)
+            self.assertEqual(self.req("GET", "/api/v1/eu/amigos", token=novo)[0], 200)
+            self.assertEqual(self.req("POST", "/api/v1/eu/discord/verificar", {"codigo": cod}, token=novo)[0], 400)   # uma vez so
+            self.assertIn("já está ligado", self.serv.gerar_codigo_discord("987654321", "Novato"))
+            q = self.req("POST", "/api/v1/admin/quem", {"usuario": "novato_3d"}, token=admin)[1]
+            self.assertEqual(q["discord"]["discord_id"], "987654321")
+        finally:
+            self.req("POST", "/api/v1/admin/verificacao", {"exigir": False}, token=admin)
+            del self.serv.bot_discord
 
     def test_25_sessoes_ranking_e_reserva(self):
         # no maximo 20 sessoes por conta (as mais velhas caem)

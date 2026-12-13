@@ -102,6 +102,7 @@ class ServicoBase:
         d["blender_steam"] = self.blender_steam(u["id"])
         d["competitivo"] = self.competitivo_de(u["id"])
         d["ocio_seg"] = self.ocio_de(u["id"])          # tempo de ocio definido pelo admin (null = padrao do app)
+        d["discord"] = self.dados_discord(u)            # verificacao pelo bot + Discord visto aberto no PC
         return d
 
     def competitivo_de(self, uid):
