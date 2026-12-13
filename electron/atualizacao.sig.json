@@ -1,6 +1,6 @@
 {
  "v": 1,
- "em": "2026-12-13T13:44:00.007Z",
+ "em": "2026-12-13T20:20:54.163Z",
  "arquivos": [
   [
    "comissoes_addon.py",
@@ -44,7 +44,7 @@
   ],
   [
    "electron/src/main/conta.js",
-   "9228546bef2b75b9bb7f68385779ddeaab91efbcd9408133efca38e5d54e2e23"
+   "b6361c18d81d82d96e3dd6756ef7dd8da8bc2eae37e5feb9e0df9a2501829810"
   ],
   [
    "electron/src/main/core/analisadores.js",
@@ -96,7 +96,11 @@
   ],
   [
    "electron/src/main/discord.js",
-   "6d6591214fe71f390491af25b628644c3ffcc59790bd72a729fae36c23de9021"
+   "0785c4602eec742d426c3ed9feedc0fc0de44f08f6f491208d7067a037bff081"
+  ],
+  [
+   "electron/src/main/dispositivo.js",
+   "2118b61a46aa2257ae542d8344f75568c7dc0386d81d5aa322756bfa63f9a8bc"
   ],
   [
    "electron/src/main/dms.js",
@@ -140,7 +144,7 @@
   ],
   [
    "electron/src/main/main.js",
-   "c0be763303023f8ca5614fdb6ecde898cc7784d11a10d264a32f0850f4570667"
+   "2501a8b047db13bb14bcf888d64bd91952540c99d5f8ee2039a5d1c8c67d3321"
   ],
   [
    "electron/src/main/mini.js",
@@ -176,7 +180,7 @@
   ],
   [
    "electron/src/main/social.js",
-   "9b5681c6dac4c35c22b0efec25824c592536dee971b1630ec90a4c92516006c7"
+   "972d683996ff0c713b65798091b63276d95397f0e1b0b4ef1ea6ab2987aa5397"
   ],
   [
    "electron/src/main/som_sem.js",
@@ -300,11 +304,11 @@
   ],
   [
    "electron/src/renderer/index.html",
-   "d0d4be218dc387e3dcad0dee433c2d1d926b480a142bba376b6457ee36c9d896"
+   "75948a488d459ca2f55cb0040b932f27db945a6fa689ea43fe6be359f12639c9"
   ],
   [
    "electron/src/renderer/js/admin.js",
-   "9410fd891f607aa5a140670219209b81a98ad1936158bd2dffe11092b264b422"
+   "e8c8faa0718130c0d9510a76decb2d310aa9a23c8546e62d59076cf204e1e467"
   ],
   [
    "electron/src/renderer/js/ajustes.js",
@@ -431,6 +435,10 @@
    "e9bd8ab6836ca536882d1ce5cd70a63d1f0c5bdd310f9afa9dc4ee70c6498c52"
   ],
   [
+   "electron/src/renderer/js/verificacao.js",
+   "964a75dd9f969fc5aa8331fc78605f95e9c43d14a05f029552034703dcfc94ef"
+  ],
+  [
    "electron/src/renderer/mini/borda.html",
    "8b4530ac578932fe386fe790c5ec8aa7dd55d52ceb15e1970bd3804a819047e8"
   ],
@@ -480,7 +488,7 @@
   ],
   [
    "electron/src/renderer/style.css",
-   "3e728c6b61555a96e68f41bacc7a53a5b609329b3a4dce11ec489eb1f46061e6"
+   "7f3b2b7074552f766140ad44f238b1f90e0b2ea781329ccd4eba33860475f057"
   ],
   [
    "electron/src/renderer/tela/assistir.css",
@@ -527,5 +535,5 @@
    "a139966a0d025626e7b21268fec9295e9bbaff7ca5d6dbc7342018e95d381420"
   ]
  ],
- "assinatura": "InpdCg8NYeNxcCBGjhGt7gtnIg8OfSaOZq+yhEEVgNPU/nsgnOlGg5ModrXPKCl6BGf3yjU8ga7C3uRXHWmRAQ=="
+ "assinatura": "NDjwn8N4RUVNM4WpgHBNPJt8w5wBa1SOrrTYTzeMXO9+QCKX3mh0Da3+EE/MnbvxRTIxC1uKfYEXVDp2L3r8Cw=="
 }
