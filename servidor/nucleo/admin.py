@@ -1,5 +1,6 @@
 import datetime as dt
 import json
+import math
 import secrets
 import time
 
@@ -16,12 +17,31 @@ class AdminMixin:
             return False
         return not ADMIN_IPS or ip in ADMIN_IPS
 
+    def _log_admin(self, ip, texto):
+        """Toda acao de admin fica registrada no banco (alem do log do Render), pra dar pra auditar depois."""
+        print(texto)
+        try:
+            self._q("INSERT INTO admin_log(texto, ip, em) VALUES(?,?,?)", (texto[:500], str(ip)[:64], agora()))
+        except Exception as e:      # registro nunca impede a acao
+            print(f"[admin] falhou gravar o registro: {e!r}")
+
     def forcar_reinicio(self, u, ip):
         if not self._eh_admin(u, ip):
             raise ApiErro(403, "Essa ação é só para o admin.")
+        self._log_admin(ip, f"[admin] {u['usuario']} forcou o reinicio de todo mundo em {agora()}")
         agora_iso = agora()
         self._q("INSERT OR REPLACE INTO admin_cmd(chave, valor, em) VALUES('reiniciar_apos', ?, ?)", (agora_iso, agora_iso))
         return {"ok": True, "em": agora_iso}
+
+    @staticmethod
+    def _horas(body):
+        try:
+            h = float(body.get("horas") or 0)
+        except (TypeError, ValueError):
+            raise ApiErro(400, "Duração inválida.")
+        if not math.isfinite(h) or h < 0 or h > 24 * 365 * 10:
+            raise ApiErro(400, "Duração inválida.")
+        return h
 
     def comando_app(self):
         r = self._q("SELECT valor FROM admin_cmd WHERE chave='reiniciar_apos'", um=True)
@@ -71,7 +91,7 @@ class AdminMixin:
 
     def admin_banir(self, u, ip, body):
         alvo = self._alvo_admin(u, ip, body)
-        horas = float(body.get("horas") or 0)
+        horas = self._horas(body)
         motivo = str(body.get("motivo") or "").strip()[:200]
         if horas < 0:
             raise ApiErro(400, "Duração inválida.")
@@ -82,13 +102,13 @@ class AdminMixin:
         for h, c in list(self.sessoes.items()):
             if c[0]["id"] == alvo["id"]:
                 self.sessoes.pop(h, None)
-        print(f"[admin] {u['usuario']} baniu @{alvo['usuario']} ({'pra sempre' if horas == 0 else f'{horas}h'}) em {agora()}")
+        self._log_admin(ip, f"[admin] {u['usuario']} baniu @{alvo['usuario']} ({'pra sempre' if horas == 0 else f'{horas}h'}) em {agora()}")
         return {"ok": True, "usuario": alvo["usuario"], "ban": self.ban_de(alvo["id"])}
 
     def admin_desbanir(self, u, ip, body):
         alvo = self._alvo_admin(u, ip, body)
         self._admin_usuario_set(alvo["id"], ban_ate=None, ban_motivo=None)
-        print(f"[admin] {u['usuario']} desbaniu @{alvo['usuario']} em {agora()}")
+        self._log_admin(ip, f"[admin] {u['usuario']} desbaniu @{alvo['usuario']} em {agora()}")
         return {"ok": True, "usuario": alvo["usuario"]}
 
     def admin_renomear(self, u, ip, body):
@@ -104,7 +124,7 @@ class AdminMixin:
         antigo = alvo["usuario"]
         self._q("UPDATE usuarios SET usuario=? WHERE id=?", (novo, alvo["id"]))
         self.esquecer_sessoes(alvo["id"])
-        print(f"[admin] {u['usuario']} renomeou @{antigo} para @{novo} em {agora()}")
+        self._log_admin(ip, f"[admin] {u['usuario']} renomeou @{antigo} para @{novo} em {agora()}")
         return {"ok": True, "antes": antigo, "usuario": novo}
 
     def admin_ocio(self, u, ip, body):
@@ -120,7 +140,7 @@ class AdminMixin:
             raise ApiErro(400, "Tempo de ócio: de 15 segundos a 60 minutos (ou vazio pro padrão).")
         self._admin_usuario_set(alvo["id"], ocio_seg=seg)
         self.esquecer_sessoes(alvo["id"])
-        print(f"[admin] {u['usuario']} pos o ocio de @{alvo['usuario']} em {seg or 'padrao'} em {agora()}")
+        self._log_admin(ip, f"[admin] {u['usuario']} pos o ocio de @{alvo['usuario']} em {seg or 'padrao'} em {agora()}")
         return {"ok": True, "usuario": alvo["usuario"], "ocio_seg": seg}
 
     def comunidade_fechada(self):
@@ -141,15 +161,15 @@ class AdminMixin:
             raise ApiErro(403, "Essa ação é só para o admin.")
         if not body.get("fechar"):
             self._q("DELETE FROM admin_cmd WHERE chave='com_fechada'")
-            print(f"[admin] {u['usuario']} reabriu a comunidade em {agora()}")
+            self._log_admin(ip, f"[admin] {u['usuario']} reabriu a comunidade em {agora()}")
             return {"ok": True, "fechada": None}
-        horas = float(body.get("horas") or 0)
+        horas = self._horas(body)
         motivo = str(body.get("motivo") or "").strip()[:240]
         if not motivo:
             raise ApiErro(400, "Escreve o motivo: é o que a galera vai ver.")
         valor = json.dumps({"motivo": motivo, "ate": time.time() + horas * 3600 if horas > 0 else None})
         self._q("INSERT OR REPLACE INTO admin_cmd(chave, valor, em) VALUES('com_fechada', ?, ?)", (valor, agora()))
-        print(f"[admin] {u['usuario']} fechou a comunidade ({horas or 'sem prazo'}h) em {agora()}")
+        self._log_admin(ip, f"[admin] {u['usuario']} fechou a comunidade ({horas or 'sem prazo'}h) em {agora()}")
         return {"ok": True, "fechada": self.comunidade_fechada()}
 
     def admin_trocar_senha(self, u, ip, body):
@@ -164,9 +184,9 @@ class AdminMixin:
             raise ApiErro(400, "A senha nova precisa ter pelo menos 6 caracteres.")
         sal = secrets.token_bytes(16)
         self._q("UPDATE usuarios SET senha_hash=?, sal=? WHERE id=?", (hash_senha(nova, sal), sal, alvo["id"]))
-        self._q("DELETE FROM tokens WHERE usuario_id=? AND tipo='sessao'", (alvo["id"],))
+        self._q("DELETE FROM tokens WHERE usuario_id=?", (alvo["id"],))       # sessoes e tokens de API
         self.esquecer_sessoes(alvo["id"])
-        print(f"[admin] {u['usuario']} trocou a senha de @{alvo['usuario']} em {agora()}")
+        self._log_admin(ip, f"[admin] {u['usuario']} trocou a senha de @{alvo['usuario']} em {agora()}")
         return {"ok": True, "usuario": alvo["usuario"]}
 
     # mesma pessoa abrindo o mesmo perfil dentro desse tempo conta uma vez so

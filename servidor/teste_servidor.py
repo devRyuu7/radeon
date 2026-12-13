@@ -17,6 +17,7 @@ import urllib.error
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.environ.setdefault("RADEON_ADMIN_CADASTRO", "1")     # os testes criam a conta do dono do zero
 import rank_server as rs  # noqa: E402
 
 PNG_1PX = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
@@ -86,7 +87,7 @@ class Servidor(unittest.TestCase):
         tok = self.conta("bruno")
         st, p = self.req("PATCH", "/api/v1/eu", {"nome": "Bruno Rigs", "bio": "rigger", "cor": "#7C4DFF",
                                                   "roblox": "Builderman",
-                                                  "discord_webhook": "https://discord.com/api/webhooks/1/abc"},
+                                                  "discord_webhook": "https://discord.com/api/webhooks/111111/" + "a" * 40},
                          token=tok)
         self.assertEqual(st, 200, p)
         self.assertEqual(p["roblox"]["usuario"], "builderman")
@@ -130,7 +131,7 @@ class Servidor(unittest.TestCase):
     def test_03_ranking_moedas_e_aviso_discord(self):
         a = self.conta("carla")
         b = self.conta("davi")
-        self.req("PATCH", "/api/v1/eu", {"discord_webhook": "https://discord.com/api/webhooks/2/xyz"}, token=a)
+        self.req("PATCH", "/api/v1/eu", {"discord_webhook": "https://discord.com/api/webhooks/222222/" + "x" * 40}, token=a)
         self.discord.clear()
         mes = {"foco_seg": 3600 * 10, "entregas": 2, "faturamento": {"BRL": 300, "USD": 0, "ROBUX": 10000}}
         self.assertEqual(self.req("PUT", "/api/v1/eu/stats", {"meses": {MES: mes}}, token=a)[0], 200)
@@ -657,6 +658,42 @@ class Servidor(unittest.TestCase):
         self.serv._com_spam.clear()
 
 
+    def test_24_blindagem_de_seguranca(self):
+        tok = self.conta("seg_3d")
+        # corpo grande demais em rota sem imagem: recusa antes de ler; NaN no JSON: 400
+        self.assertEqual(self.req("POST", "/api/v1/sessoes", raw=b"{" + b" " * (300 * 1024) + b"}")[0], 413)
+        self.assertEqual(self.req("POST", "/api/v1/eu/comissoes", raw=b'{"texto":"x","valor":NaN}', token=tok)[0], 400)
+        self.assertEqual(self.req("GET", "/api/v1/ranking?limite=abc")[0], 200)
+        # mes futuro e ignorado; o mes atual nao passa do tempo que ja correu
+        self.req("PUT", "/api/v1/eu/stats", {"meses": {"2099-12": {"foco_seg": 999}, MES: {"foco_seg": 10 ** 9}}}, token=tok)
+        st, p = self.req("GET", f"/api/v1/usuarios/seg_3d?periodo={MES}")
+        self.assertLessEqual(p["mes"]["foco_seg"], (int(MES[-2:]) and 32) * 86400)
+        self.assertLess(p["mes"]["foco_seg"], 10 ** 9)
+        # token de API morre quando a senha e trocada
+        st, t = self.req("POST", "/api/v1/eu/tokens", {"nome": "bot"}, token=tok)
+        api = t["token"]
+        self.assertEqual(self.req("POST", "/api/v1/eu/senha", {"atual": "segredo1", "nova": "segredo2"}, token=tok)[0], 200)
+        self.assertEqual(self.req("GET", "/api/v1/eu", token=api)[0], 401)
+        self.assertEqual(self.req("GET", "/api/v1/eu", token=tok)[0], 200)
+        # webhook so com o formato real do Discord
+        self.assertEqual(self.req("PATCH", "/api/v1/eu", {"discord_webhook": "https://discord.com/api/webhooks/x"}, token=tok)[0], 400)
+        # chute de senha na mesma conta trava, mesmo vindo de IPs diferentes
+        self.serv.falhas.clear()
+        for i in range(self.serv.FALHAS_CONTA):
+            self.serv.falhas.pop("127.0.0.1", None)
+            self.assertEqual(self.req("POST", "/api/v1/sessoes", {"usuario": "seg_3d", "senha": f"errada{i}"})[0], 401)
+        self.serv.falhas.pop("127.0.0.1", None)
+        self.assertEqual(self.req("POST", "/api/v1/sessoes", {"usuario": "seg_3d", "senha": "segredo2"})[0], 429)
+        self.serv.falhas.clear()
+        # excluir conta: sai das salas onde era convidada (quem pegar o nome depois nao entra)
+        dono = self.conta("dona_sala")
+        st, sala = self.req("POST", "/api/v1/comunidade/salas", {"nome": "segredo", "quem": "convidados",
+                                                                 "convidados": ["seg_3d"]}, token=dono)
+        self.assertIn(st, (200, 201), sala)
+        self.assertEqual(self.req("DELETE", "/api/v1/eu", {"senha": "segredo2"}, token=tok)[0], 200)
+        novo = self.conta("seg_3d")
+        self.assertEqual(self.req("GET", f"/api/v1/comunidade/{sala['id']}/msgs", token=novo)[0], 403)
+
 class TursoFalsa:
     """Imita a API HTTP /v2/pipeline da Turso usando um SQLite local (para testar o backend Turso sem internet)."""
 
@@ -891,8 +928,11 @@ class ServidorNaTurso(Servidor):
         nomes = zipfile.ZipFile(io.BytesIO(dados)).namelist()
         raiz = nomes[0].split("/", 1)[0] + "/"
         rel = {n[len(raiz):] for n in nomes}
-        for obrig in ("app.py", "RADEON.pyw", "atualizador.py", "servidor/rank_server.py"):
+        for obrig in ("app.py", "RADEON.pyw", "atualizador.py", "comissoes_addon.py", "electron/package.json",
+                      "electron/src/main/main.js"):
             self.assertIn(obrig, rel)
+        # o pacote e publico: so leva o app (nada do servidor, cloudflare, n8n, docs)
+        self.assertFalse(any(r.startswith(("servidor/", "cloudflare/", "n8n/", "docs/", "site/")) for r in rel))
         for proibido in ("voz.json", "conta.json", "config.json", "dados.json", "memoria.json"):
             self.assertNotIn(proibido, rel)
         self.assertFalse(any(r.startswith(("servidor/dados/", ".git/")) or "__pycache__" in r

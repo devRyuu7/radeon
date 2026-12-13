@@ -346,7 +346,12 @@ def _como_abrir():
         with open(os.path.join(_pasta_app(), "radeon_app.json"), encoding="utf-8") as f:
             info = json.load(f)
         cmd = info.get("cmd")
-        if cmd and os.path.exists(cmd[0]):
+        # so aceita o proprio app: o exe do RADEON/Vertex sozinho, ou o electron.exe de desenvolvimento.
+        # (um comando qualquer escrito nesse arquivo rodaria toda vez que o Blender abrisse)
+        nome = os.path.basename(str(cmd[0])).lower() if isinstance(cmd, list) and cmd else ""
+        ok = (len(cmd) == 1 and nome in ("radeon.exe", "vertex.exe")) or (len(cmd) == 2 and nome == "electron.exe") \
+            if nome else False
+        if ok and all(isinstance(x, str) for x in cmd) and os.path.exists(cmd[0]):
             reg = (cmd, info.get("pasta") or os.path.dirname(cmd[0]))
     except (OSError, ValueError, AttributeError):
         pass

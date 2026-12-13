@@ -1,3 +1,4 @@
+import time
 import secrets
 import threading
 
@@ -32,6 +33,20 @@ class ServicoBase:
         self.sessoes = {}         # hash do token -> (linha, tipo, guardado_em, usado_gravado_em)
         self.fala = fala.Fala("")  # main() liga com a chave do Fish (FISH_API_KEY)
         self.supabase_url = ""     # main() preenche (link /baixar do instalador)
+
+    def _limite(self, chave, n, janela_s):
+        """Limite simples na memoria: True se ainda pode (e ja conta esta vez); False se estourou."""
+        t = time.time()
+        mem = self.__dict__.setdefault("_limites", {})
+        if len(mem) > 50000:
+            mem.clear()
+        lst = [x for x in mem.get(chave, ()) if t - x < janela_s]
+        if len(lst) >= n:
+            mem[chave] = lst
+            return False
+        lst.append(t)
+        mem[chave] = lst
+        return True
 
     def _q(self, sql, args=(), um=False):
         with self.lock:

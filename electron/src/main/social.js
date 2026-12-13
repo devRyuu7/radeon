@@ -19,6 +19,10 @@ function provarQueEGente(servidor) {
     w.webContents.on('did-navigate', (_e, url) => ver(url));
     w.webContents.on('did-navigate-in-page', (_e, url) => ver(url));
     w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    // fica no servidor: nada de ser levada pra outro site (ou file://) por redirecionamento
+    const origem = new URL(String(servidor)).origin;
+    w.webContents.on('will-navigate', (e, u) => { try { if (new URL(u).origin !== origem) e.preventDefault(); } catch (_) { e.preventDefault(); } });
+    w.webContents.on('will-redirect', (e, u) => { try { if (new URL(u).origin !== origem) e.preventDefault(); } catch (_) { e.preventDefault(); } });
     w.on('closed', () => { if (!feito) falhou(new Error('Verificação cancelada. Tente criar a conta de novo.')); });
     w.loadURL(`${String(servidor).replace(/\/+$/, '')}/humano`);
   });
@@ -304,6 +308,8 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
     trocarServidor: (url) => {
       url = String(url || '').trim().replace(/\/+$/, '') || require('./conta').SERVIDOR_PADRAO;
       new URL(url);
+      // senha e login nunca em texto puro: so https (ou o servidor rodando no proprio PC, pra testes)
+      if (!/^https:\/\//i.test(url) && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(url)) throw new Error('Use um endereço https://');
       conta.servidor = url; conta.servidorEscolhido = true; conta.salvar(); mudou();
       return conta.servidor;
     },

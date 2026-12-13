@@ -3,6 +3,7 @@ import json
 import os
 import re
 import sys
+import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -14,6 +15,16 @@ from nucleo.servico import Servico
 PASTA_SERVIDOR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 ROTAS = []
+# corpo maximo: so as rotas com imagem aceitam os 3 MB; o resto fica bem menor (um JSON gigante na rota de
+# login ocupava ~80 MB de RAM no parse e poucos derrubavam a instancia)
+CORPO_PADRAO = 256 * 1024
+RE_CORPO_GRANDE = re.compile(r"^/api/v1/(eu/foto|eu/capa|comunidade/figurinhas|comunidade/[^/]+/msgs)$")
+CAMINHO_LONGPOLL = "/api/v1/tela/sinais"
+LONGPOLL_MAX = 160          # long-polls parados ao mesmo tempo (cada um segura uma thread ate 25 s)
+
+
+def _sem_nan(c):
+    raise ApiErro(400, "Número inválido.")
 
 
 def rota(metodo, padrao, auth=None, muda_conta=True):
@@ -31,6 +42,7 @@ class Handler(BaseHTTPRequestHandler):
     servico = None      # definido em criar_servidor
     corpo = b""
     escudo = Escudo()   # limite por IP + teto de requisicoes ao mesmo tempo (contra enxurrada/DDoS de aplicacao)
+    longpoll = threading.BoundedSemaphore(LONGPOLL_MAX)
     timeout = 30        # conexao parada/lenta demais (slowloris) cai sozinha em vez de segurar uma thread
 
     def log_message(self, fmt, *args):
@@ -59,8 +71,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.corpo:
             return {}
         try:
-            d = json.loads(self.corpo.decode("utf-8"))
-        except (UnicodeDecodeError, ValueError):
+            d = json.loads(self.corpo.decode("utf-8"), parse_constant=_sem_nan)      # NaN/Infinity: recusa
+        except (UnicodeDecodeError, ValueError, RecursionError):
             raise ApiErro(400, "JSON inválido.")
         if not isinstance(d, dict):
             raise ApiErro(400, "Mande um objeto JSON.")
@@ -68,14 +80,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def _enviar(self, status, dados, mime="application/json; charset=utf-8"):
         if not isinstance(dados, (bytes, bytearray)):
-            dados = json.dumps(dados, ensure_ascii=False).encode("utf-8")
+            dados = json.dumps(dados, ensure_ascii=False, allow_nan=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(len(dados)))
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("X-Content-Type-Options", "nosniff")
         if mime.startswith("image/"):
-            self.send_header("Cache-Control", "public, max-age=3600")
+            self.send_header("Cache-Control", "private, max-age=3600")     # imagem de sala privada nao fica em proxy
         else:
             self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -119,25 +131,34 @@ class Handler(BaseHTTPRequestHandler):
     def _tratar(self):
         if self._barrar():
             return None
-        # long-poll (fica parado esperando sinal, ate 25 s) nao conta no teto: senao poucos usuarios online lotavam tudo
-        conta = bool(self.escudo) and "espera=" not in self.path
-        if conta and not self.escudo.ocupar():
-            self._enviar(503, {"erro": "Servidor lotado agora. Tente de novo em instantes."})
-            self.close_connection = True
-            return None
+        # long-poll (fica parado esperando sinal, ate 25 s) tem teto proprio: senao poucos usuarios online lotavam o
+        # geral. So a rota de sinais de verdade (antes qualquer rota com "espera=" na URL escapava do teto)
+        lp = urllib.parse.urlparse(self.path).path.rstrip("/") == CAMINHO_LONGPOLL
+        sem = None
+        if self.escudo:
+            sem = self.longpoll if lp else None
+            ok = self.longpoll.acquire(blocking=False) if lp else self.escudo.ocupar()
+            if not ok:
+                self._enviar(503, {"erro": "Servidor lotado agora. Tente de novo em instantes."})
+                self.close_connection = True
+                return None
         try:
             return self._tratar_dentro()
         finally:
-            if conta:
-                self.escudo.soltar()
+            if self.escudo:
+                if lp:
+                    sem.release()
+                else:
+                    self.escudo.soltar()
 
     def _tratar_dentro(self):
         try:
+            caminho = urllib.parse.urlparse(self.path).path.rstrip("/") or "/"
             n = int(self.headers.get("Content-Length") or 0)
-            if n > MAX_BODY:
+            if n > (MAX_BODY if RE_CORPO_GRANDE.match(caminho) else CORPO_PADRAO):      # recusa antes de ler
+                self.close_connection = True
                 raise ApiErro(413, "Requisição grande demais.")
             self.corpo = self.rfile.read(n) if n > 0 else b""
-            caminho = urllib.parse.urlparse(self.path).path.rstrip("/") or "/"
             achou_caminho = False
             for metodo, padrao, fn, auth in ROTAS:
                 m = padrao.match(caminho)

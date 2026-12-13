@@ -28,7 +28,10 @@ import urllib.parse
 import urllib.request
 
 BUCKET = "radeon-backup"
-TABELAS = ("usuarios", "tokens", "stats", "entrada", "dias", "presenca", "amizades", "capas", "salas", "emails")
+TABELAS = ("usuarios", "tokens", "stats", "entrada", "dias", "presenca", "amizades", "capas", "salas", "emails",
+           # sem estas, restaurar o banco devolvia banidos, zerava Steam/competitivo e soltava os nomes reservados
+           "admin_usuario", "admin_cmd", "admin_log", "steam", "competitivo", "donos", "visitas",
+           "com_salas", "com_msgs", "com_figs", "com_lidas", "com_mencoes")
 
 
 class ErroReserva(Exception):

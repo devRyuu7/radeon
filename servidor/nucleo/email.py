@@ -137,7 +137,7 @@ class EmailMixin:
         self._conferir_codigo("", body.get("codigo"), "recuperar", ip, uid=u["id"])
         sal = secrets.token_bytes(16)
         self._q("UPDATE usuarios SET senha_hash=?, sal=? WHERE id=?", (hash_senha(nova, sal), sal, u["id"]))
-        self._q("DELETE FROM tokens WHERE usuario_id=? AND tipo='sessao'", (u["id"],))
+        self._q("DELETE FROM tokens WHERE usuario_id=?", (u["id"],))     # sessoes e tokens de API: tudo cai
         self.esquecer_sessoes(u["id"])
         u = self._q("SELECT * FROM usuarios WHERE id=?", (u["id"],), um=True)
         # o codigo do e-mail ja provou que e a pessoa: entra direto (sem pedir outro codigo)

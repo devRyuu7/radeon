@@ -111,7 +111,7 @@
     const junto = ant && ant.usuario === m.usuario && m.em - ant.em < 300;
     return `<div class="cm-msg${junto ? ' junto' : ''}${meMarca(m.texto) ? ' me-marca' : ''}" data-id="${m.id}" data-u="${R.esc(m.usuario)}">
       ${junto ? '<span class="cm-av-vazio"></span>' : R.avatarDe(m, 'mini')}
-      <div class="cm-bolha">${junto ? '' : `<div class="cm-quem"><b style="color:${R.esc(m.cor || '#ddd')}">${R.esc(m.nome)}</b>${R.selo(m)}${m.dono ? ' <span class="tag-dono so-ic">👑</span>' : ''}<small>@${R.esc(m.usuario)} · ${horaDe(m.em)}</small></div>`}
+      <div class="cm-bolha">${junto ? '' : `<div class="cm-quem"><b style="color:${R.esc(R.corOk(m.cor))}">${R.esc(m.nome)}</b>${R.selo(m)}${m.dono ? ' <span class="tag-dono so-ic">👑</span>' : ''}<small>@${R.esc(m.usuario)} · ${horaDe(m.em)}</small></div>`}
         ${m.texto ? `<p>${textoHtml(m.texto)}</p>` : ''}${m.gif ? `<img class="cm-gifimg" src="${R.esc(m.gif)}" alt="GIF" loading="lazy">` : ''}${
   m.figurinha && FIGS.includes(m.figurinha) ? `<img class="cm-figimg" src="figurinhas/${m.figurinha}.svg" alt="figurinha" draggable="false">` : ''}${
   m.figurinha_url ? `<img class="cm-figimg" src="${R.esc(R.url(m.figurinha_url))}" alt="figurinha" draggable="false" onerror="this.remove()">` : ''}${

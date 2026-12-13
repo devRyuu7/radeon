@@ -131,7 +131,7 @@ def r_app_comando(s, h, m, u):
     return s.comando_app()
 
 
-@rota("POST", "/api/v1/admin/reiniciar", auth="conta")
+@rota("POST", "/api/v1/admin/reiniciar", auth="sessao")
 def r_admin_reiniciar(s, h, m, u):
     return s.forcar_reinicio(u, h.ip())
 
@@ -318,7 +318,11 @@ def r_tela_ping(s, h, m, u):
 @rota("GET", "/api/v1/ranking", auth="opcional")
 def r_ranking(s, h, m, u):
     q = h.query()
-    return s.ranking(q.get("periodo"), q.get("por", "foco"), q.get("moeda", "BRL"), q.get("limite", 50),
+    try:
+        limite = int(q.get("limite", 50))
+    except ValueError:
+        limite = 50
+    return s.ranking(q.get("periodo"), q.get("por", "foco"), q.get("moeda", "BRL"), limite,
                      eu=u["id"] if u else None)
 
 
@@ -395,7 +399,7 @@ def r_comunidade(s, h, m, u):
 
 @rota("GET", "/api/v1/comunidade/gifs", auth="sessao", muda_conta=False)
 def r_com_gifs(s, h, m, u):
-    return s.buscar_gifs(h.query().get("q"))
+    return s.buscar_gifs(h.query().get("q"), u)
 
 
 @rota("GET", "/api/v1/comunidade/" + SALA + "/msgs", auth="sessao", muda_conta=False)

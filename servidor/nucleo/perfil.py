@@ -2,7 +2,7 @@ import datetime as dt
 import re
 import time
 
-from nucleo.constantes import MAX_LADO_FOTO, MAX_FOTO, RE_COR, RE_ROBLOX, WEBHOOK_PREFIXOS
+from nucleo.constantes import MAX_LADO_FOTO, MAX_FOTO, RE_COR, RE_ROBLOX, RE_WEBHOOK_USUARIO, WEBHOOK_PREFIXOS
 from nucleo.erros import ApiErro
 from nucleo.utilitarios import agora, tipo_imagem
 
@@ -29,7 +29,7 @@ class PerfilMixin:
             campos["avisar_discord"] = 1 if body["avisar_discord"] else 0
         if "discord_webhook" in body:
             url = str(body["discord_webhook"] or "").strip()
-            if url and not url.startswith(WEBHOOK_PREFIXOS):
+            if url and not (url.startswith(WEBHOOK_PREFIXOS) and RE_WEBHOOK_USUARIO.fullmatch(url)):
                 raise ApiErro(400, "Isso não parece um link de webhook do Discord.")
             campos["discord_webhook"] = url
         if "roblox" in body:
@@ -57,6 +57,9 @@ class PerfilMixin:
             v = body["blender_steam_min"]
             conta_steam = str(body.get("steam_conta") or "").strip()
             if v is None:
+                ant = self._q("SELECT blender_min FROM steam WHERE usuario_id=?", (u["id"],), um=True)
+                if ant:      # lembra o ultimo valor: tirar e por de novo nao pula a trava de horas
+                    self.__dict__.setdefault("_steam_tirado", {})[u["id"]] = (ant["blender_min"], time.time())
                 self._q("DELETE FROM steam WHERE usuario_id=?", (u["id"],))
                 self._registrar_dono("steam", "", u["id"])
             else:
@@ -67,6 +70,9 @@ class PerfilMixin:
                 if not 0 <= v <= 10_000_000:
                     raise ApiErro(400, "Minutos de Blender inválidos.")
                 ant = self._q("SELECT blender_min, em FROM steam WHERE usuario_id=?", (u["id"],), um=True)
+                tirado = self.__dict__.get("_steam_tirado", {}).get(u["id"])
+                if not ant and tirado:
+                    ant = {"blender_min": tirado[0], "em": dt.datetime.fromtimestamp(tirado[1]).isoformat(timespec="seconds")}
                 if ant and v > ant["blender_min"]:
                     try:
                         passou = (dt.datetime.fromisoformat(agora()) - dt.datetime.fromisoformat(ant["em"])).total_seconds() / 60

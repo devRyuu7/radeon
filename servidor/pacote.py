@@ -44,8 +44,14 @@ def versao(raiz=RAIZ):
     return ""
 
 
+# so o que o app precisa vai no pacote publico (antes ia o repositorio inteiro: servidor, cloudflare, n8n, docs...)
+PASTAS_DENTRO = ("electron/", "legacy/", "addon/")
+
+
 def fora(rel):
     rel = rel.replace("\\", "/")
+    if not rel.startswith(PASTAS_DENTRO):
+        return True
     partes = rel.split("/")
     if any(p in PASTAS_FORA for p in partes[:-1]):
         return True

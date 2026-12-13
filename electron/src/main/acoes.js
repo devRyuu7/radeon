@@ -41,6 +41,10 @@ function lerArquivoPlanilha(p) {
  * e às funções auxiliares que ele define (mostrar, abrirConversa, instalarAddon, ...), sem copiar nada: cada
  * getter lê o valor atual da variável do main.js no momento em que a ação é de fato chamada pela interface.
  */
+// ajustes que nenhuma tela muda pelo setCfg generico (tem acao propria, ou nao mudam nunca)
+const CFG_TRAVADA = new Set(['pasta_eventos', 'n8n_segredo']);
+let ultimaPastaEscolhida = null;
+
 function criarAcoes(ctx) {
   // ultima previa de planilha: a interface so devolve o token e os numeros das linhas escolhidas,
   // e o que entra na fila e sempre o que o main validou (nunca campos vindos da interface)
@@ -75,7 +79,9 @@ function criarAcoes(ctx) {
     },
     imagemFundo: () => {
       const p = ctx.motor.cfg.fundo_imagem;
-      if (!p || !fs.existsSync(p)) return '';
+      // so a copia que o app fez na propria pasta (fundo.ext): nunca le um arquivo qualquer do disco
+      if (!p || path.dirname(path.resolve(p)) !== path.resolve(ctx.motor.pasta) || !/^fundo\.\w+$/.test(path.basename(p))) return '';
+      if (!fs.existsSync(p)) return '';
       const ext = path.extname(p).slice(1).toLowerCase();
       const mime = { jpg: 'jpeg', jfif: 'jpeg', svg: 'svg+xml', ico: 'x-icon', apng: 'apng' }[ext] || ext;
       return `data:image/${mime};base64,${fs.readFileSync(p).toString('base64')}`;
@@ -222,13 +228,25 @@ function criarAcoes(ctx) {
     concluirAtual: () => !!ctx.motor.concluirAtual('manual'),
     desfazer: () => ctx.motor.desfazer(),
     reabrir: (cid) => ctx.motor.reabrir(cid),
-    setCfg: (k, v) => { if (k in core.DEFAULT_CFG && !(k in core.CFG_FIXA)) ctx.motor.setCfg(k, v); return ctx.motor.cfg; },
+    setCfg: (k, v) => {
+      if (!Object.hasOwn(core.DEFAULT_CFG, k) || Object.hasOwn(core.CFG_FIXA, k)) return ctx.motor.cfg;
+      // ajustes sensiveis: so com valor conferido (uma tela comprometida nao aponta o app pra onde quiser)
+      if (CFG_TRAVADA.has(k)) throw new Error('esse ajuste não pode ser mudado assim');
+      if (k === 'fundo_imagem' && v !== '') throw new Error('use o botão de escolher imagem');
+      if (k === 'webhook_url' && v && !core.validWebhook(String(v))) throw new Error('isso não parece um webhook do Discord');
+      if (k === 'n8n_url' && v && !core.validN8n(String(v))) throw new Error('URL do n8n inválida');
+      if (k === 'pasta_entregas' && v && v !== ultimaPastaEscolhida) throw new Error('escolha a pasta pelo botão');
+      ctx.motor.setCfg(k, v);
+      return ctx.motor.cfg;
+    },
     dados: () => ctx.motor.dados(),
     escolherPasta: async () => {
       const r = await dialog.showOpenDialog(ctx.janela, { properties: ['openDirectory'] });
+      if (!r.canceled) ultimaPastaEscolhida = r.filePaths[0];
       return r.canceled ? '' : r.filePaths[0];
     },
-    abrirPasta: (p) => shell.openPath(p || ctx.motor.pasta),
+    // so abre a pasta de dados do app (antes aceitava qualquer caminho, e o Windows executa .exe/.lnk)
+    abrirPasta: () => shell.openPath(ctx.motor.pasta),
     abrirLink: (u) => { if (/^https?:\/\//.test(u)) shell.openExternal(u); },
     testarWebhook: () => core.validWebhook(ctx.motor.cfg.webhook_url)
       ? core.sendWebhook(ctx.motor.cfg.webhook_url, '🔔 Teste do Vertex', [['Status', 'funcionando']]) : 'webhook inválido',

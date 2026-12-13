@@ -97,7 +97,7 @@ def virustotal(url, chave=None, timeout=4.0):
         while _ult_vt and agora - _ult_vt[0] > 60:
             _ult_vt.pop(0)
         if len(_ult_vt) >= 4:
-            return None
+            return "sem_cota"
         _ult_vt.append(agora)
     req = urllib.request.Request("https://www.virustotal.com/api/v3/urls/" + _vt_id(url), headers={"x-apikey": chave})
     res = None
@@ -130,5 +130,8 @@ def conferir(texto):
         m = motivo_local(u)
         if m:
             raise ValueError(f"Link bloqueado ({m}): {_host(u)[0] or u[:40]}")
-        if virustotal(u) == "perigoso":
+        vt = virustotal(u)
+        if vt == "perigoso":
             raise ValueError(f"Link bloqueado: o VirusTotal marcou {_host(u)[0]} como perigoso.")
+        if vt == "sem_cota":       # sem conferir nao passa (antes: 4 links bobos e o 5o, perigoso, entrava sem checar)
+            raise ValueError("Muitos links novos agora; não deu pra conferir esse. Tenta de novo em 1 minuto.")

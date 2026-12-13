@@ -16,11 +16,18 @@ class StatsMixin:
             raise ApiErro(400, "Mande {\"meses\": {\"2026-12\": {\"foco_seg\": ..., \"entregas\": ..., "
                                "\"faturamento\": {\"BRL\": ..., \"USD\": ..., \"ROBUX\": ...}}}}")
         limpo = {}
+        agora_dt = dt.datetime.now()
+        mes_ja = agora_dt.strftime("%Y-%m")
         for mes, v in meses.items():
             if not RE_MES.fullmatch(str(mes)) or not isinstance(v, dict):
                 raise ApiErro(400, f"Mês inválido: {mes!r} (use AAAA-MM).")
+            if mes > mes_ja:
+                continue                      # mes que ainda nao chegou: ignora (nao da pra ter foco no futuro)
             a, m = map(int, mes.split("-"))
             max_seg = calendar.monthrange(a, m)[1] * 86400
+            if mes == mes_ja:                 # no mes atual, no maximo o tempo que ja passou (+1 dia de folga de fuso)
+                max_seg = min(max_seg, int((agora_dt - agora_dt.replace(day=1, hour=0, minute=0, second=0,
+                                                                         microsecond=0)).total_seconds()) + 86400)
             fat = v.get("faturamento") or {}
             if not isinstance(fat, dict):
                 raise ApiErro(400, "faturamento deve ser um objeto {BRL, USD, ROBUX}.")
@@ -28,7 +35,7 @@ class StatsMixin:
                 limpo[mes] = (int(min(max_seg, max(0, float(v.get("foco_seg") or 0)))),
                               int(min(10000, max(0, float(v.get("entregas") or 0)))),
                               *(round(min(1e9, max(0.0, float(fat.get(k) or 0))), 2) for k in MOEDAS))
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 raise ApiErro(400, f"Números inválidos em {mes}.")
         # foco por dia (opcional): alimenta o mapa de quadradinhos do perfil (ultimo ano)
         dias_in = body.get("dias") or {}
@@ -40,7 +47,7 @@ class StatsMixin:
             try:
                 d = dt.date.fromisoformat(str(k))
                 seg = int(min(86400, max(0, float(v or 0))))
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 raise ApiErro(400, f"Dia inválido: {k!r} (use AAAA-MM-DD).")
             if (hoje - d).days <= 400 and d <= hoje + dt.timedelta(days=1):
                 dias[d.isoformat()] = seg
@@ -51,7 +58,7 @@ class StatsMixin:
             try:
                 comp = (int(min(1_000_000, max(0, float(comp.get("rr") or 0)))),
                         int(min(1_000_000, max(0, float(comp.get("partidas") or 0)))))
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 raise ApiErro(400, "RR inválido.")
         antes = self.posicoes(u["id"], mes_atual())
         with self.lock:
@@ -84,6 +91,8 @@ class StatsMixin:
     def _avisar_subida(self, u, subiu):
         if not (u["discord_webhook"] and u["avisar_discord"]):
             return
+        if not self._limite(f"subida:{u['id']}", 3, 600):      # no maximo 3 avisos a cada 10 min por pessoa
+            return
         rot = {"foco": "⏱ Tempo de foco", "entregas": "✔ Comissões entregues", "faturamento": "💰 Faturamento",
                "blender": "🧊 Horas de Blender", "competitivo": "🏆 Rank competitivo"}
         campos = [{"name": rot.get(k, k), "value": f"**#{p}**" + (f"  (era #{a})" if a else ""), "inline": True}
@@ -115,6 +124,8 @@ class StatsMixin:
     def testar_discord(self, u):
         if not u["discord_webhook"]:
             raise ApiErro(400, "Salve o link do webhook do Discord primeiro.")
+        if not self._limite(f"dc_teste:{u['id']}", 3, 60):      # nao vira metralhadora de spam em webhook alheio
+            raise ApiErro(429, "Calma: dá pra testar de novo em 1 minuto.")
         try:
             self.discord(u["discord_webhook"], {"username": "RADEON · Ranking", "embeds": [{
                 "title": "✅ Webhook conectado ao ranking", "color": 0x22DD55,

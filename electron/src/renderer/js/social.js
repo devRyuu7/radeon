@@ -8,11 +8,13 @@
     offline: ['Offline', 'var(--apagado)'], invisivel: ['Invisível', 'var(--apagado)'] };
   const COROA = '<svg viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>';
 
+  // cor que vem de outra pessoa so entra no CSS se for #rrggbb (o escape de HTML nao protege dentro de style)
+  R.corOk = (c, reserva = '#dddddd') => (/^#[0-9a-f]{6}$/i.test(String(c || '')) ? c : reserva);
   R.url = (p) => (p ? (/^https?:/.test(p) ? p : R.conta.servidor + p) : '');
   /** Avatar com foto do servidor (ou a letra na cor da pessoa). */
   R.avatarDe = (x, cls = '') => {
     const nome = x.nome || x.usuario || '?';
-    const cor = x.cor || R.corDe(x.usuario || nome);
+    const cor = R.corOk(x.cor, R.corDe(x.usuario || nome));
     const img = x.avatar ? `<img src="${R.esc(R.url(x.avatar))}" alt="" onerror="this.remove()">` : '';
     return `<div class="avatar ${cls}" style="background:${R.esc(cor)};color:${R.esc(cor)}"><span style="color:#fff">${R.esc(nome[0].toUpperCase())}</span>${img}</div>`;
   };
@@ -319,7 +321,7 @@
     const pos = p.posicoes || {};
     const chipPos = (k, t) => (pos[k] ? `<span class="chip" style="color:${MEDALHA[pos[k]] || ''}">#${pos[k]} ${t}</span>` : '');
     const st = p.status ? `<span class="chip">${ponto(p.status)} ${(STATUS[p.status] || STATUS.offline)[0]}</span>` : '';
-    return `<div class="pf-card cartao hud" style="--cor:${R.esc(p.cor || R.corDe(p.usuario))}"><i class="risco-acc"></i>
+    return `<div class="pf-card cartao hud" style="--cor:${R.esc(R.corOk(p.cor, R.corDe(p.usuario)))}"><i class="risco-acc"></i>
       <div class="pf-capa" style="${capa}"></div>
       <div class="pf-topo">${R.avatarDe(p, 'grande')}
         <div class="pf-nome"><b>${R.esc(p.nome)}${R.selo(p)}${p.dono ? ` <span class="tag-dono" title="Dono do Vertex">${COROA}<em>Owner</em></span>` : ''}</b><span>@${R.esc(p.usuario)}${p.desde ? ` · desde ${R.fmtData(p.desde)}` : ''}</span></div>${extra}</div>

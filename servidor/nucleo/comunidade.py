@@ -321,6 +321,9 @@ class ComunidadeMixin:
                 raise ApiErro(400, str(e))
         ult[u["id"]] = t
         if img_dados:
+            # conta tambem na memoria: apagar a mensagem apaga a imagem e zerava a contagem do banco
+            if not self._limite(f"com_img:{u['id']}", MAX_IMGS_HORA, 3600):
+                raise ApiErro(429, "Muitas imagens em pouco tempo. Espera um pouco.")
             img_id = secrets.token_hex(12)
             self._q("INSERT INTO com_imgs(id, usuario_id, dados, mime, em) VALUES(?,?,?,?,?)", (img_id, u["id"], img_dados, img_mime, t))
             gif = "img:" + img_id
@@ -400,11 +403,19 @@ class ComunidadeMixin:
         return {"mencoes": mencoes, "total": len(mencoes)}
 
     # ---------------------------------------------------------------- GIFs (GIPHY, com a chave so no servidor)
-    def buscar_gifs(self, q):
+    def buscar_gifs(self, q, u=None):
         chave = os.environ.get("GIPHY_KEY")
         if not chave:
             return {"ligado": False, "gifs": []}
         q = _texto_limpo(q, 50)
+        # cache por busca (a chave do GIPHY tem cota: uma pessoa so com script nao acaba com ela pra todo mundo)
+        cache = self.__dict__.setdefault("_gifs_cache", {})
+        ck = q.lower()
+        c = cache.get(ck)
+        if c and time.time() - c[0] < 1200:
+            return c[1]
+        if u is not None and not self._limite(f"gifs:{u['id']}", 40, 3600):
+            raise ApiErro(429, "Muitas buscas de GIF agora. Tenta de novo daqui a pouco.")
         base = "https://api.giphy.com/v1/gifs/" + ("search" if q else "trending")
         url = base + "?" + urllib.parse.urlencode({"api_key": chave, "q": q, "limit": 24, "rating": "pg-13", "lang": "pt"})
         try:
@@ -421,7 +432,11 @@ class ComunidadeMixin:
             peq, grande = peq.split("?")[0], grande.split("?")[0]
             if RE_GIF.match(peq) and RE_GIF.match(grande):
                 gifs.append({"mini": peq, "url": grande, "titulo": str(g.get("title") or "")[:80]})
-        return {"ligado": True, "gifs": gifs}
+        res = {"ligado": True, "gifs": gifs}
+        if len(cache) > 2000:
+            cache.clear()
+        cache[ck] = (time.time(), res)
+        return res
 
     # ---------------------------------------------------------------- noticias (o bot dos anuncios)
     def noticias(self):

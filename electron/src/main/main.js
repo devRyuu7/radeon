@@ -642,7 +642,7 @@ const ctx = {
 const ACOES = criarAcoes(ctx);
 
 ipcMain.handle('acao', async (_e, nome, ...args) => {
-  const fn = ACOES[nome];
+  const fn = typeof nome === 'string' && Object.hasOwn(ACOES, nome) ? ACOES[nome] : null;     // nada herdado (constructor...)
   if (!fn) throw new Error(`ação desconhecida: ${nome}`);
   try {
     return { ok: true, valor: await fn(...args) };
@@ -666,7 +666,7 @@ app.whenReady().then(() => {
   if (!win.disponivel()) motor.log('⚠ não consegui ler a janela em foco (koffi) — o timer não vai contar.');
   criarVozEComp(pasta);
   social = criarSocial({ motor, pasta, enviar, notificar, ocio: () => powerMonitor.getSystemIdleTime(),
-    janelaEmFoco: () => win.janelaEmFoco(), abrirLink: (u) => shell.openExternal(u), popup: (...a) => mini.popup(...a),
+    janelaEmFoco: () => win.janelaEmFoco(), abrirLink: (u) => { if (/^https?:\/\//i.test(String(u))) shell.openExternal(u); }, popup: (...a) => mini.popup(...a),
     ao: { subiu: (s) => comp.aoSubir(s), entrou: (perfil) => { comp.definirDono(perfil); comp.boasVindas(); } } });
   Object.assign(ACOES, social.acoes);
   tela = criarTela({

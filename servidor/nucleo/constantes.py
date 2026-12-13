@@ -26,6 +26,8 @@ RE_USUARIO = re.compile(r"[A-Za-z0-9_.]{3,20}")
 RE_MES = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
 RE_ROBLOX = re.compile(r"[A-Za-z0-9_]{3,20}")
 RE_COR = re.compile(r"#[0-9a-fA-F]{6}")
+RE_WEBHOOK_USUARIO = re.compile(r"https://(?:ptb\.|canary\.)?discord(?:app)?\.com/api(?:/v\d+)?/webhooks/\d{5,25}/"
+                                r"[A-Za-z0-9_\-]{20,200}/?(?:\?[A-Za-z0-9_=&]{0,80})?")
 WEBHOOK_PREFIXOS = ("https://discord.com/api/webhooks/", "https://discordapp.com/api/webhooks/",
                     "https://ptb.discord.com/api/webhooks/", "https://canary.discord.com/api/webhooks/")
 
@@ -91,6 +93,8 @@ CREATE TABLE IF NOT EXISTS admin_cmd(chave TEXT PRIMARY KEY, valor TEXT NOT NULL
 CREATE TABLE IF NOT EXISTS admin_usuario(
   usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
   ban_ate REAL, ban_motivo TEXT, ocio_seg INTEGER, em TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS admin_log(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, texto TEXT NOT NULL, ip TEXT NOT NULL DEFAULT '', em TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS discord_estado(chave TEXT PRIMARY KEY, valor TEXT NOT NULL, em TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS donos(
   tipo TEXT NOT NULL, chave TEXT NOT NULL,

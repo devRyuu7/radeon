@@ -1,9 +1,10 @@
 import hmac
+import os
 import secrets
 import sqlite3
 import time
 
-from nucleo.constantes import RE_USUARIO
+from nucleo.constantes import ADMIN_USUARIO, RE_USUARIO
 from nucleo.erros import ApiErro
 from nucleo.utilitarios import agora, hash_senha, hash_token
 
@@ -45,18 +46,38 @@ class AutenticacaoMixin:
             if c[0]["id"] == uid:
                 self.sessoes[h] = (c[0], c[1], 0, c[3])
 
-    def _checar_limite(self, ip):
+    FALHAS_CONTA = 20            # senhas erradas na mesma conta (qualquer IP) em 15 min: trava o chute distribuido
+
+    def _checar_limite(self, ip, conta=None):
         t = time.time()
+        if len(self.falhas) > 20000:          # IPs inventados nao enchem a memoria pra sempre
+            for k in [k for k, v in self.falhas.items() if not v or t - v[-1] >= 900]:
+                self.falhas.pop(k, None)
         lst = [x for x in self.falhas.get(ip, []) if t - x < 600]
-        self.falhas[ip] = lst
+        if lst:
+            self.falhas[ip] = lst
+        else:
+            self.falhas.pop(ip, None)
         if len(lst) >= 10:
             raise ApiErro(429, "Muitas tentativas erradas. Espere uns minutos e tente de novo.")
+        if conta:
+            k = "conta:" + conta.lower()
+            lc = [x for x in self.falhas.get(k, []) if t - x < 900]
+            if lc:
+                self.falhas[k] = lc
+            else:
+                self.falhas.pop(k, None)
+            if len(lc) >= self.FALHAS_CONTA:
+                raise ApiErro(429, "Muitas tentativas erradas nessa conta. Espere uns minutos e tente de novo.")
 
     def registrar(self, body, ip="?"):
         usuario = str(body.get("usuario") or "").strip()
         senha = str(body.get("senha") or "")
         if not RE_USUARIO.fullmatch(usuario):
             raise ApiErro(400, "Usuário: 3 a 20 letras, números, _ ou . (sem espaço).")
+        if usuario.lower() == ADMIN_USUARIO and os.environ.get("RADEON_ADMIN_CADASTRO") != "1":
+            # o nome do dono nunca fica livre pra outra pessoa pegar (so com a chave ligada no Render, pra recriar)
+            raise ApiErro(409, "Esse nome de usuário já existe.")
         if len(senha) < 6 or len(senha) > 200:
             raise ApiErro(400, "A senha precisa ter pelo menos 6 caracteres.")
         email = str(body.get("email") or "").strip().lower()
@@ -90,13 +111,16 @@ class AutenticacaoMixin:
         return res
 
     def entrar(self, body, ip="?"):
-        self._checar_limite(ip)
         usuario = str(body.get("usuario") or "").strip()
+        valido = bool(RE_USUARIO.fullmatch(usuario))
+        self._checar_limite(ip, usuario if valido else None)
         senha = str(body.get("senha") or "")
-        u = self._usuario_por_nome(usuario) if RE_USUARIO.fullmatch(usuario) else None
+        u = self._usuario_por_nome(usuario) if valido else None
         ok = u is not None and hmac.compare_digest(hash_senha(senha, u["sal"]), u["senha_hash"])
         if not ok:
             self.falhas.setdefault(ip, []).append(time.time())
+            if u is not None:
+                self.falhas.setdefault("conta:" + usuario.lower(), []).append(time.time())
             raise ApiErro(401, "Usuário ou senha errados.")
         ban = self.ban_de(u["id"])
         if ban:
@@ -124,15 +148,30 @@ class AutenticacaoMixin:
             raise ApiErro(400, "A senha nova precisa ter pelo menos 6 caracteres.")
         sal = secrets.token_bytes(16)
         self._q("UPDATE usuarios SET senha_hash=?, sal=? WHERE id=?", (hash_senha(nova, sal), sal, u["id"]))
-        self._q("DELETE FROM tokens WHERE usuario_id=? AND tipo='sessao' AND id<>?", (u["id"], u["tid"]))
+        # todos os outros logins E tokens de API caem (um token criado por quem invadiu nao sobrevive a troca)
+        self._q("DELETE FROM tokens WHERE usuario_id=? AND id<>?", (u["id"], u["tid"]))
         return {"ok": True}
 
     def excluir_conta(self, u, body):
         if not hmac.compare_digest(hash_senha(str(body.get("senha") or ""), u["sal"]), u["senha_hash"]):
             raise ApiErro(401, "Senha errada.")
+        if str(u["usuario"]).strip().lower() == ADMIN_USUARIO:
+            raise ApiErro(403, "A conta do dono não pode ser excluída.")
         uid = u["id"]
+        nome = str(u["usuario"]).lower()
+        # convite de sala privada e guardado pelo nome: sai de todas, senao quem pegar o nome depois entrava
+        for r in self._q("SELECT id, convidados FROM com_salas WHERE convidados<>''"):
+            lst = [x for x in r["convidados"].split(",") if x and x.lower() != nome]
+            if len(lst) != len([x for x in r["convidados"].split(",") if x]):
+                self._q("UPDATE com_salas SET convidados=? WHERE id=?", (",".join(lst), r["id"]))
         with self.lock:      # na Turso nao ha ON DELETE CASCADE garantido: apaga tudo na mao
-            for sql in ("DELETE FROM tokens WHERE usuario_id=?", "DELETE FROM stats WHERE usuario_id=?",
+            for sql in ("DELETE FROM com_msgs WHERE sala IN (SELECT 's' || id FROM com_salas WHERE dono_id=?)",
+                        "DELETE FROM com_salas WHERE dono_id=?", "DELETE FROM com_msgs WHERE usuario_id=?",
+                        "DELETE FROM com_figs WHERE usuario_id=?", "DELETE FROM com_imgs WHERE usuario_id=?",
+                        "DELETE FROM com_lidas WHERE usuario_id=?",
+                        "DELETE FROM com_mencoes WHERE usuario_id=? OR de_id=?",
+                        "DELETE FROM visitas WHERE usuario_id=? OR visitante_id=?",
+                        "DELETE FROM admin_usuario WHERE usuario_id=?","DELETE FROM tokens WHERE usuario_id=?", "DELETE FROM stats WHERE usuario_id=?",
                         "DELETE FROM entrada WHERE usuario_id=?", "DELETE FROM dias WHERE usuario_id=?",
                         "DELETE FROM presenca WHERE usuario_id=?", "DELETE FROM capas WHERE usuario_id=?",
                         "DELETE FROM salas WHERE usuario_id=?", "DELETE FROM emails WHERE usuario_id=?",

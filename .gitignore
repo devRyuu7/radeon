@@ -32,3 +32,12 @@ _radeon_*.zip
 electron/node_modules/
 electron/dist/
 electron/versao.json
+
+# Segredos e caches locais (Cloudflare wrangler guarda a localizacao da conexao)
+.env
+.env.*
+.dev.vars
+.wrangler/
+*.db
+*.sqlite
+*.sqlite3
