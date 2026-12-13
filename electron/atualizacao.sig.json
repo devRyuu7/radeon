@@ -1,6 +1,6 @@
 {
  "v": 1,
- "em": "2026-12-13T20:20:54.163Z",
+ "em": "2026-12-13T20:39:52.594Z",
  "arquivos": [
   [
    "comissoes_addon.py",
@@ -180,7 +180,7 @@
   ],
   [
    "electron/src/main/social.js",
-   "972d683996ff0c713b65798091b63276d95397f0e1b0b4ef1ea6ab2987aa5397"
+   "f7660920ae878f7936717a27a00eb2427cd9cb5b8ae92464462fd933b02ac62d"
   ],
   [
    "electron/src/main/som_sem.js",
@@ -308,7 +308,7 @@
   ],
   [
    "electron/src/renderer/js/admin.js",
-   "e8c8faa0718130c0d9510a76decb2d310aa9a23c8546e62d59076cf204e1e467"
+   "50d81066a87194811192eaf9745dc64dcf0b583090e4c6baadef386563f1c541"
   ],
   [
    "electron/src/renderer/js/ajustes.js",
@@ -488,7 +488,7 @@
   ],
   [
    "electron/src/renderer/style.css",
-   "7f3b2b7074552f766140ad44f238b1f90e0b2ea781329ccd4eba33860475f057"
+   "7faeb14f54223814ff6bdf871bbc00eb740b67b27c460962be8e866ee31abaf8"
   ],
   [
    "electron/src/renderer/tela/assistir.css",
@@ -535,5 +535,5 @@
    "a139966a0d025626e7b21268fec9295e9bbaff7ca5d6dbc7342018e95d381420"
   ]
  ],
- "assinatura": "NDjwn8N4RUVNM4WpgHBNPJt8w5wBa1SOrrTYTzeMXO9+QCKX3mh0Da3+EE/MnbvxRTIxC1uKfYEXVDp2L3r8Cw=="
+ "assinatura": "/02vnZzZXFB08TKUcIzC4NPD4nARTOIReuSquI2uBS7t5+msYxTsDJqMPKi3Y19KDZYwSJvWuracTAiN0lVBDw=="
 }
