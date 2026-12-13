@@ -410,6 +410,18 @@ function criarSocial({ motor, pasta, enviar, notificar, ocio, janelaEmFoco, abri
   acoes.adminQuem = (usuario) => guard(api().req('POST', '/api/v1/admin/quem', { body: { usuario: String(usuario || '') } }));
   acoes.adminDesvincular = (usuario) => guard(api().req('POST', '/api/v1/admin/desvincular', { body: { usuario: String(usuario || '') } }));
   acoes.adminBanidos = () => guard(api().req('GET', '/api/v1/admin/banidos'));
+  acoes.adminAcessos = (usuario, ip) => {
+    const q = new URLSearchParams({ limite: '150' });
+    if (usuario) q.set('usuario', String(usuario).replace(/^@/, '').slice(0, 40));
+    else if (ip) q.set('ip', String(ip).slice(0, 64));
+    return guard(api().req('GET', `/api/v1/admin/acessos?${q}`));
+  };
+  acoes.adminAlertas = (o) => guard(api().req('POST', '/api/v1/admin/alertas', { body: {
+    ...(o && o.discord_id !== undefined ? { discord_id: String(o.discord_id || '') } : {}),
+    ...(o && o.canal !== undefined ? { canal: String(o.canal || '') } : {}),
+    ...(o && o.ligado !== undefined ? { ligado: !!o.ligado } : {}),
+    ...(o && o.todos !== undefined ? { todos: !!o.todos } : {}),
+    ...(o && o.teste ? { teste: true } : {}) } }));
   return { conta, acoes, iniciar, parar, info, enviarStats, compartilhando, podeTransmitir, blenderNaFrente, informarDiscord,
     listaAmigos, statusAtual };
 }

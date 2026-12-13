@@ -1896,3 +1896,10 @@ body.wg-esticando, body.wg-esticando * { cursor: ew-resize !important; user-sele
 /* tela de verificacao do Discord */
 .vf-passos { margin: 10px 0 4px; padding-left: 20px; line-height: 1.7; }
 .vf-codigo { font-family: ui-monospace, Consolas, monospace; letter-spacing: 2px; text-transform: uppercase; text-align: center; font-size: 18px; }
+
+/* admin: logs de acesso */
+.ad-log-lista { display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow: auto; margin-top: 8px; }
+.ad-log-item { padding: 7px 10px; border-left: 3px solid rgba(255,255,255,.15); background: rgba(255,255,255,.03); border-radius: 6px; }
+.ad-log-item.t-login_falhou, .ad-log-item.t-bloqueado { border-left-color: #e0303a; }
+.ad-log-item.t-login, .ad-log-item.t-dois_fatores { border-left-color: #3ecf6e; }
+.ad-log-item code { font-size: 12px; }

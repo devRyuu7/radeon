@@ -77,7 +77,12 @@ class AutenticacaoMixin:
         usuario = str(body.get("usuario") or "").strip()
         senha = str(body.get("senha") or "")
         self._checar_limite(ip)          # antes de qualquer resposta que diga se o nome/e-mail ja existe
-        self.barrar_hw(body.get("_hw"))   # PC banido nao cria conta nova
+        try:
+            self.barrar_hw(body.get("_hw"))   # PC banido nao cria conta nova
+        except ApiErro:
+            self.registrar_acesso("bloqueado", ip, body.get("_origem"), nome=usuario, hw=body.get("_hw"),
+                                  detalhe="PC banido tentou criar conta")
+            raise
         if not RE_USUARIO.fullmatch(usuario):
             raise ApiErro(400, "Usuário: 3 a 20 letras, números, _ ou . (sem espaço).")
         if usuario.lower() == ADMIN_USUARIO and os.environ.get("RADEON_ADMIN_CADASTRO") != "1":
@@ -105,6 +110,7 @@ class AutenticacaoMixin:
         self._registrar_dono("nome", self.chave_nome(nome), u["id"])
         res = {"token": self._novo_token(u["id"], "sessao", "app")}
         self.lembrar_hw(u["id"], body.get("_hw"))
+        self.registrar_acesso("conta_criada", ip, body.get("_origem"), usuario=u, hw=body.get("_hw"))
         if email:
             self._q("INSERT OR REPLACE INTO emails(usuario_id, email, verificado, dois_fatores) VALUES(?,?,0,1)",
                     (u["id"], email))
@@ -127,6 +133,7 @@ class AutenticacaoMixin:
             self.falhas.setdefault(ip, []).append(time.time())
             if u is not None:
                 self.falhas.setdefault("conta:" + usuario.lower(), []).append(time.time())
+                self.registrar_acesso("login_falhou", ip, body.get("_origem"), usuario=u, hw=body.get("_hw"))
             raise ApiErro(401, "Usuário ou senha errados.")
         if not self._limite(f"login_ok:{u['id']}", 30, 600):     # login certo tambem custa (senha forte + token novo)
             raise ApiErro(429, "Muitos logins seguidos nessa conta. Espere uns minutos.")
@@ -135,10 +142,17 @@ class AutenticacaoMixin:
             bons.clear()
         lst = [x for x in bons.get(usuario.lower(), ()) if x != ip][-4:]
         bons[usuario.lower()] = lst + [ip]
-        self.barrar_hw(body.get("_hw"), u)
+        try:
+            self.barrar_hw(body.get("_hw"), u)
+        except ApiErro:
+            self.registrar_acesso("bloqueado", ip, body.get("_origem"), usuario=u, hw=body.get("_hw"),
+                                  detalhe="entrou num PC banido")
+            raise
         ban = self.ban_de(u["id"])
         if ban:
             self.lembrar_hw(u["id"], body.get("_hw"))       # banido tentando de outro PC: esse PC tambem fica marcado
+            self.registrar_acesso("bloqueado", ip, body.get("_origem"), usuario=u, hw=body.get("_hw"),
+                                  detalhe="conta banida tentou entrar")
             quando = "pra sempre" if ban["ate"] == self.BAN_SEMPRE else "até " + time.strftime("%d/%m %H:%M", time.localtime(ban["ate"]))
             raise ApiErro(403, f"Conta banida {quando}." + (f" Motivo: {ban['motivo']}" if ban["motivo"] else ""))
         self.lembrar_hw(u["id"], body.get("_hw"))
@@ -147,6 +161,7 @@ class AutenticacaoMixin:
         if e and e["verificado"] and e["dois_fatores"] and self.correio.ligado:
             desafio = self._mandar_codigo(u, "login", disp)
             return {"dois_fatores": True, "desafio": desafio, "email": correio.mascarar(e["email"])}
+        self.registrar_acesso("login", ip, body.get("_origem"), usuario=u, hw=body.get("_hw"))
         return {"token": self._novo_token(u["id"], "sessao", disp), "perfil": self.privado(u)}
 
     def entrar_com_codigo(self, body, ip="?"):
@@ -154,6 +169,7 @@ class AutenticacaoMixin:
         self._checar_limite(ip)
         row = self._conferir_codigo(str(body.get("desafio") or ""), body.get("codigo"), "login", ip)
         u = self._q("SELECT * FROM usuarios WHERE id=?", (row["usuario_id"],), um=True)
+        self.registrar_acesso("dois_fatores", ip, body.get("_origem"), usuario=u, hw=body.get("_hw"))
         return {"token": self._novo_token(u["id"], "sessao", row["dados"] or "app"), "perfil": self.privado(u)}
 
     def trocar_senha(self, u, body):

@@ -5,6 +5,7 @@ import pacote
 
 from api.despachante import PASTA_SERVIDOR, rota
 from nucleo.constantes import ADMIN_USUARIO, MOEDAS, NO_AR_DESDE, RANKINGS, REPO_GITHUB, VERSAO
+from nucleo.acessos import origem_de
 from nucleo.erros import ApiErro
 from nucleo import turnstile
 from nucleo.utilitarios import agora, mes_atual
@@ -57,6 +58,7 @@ def r_moedas(s, h, m, u):
 def _com_hw(h):
     b = h.json()
     b["_hw"] = h.headers.get("X-Vertex-Dispositivo", "")       # id do PC (ban pra sempre vale pro PC)
+    b["_origem"] = origem_de(h.headers.get("User-Agent"))      # app ou navegador (vai pro registro de acessos)
     return b
 
 
@@ -95,6 +97,16 @@ def r_admin_desvincular(s, h, m, u):
     return s.admin_desvincular(u, h.ip(), h.json())
 
 
+@rota("GET", "/api/v1/admin/acessos", auth="sessao", muda_conta=False)
+def r_admin_acessos(s, h, m, u):
+    return s.admin_acessos(u, h.ip(), h.query())
+
+
+@rota("POST", "/api/v1/admin/alertas", auth="sessao")
+def r_admin_alertas(s, h, m, u):
+    return s.admin_alertas(u, h.ip(), h.json())
+
+
 @rota("GET", "/api/v1/admin/banidos", auth="sessao", muda_conta=False)
 def r_admin_banidos(s, h, m, u):
     return s.admin_banidos(u, h.ip())
@@ -102,7 +114,7 @@ def r_admin_banidos(s, h, m, u):
 
 @rota("POST", "/api/v1/sessoes/codigo")
 def r_entrar_codigo(s, h, m, u):
-    return s.entrar_com_codigo(h.json(), h.ip())
+    return s.entrar_com_codigo(_com_hw(h), h.ip())
 
 
 @rota("POST", "/api/v1/senha/esqueci")
@@ -154,6 +166,9 @@ def r_baixar(s, h, m, u):
     destino = (os.environ.get("RADEON_DOWNLOAD_URL") or "").strip()
     if not destino.startswith("https://"):
         destino = f"https://github.com/{REPO_GITHUB}/releases/latest/download/RADEON-Instalador.exe"
+    ip = h.ip()
+    if s._limite(f"baixou:{ip}", 1, 600):          # um registro por IP a cada 10 min (F5 nao enche o log)
+        s.registrar_acesso("download", ip, origem_de(h.headers.get("User-Agent")))
     return ("redirect", destino)
 
 

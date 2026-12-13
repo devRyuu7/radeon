@@ -1012,6 +1012,63 @@ class ServidorNaTurso(Servidor):
             self.req("POST", "/api/v1/admin/verificacao", {"exigir": False}, token=admin)
             del self.serv.bot_discord
 
+    def test_27_registro_de_acessos_e_aviso_no_privado(self):
+        st, d = self.req("POST", "/api/v1/sessoes", {"usuario": rs.ADMIN_USUARIO, "senha": "segredo1"})
+        admin = d["token"] if st == 200 else self.conta(rs.ADMIN_USUARIO)
+        app = {"User-Agent": "RADEON-App/2.0", "X-Vertex-Dispositivo": "ef" * 32}
+        nav = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/120.0 Safari/537.36"}
+        self.assertEqual(self.req("POST", "/api/v1/contas", {"usuario": "logado_3d", "senha": "segredo1"}, headers=app)[0], 201)
+        self.serv.falhas.clear()
+        self.assertEqual(self.req("POST", "/api/v1/sessoes", {"usuario": "logado_3d", "senha": "errada9"}, headers=nav)[0], 401)
+        self.serv.falhas.clear()
+        tok = self.req("POST", "/api/v1/sessoes", {"usuario": "logado_3d", "senha": "segredo1"}, headers=app)[1]["token"]
+        self.assertEqual(self.req("GET", "/api/v1/eu", token=tok, headers=app)[0], 200)
+        self.assertEqual(self.req("GET", "/api/v1/admin/acessos?usuario=logado_3d", token=tok)[0], 403)   # so o dono
+        st, r = self.req("GET", "/api/v1/admin/acessos?usuario=logado_3d", token=admin)
+        self.assertEqual(st, 200, r)
+        tipos = [i["tipo"] for i in r["itens"]]
+        for t in ("conta_criada", "login_falhou", "login"):
+            self.assertIn(t, tipos)
+        falhou = next(i for i in r["itens"] if i["tipo"] == "login_falhou")
+        self.assertEqual((falhou["ip"], falhou["origem"]), ("127.0.0.1", "Navegador (Chrome · Windows)"))
+        entrou = next(i for i in r["itens"] if i["tipo"] == "login")
+        self.assertEqual((entrou["origem"], entrou["pc"]), ("App Vertex", "ef" * 6))
+        self.assertEqual(r["resumo"]["ips"], ["127.0.0.1"])
+        self.assertTrue(r["resumo"]["mesmo_ip"])                 # outras contas no mesmo IP aparecem
+        # aviso no privado do dono pelo bot
+        enviados = []
+
+        class Rest:
+            def pedir(self, metodo, caminho, payload=None, *a, **k):
+                enviados.append((metodo, caminho, payload))
+                return {"id": "4242424242"}
+        self.serv.bot_discord = type("Bot", (), {"cfg": type("C", (), {"token": "x"})(), "rest": Rest()})()
+        try:
+            self.assertEqual(self.req("POST", "/api/v1/admin/alertas", {"ligado": True, "discord_id": "abc"}, token=admin)[0], 400)
+            st, r = self.req("POST", "/api/v1/admin/alertas", {"ligado": True, "discord_id": "123456789012", "teste": True},
+                             token=admin)
+            self.assertEqual((st, r["teste_enviado"]), (200, "privado"), r)
+            self.assertEqual(enviados[0][2], {"recipient_id": "123456789012"})
+            self.assertIn("Teste", enviados[1][2]["content"])
+            self.serv.falhas.clear()
+            self.req("POST", "/api/v1/sessoes", {"usuario": rs.ADMIN_USUARIO, "senha": "errada9"}, headers=nav)
+            self.assertIn("Senha errada", enviados[-1][2]["content"])
+            self.assertIn("127.0.0.1", enviados[-1][2]["content"])
+            n = len(enviados)
+            self.serv.falhas.clear()
+            self.req("POST", "/api/v1/sessoes", {"usuario": "logado_3d", "senha": "segredo1"}, headers=app)
+            self.assertEqual(len(enviados), n)                   # login comum so avisa com "todos" ligado
+            # privado fechado: cai no canal reserva
+            Rest.pedir = lambda self, metodo, caminho, payload=None, *a, **k: (_ for _ in ()).throw(RuntimeError("50007")) \
+                if caminho.startswith("/users/") else (enviados.append((metodo, caminho, payload)) or {"id": "1"})
+            self.serv._ac_dm = {}
+            st, r = self.req("POST", "/api/v1/admin/alertas", {"canal": "99999999", "teste": True}, token=admin)
+            self.assertEqual((st, r["teste_enviado"]), (200, "canal"), r)
+            self.assertEqual(enviados[-1][1], "/channels/99999999/messages")
+        finally:
+            self.req("POST", "/api/v1/admin/alertas", {"ligado": False}, token=admin)
+            del self.serv.bot_discord
+
     def test_25_sessoes_ranking_e_reserva(self):
         # no maximo 20 sessoes por conta (as mais velhas caem)
         self.conta("muitas_3d")

@@ -10,6 +10,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from nucleo.constantes import MAX_BODY, TAXAS_PADRAO, VERSAO
+from nucleo.acessos import origem_de
 from nucleo.erros import ApiErro
 from nucleo.escudo import Escudo
 from nucleo.servico import Servico
@@ -190,6 +191,7 @@ class Handler(BaseHTTPRequestHandler):
                         raise ApiErro(403, "Tokens de API não podem fazer isso; use o app.")
                     if u and auth in ("conta", "sessao"):
                         hw = self.headers.get("X-Vertex-Dispositivo", "")
+                        self.servico.registrar_uso(u, self.ip(), origem_de(self.headers.get("User-Agent")), hw)
                         if hw:
                             self.servico.barrar_hw(hw, u)       # PC banido: nada funciona
                             self.servico.lembrar_hw(u["id"], hw)

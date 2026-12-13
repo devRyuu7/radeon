@@ -34,7 +34,7 @@ TABELAS = ("usuarios", "tokens", "stats", "entrada", "dias", "presenca", "amizad
            "admin_usuario", "admin_cmd", "admin_log", "steam", "competitivo", "donos", "visitas",
            "com_salas", "com_msgs", "com_figs", "com_lidas", "com_mencoes",
            # quem e quem no Discord e os PCs banidos: sem isso, restaurar soltava os banidos
-           "discord_vinculo", "discord_auto", "dispositivos", "hw_banidos")
+           "discord_vinculo", "discord_auto", "dispositivos", "hw_banidos", "acessos")
 
 
 class ErroReserva(Exception):

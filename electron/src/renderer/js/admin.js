@@ -19,6 +19,23 @@
       <div class="aj-bts mt"><button class="btn peq primario" id="ad-ts-ok">Trocar senha</button></div>
       <div class="aj-status" id="ad-ts-st"></div>
     </div>
+    <div class="cartao entra mt">
+      <div class="kick">🛡️ Logs de acesso</div>
+      <p class="mudo peq-txt">Quem entrou, quando, de qual IP, se foi pelo app ou pelo navegador e de qual PC. Digite um usuário (ou um IP) ou deixe vazio pra ver os últimos de todo mundo. Guarda 90 dias.</p>
+      <div class="campo"><div class="ad-linha"><input type="text" id="ad-log-u" placeholder="usuario ou IP (vazio = todos)" spellcheck="false" autocomplete="off"><button class="btn peq" id="ad-log-eu" title="A minha conta">eu</button><button class="btn peq primario" id="ad-log-ok">Ver logs</button></div></div>
+      <div class="aj-status" id="ad-log-st" style="white-space:pre-line"></div>
+      <div id="ad-log-lista" class="ad-log-lista"></div>
+    </div>
+    <div class="cartao entra mt">
+      <div class="kick">📩 Avisos no seu privado do Discord</div>
+      <p class="mudo peq-txt">O bot te manda no privado quando alguém entra na sua conta, erra a sua senha ou um banido tenta voltar. Vazio = usa o Discord que já está ligado à sua conta.</p>
+      <div class="campo"><label>Seu ID do Discord</label><input type="text" id="ad-al-id" placeholder="botão direito no seu nome → Copiar ID" spellcheck="false" autocomplete="off"></div>
+      <div class="campo mt"><label>Canal reserva <span class="mudo">(se o privado não der, vai pra cá)</span></label><input type="text" id="ad-al-canal" placeholder="id de um canal só seu" spellcheck="false" autocomplete="off"></div>
+      <div class="campo mt"><label>Avisar também todo login de qualquer pessoa</label>
+        <div class="segm ad-segm" id="ad-al-todos"><button data-v="0" class="on">Só os importantes</button><button data-v="1">Todos os logins</button></div></div>
+      <div class="aj-bts mt"><button class="btn peq primario" id="ad-al-liga">Ligar avisos</button><button class="btn peq" id="ad-al-teste">Mandar teste</button><button class="btn peq" id="ad-al-desliga">Desligar</button></div>
+      <div class="aj-status" id="ad-al-st"></div>
+    </div>
     <div class="ad-grade mt">
       <div class="cartao entra ad-cartao ad-vermelho">
         <div class="ad-tag">BAN</div>
@@ -247,6 +264,45 @@
     try { await R.acao('adminDesvincular', u); status('#ad-quem-st', `Discord de @${u} desligado.`, 'verde'); }
     catch (e) { status('#ad-quem-st', e.message, 'laranja'); }
   });
+
+  // ---- logs de acesso
+  const quando = (t) => new Date(t * 1000).toLocaleString('pt-BR');
+  async function verLogs() {
+    const alvo = R.$('#ad-log-u').value.trim().replace(/^@/, '');
+    const ehIp = /^[\d.:a-fA-F]+$/.test(alvo) && /[.:]/.test(alvo);
+    const lista = R.$('#ad-log-lista');
+    try {
+      const r = await R.acao('adminAcessos', ehIp ? '' : alvo, ehIp ? alvo : '');
+      const s = r.resumo;
+      status('#ad-log-st', s ? [`@${s.usuario}: ${s.ips.length} IP(s), ${s.pcs.length} PC(s).`,
+        s.mesmo_pc.length ? `⚠️ Mesmo PC que: ${s.mesmo_pc.map((x) => '@' + x).join(', ')}` : 'Nenhuma outra conta no mesmo PC.',
+        s.mesmo_ip.length ? `Mesmo IP que: ${s.mesmo_ip.map((x) => '@' + x).join(', ')}` : 'Nenhuma outra conta no mesmo IP.'].join('\n')
+        : `${r.itens.length} registro(s).`, s && s.mesmo_pc.length ? 'laranja' : 'verde');
+      lista.innerHTML = r.itens.length ? r.itens.map((i) => `<div class="ad-log-item t-${R.esc(i.tipo)}">
+        <div><b>${R.esc(i.o_que)}</b> ${i.usuario ? `<span>@${R.esc(i.usuario)}</span>` : ''} <span class="mudo">${R.esc(quando(i.em))}</span></div>
+        <div class="mudo peq-txt">IP <code>${R.esc(i.ip || '?')}</code> · ${R.esc(i.origem || '?')}${i.pc ? ` · PC <code>${R.esc(i.pc)}</code>` : ''}${i.detalhe ? ` · ${R.esc(i.detalhe)}` : ''}</div>
+      </div>`).join('') : '<p class="mudo peq-txt">Nada registrado ainda.</p>';
+    } catch (e) { status('#ad-log-st', e.message, 'laranja'); lista.innerHTML = ''; }
+  }
+  R.$('#ad-log-ok').onclick = () => rodar(R.$('#ad-log-ok'), verLogs);
+  R.$('#ad-log-u').onkeydown = (e) => { if (e.key === 'Enter') R.$('#ad-log-ok').click(); };
+  R.$('#ad-log-eu').onclick = () => { R.$('#ad-log-u').value = (R.conta && R.conta.usuario) || ''; R.$('#ad-log-ok').click(); };
+
+  // ---- avisos no privado
+  const alertas = (bt, o, ok) => rodar(bt, async () => {
+    try {
+      const r = await R.acao('adminAlertas', o);
+      if (r.discord_id) R.$('#ad-al-id').value = r.discord_id;
+      if (r.canal) R.$('#ad-al-canal').value = r.canal;
+      const onde = r.teste_enviado === 'privado' ? ' Chegou no seu privado.' : r.teste_enviado === 'canal' ? ' O privado não deu: foi pro canal reserva.' : '';
+      status('#ad-al-st', `${ok}${onde} Agora: ${r.ligado ? (r.todos ? 'ligado (todos os logins)' : 'ligado (só os importantes)') : 'desligado'}.`, 'verde');
+    } catch (e) { status('#ad-al-st', e.message, 'laranja'); }
+  });
+  R.$('#ad-al-liga').onclick = () => alertas(R.$('#ad-al-liga'),
+    { discord_id: R.$('#ad-al-id').value.trim(), canal: R.$('#ad-al-canal').value.trim(), ligado: true, todos: segmV('#ad-al-todos') === '1' }, 'Avisos ligados.');
+  R.$('#ad-al-teste').onclick = () => alertas(R.$('#ad-al-teste'),
+    { discord_id: R.$('#ad-al-id').value.trim(), canal: R.$('#ad-al-canal').value.trim(), teste: true }, 'Teste enviado.');
+  R.$('#ad-al-desliga').onclick = () => alertas(R.$('#ad-al-desliga'), { ligado: false }, 'Avisos desligados.');
 
   R.paginas.admin = { abrir: () => { carregarBanidos(); } };
 })();
