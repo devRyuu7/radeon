@@ -8,6 +8,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
+const { conferirPacote } = require('./assinatura_att');
+const CHAVE_PUBLICA = require('./chave_atualizacao');
 
 const UA = 'RADEON-Atualizador/2.0';
 
@@ -80,6 +82,11 @@ function criarAtualizador(o) {
       await tar(['-xf', zip, '-C', saida], tmp);
       const topo = fs.readdirSync(saida).map((n) => path.join(saida, n)).find((p) => fs.existsSync(path.join(p, 'electron', 'package.json')));
       if (!topo) throw new Error('o pacote não tem o app novo');
+      // so instala o que o dono assinou no PC dele (servidor/GitHub invadido nao entrega codigo pra ninguem)
+      prog(84, 'Conferindo a assinatura…');
+      let assinado;
+      try { assinado = conferirPacote(topo, o.chavePublica || CHAVE_PUBLICA, String(lerJson(arqVersao).assinado_em || '')); }
+      catch (e) { o.log(`Atualização recusada: ${e.message}`); throw new Error(`atualização recusada: ${e.message}`); }
       const novoPkg = lerJson(path.join(topo, 'electron', 'package.json'));
       const velhoPkg = lerJson(path.join(o.pastaApp, 'package.json'));
       if (JSON.stringify(novoPkg.dependencies || {}) !== JSON.stringify(velhoPkg.dependencies || {})) {
@@ -106,7 +113,7 @@ function criarAtualizador(o) {
         fs.renameSync(backup, srcVelho);                 // volta como estava
         throw e;
       }
-      fs.writeFileSync(arqVersao, JSON.stringify({ sha, quando: new Date().toISOString() }));
+      fs.writeFileSync(arqVersao, JSON.stringify({ sha, quando: new Date().toISOString(), assinado_em: assinado.em }));
       o.log(`Atualização ${sha.slice(0, 7)} instalada.`);
       prog(100, 'Pronto! Reiniciando o Vertex…');
       return { ok: true, reiniciar: true, msg: 'Versão nova instalada. Reinicie o Vertex para usar.' };
