@@ -2,7 +2,7 @@
 // Tudo passa por aqui -> protecao do Cloudflare (DDoS, HTTPS) e os arquivos do site (js, css, imagens)
 // ficam guardados no Cloudflare perto de quem acessa (Sao Paulo pro Brasil), entao o site abre bem mais rapido.
 // A API e as paginas continuam vindo do servidor (nada e guardado de conta/ranking).
-const SERVIDOR = 'https://radeon-ranking.onrender.com';
+const SERVIDOR = 'https://vertexinc.fly.dev';      // era o Render (suspenso por limite de trafego)
 const ESTATICO = /^\/(assets|elos)\/|\.(js|css|png|jpg|jpeg|webp|svg|ico|gif|woff2?)$/i;
 
 export default {

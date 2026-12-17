@@ -413,14 +413,14 @@
   R.$('#cm-nova').addEventListener('click', () => formSala(null));
   R.$('#cm-cfg').addEventListener('click', () => formSala(st.salas.find((x) => x.id === st.sala)));
 
-  // ---------------------------------------------------------------- ao vivo: busca a cada 3 s com a aba aberta
+  // ---------------------------------------------------------------- ao vivo: busca a cada 5 s com a aba aberta e a janela na frente
   let tick = 0;
   setInterval(() => {
-    if (R.aba !== 'comunidade' || document.hidden) return;
+    if (R.aba !== 'comunidade' || document.hidden || !document.hasFocus()) return;
     tick += 1;
     buscar(false);
-    if (tick % 10 === 0) carregarSalas();
-  }, 3000);
+    if (tick % 12 === 0) carregarSalas();
+  }, 5000);
 
   // "?" no menu: alguem te marcou e voce ainda nao viu
   let mencoesFora = 0;

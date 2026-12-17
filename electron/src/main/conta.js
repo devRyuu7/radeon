@@ -6,7 +6,26 @@ const fs = require('fs');
 const path = require('path');
 const core = require('./core');
 
-const SERVIDOR_PADRAO = 'https://radeon-ranking.onrender.com';
+// servidores oficiais, na ordem de preferencia: se um cair (fora do ar, suspenso), o app passa pro proximo sozinho.
+// Todos usam o mesmo banco, entao conta, token e ranking sao os mesmos em qualquer um.
+const OFICIAIS = ['https://vertexinc.fly.dev', 'https://radeon-ranking.onrender.com'];
+const SERVIDOR_PADRAO = OFICIAIS[0];
+let preferido = 0;                     // indice do oficial que respondeu por ultimo
+const oficial = (url) => OFICIAIS.includes(String(url || '').replace(/\/+$/, ''));
+/** Endereco a usar agora: pra um oficial, o oficial que esta vivo; um servidor proprio fica como esta. */
+function servidorAtual(url = SERVIDOR_PADRAO) {
+  return oficial(url) ? OFICIAIS[preferido] : String(url).replace(/\/+$/, '');
+}
+/** Pergunta a cada oficial (na ordem) se esta de pe e fica com o primeiro que responder. */
+async function escolherOficial() {
+  for (let i = 0; i < OFICIAIS.length; i++) {
+    try {
+      const r = await fetch(`${OFICIAIS[i]}/api/v1/status`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(20000) });
+      if (r.ok && /json/.test(r.headers.get('content-type') || '')) { preferido = i; return OFICIAIS[i]; }
+    } catch (_) { /* proximo */ }
+  }
+  return OFICIAIS[preferido];
+}
 
 class ErroApi extends Error {
   constructor(status, msg) { super(msg); this.status = status; }
@@ -32,10 +51,22 @@ class Api {
     if (!local(this.base)) timeout = Math.max(timeout, 40);       // servidor gratis pode estar "acordando"
     let r;
     const limite = AbortSignal.timeout(timeout * 1000);
-    try {
-      r = await fetch(this.base + caminho, { method: metodo, headers: h, body: data, signal: signal ? AbortSignal.any([limite, signal]) : limite });
-    } catch (_) {
-      throw new ErroApi(0, `Não consegui falar com o servidor do Vertex (${this.base}). Confira a internet.`);
+    const sinal = signal ? AbortSignal.any([limite, signal]) : limite;
+    // servidor oficial: tenta o que esta vivo e, se ele estiver fora do ar, os outros (mesmo banco)
+    const bases = oficial(this.base) ? [...OFICIAIS.slice(preferido), ...OFICIAIS.slice(0, preferido)] : [this.base];
+    for (let i = 0; i < bases.length; i++) {
+      const ultimo = i === bases.length - 1;
+      try {
+        r = await fetch(bases[i] + caminho, { method: metodo, headers: h, body: data, signal: sinal });
+      } catch (_) {
+        if (sinal.aborted || ultimo) throw new ErroApi(0, `Não consegui falar com o servidor do Vertex (${bases[i]}). Confira a internet.`);
+        continue;
+      }
+      // fora do ar / suspenso (a hospedagem responde uma pagina, nao o JSON do Vertex): tenta o proximo
+      const foraDoAr = [502, 503, 504].includes(r.status) && !/json/.test(r.headers.get('content-type') || '');
+      if (foraDoAr && !ultimo) continue;
+      if (oficial(bases[i])) preferido = OFICIAIS.indexOf(bases[i]);
+      break;
     }
     if (r.status >= 400) {
       let msg = `O servidor respondeu erro ${r.status}.`;
@@ -121,6 +152,7 @@ class Conta {
     this.servidor = d.servidor || SERVIDOR_PADRAO;
     this.servidorEscolhido = !!d.servidor_escolhido;
     if (!this.servidorEscolhido && local(this.servidor)) this.servidor = SERVIDOR_PADRAO;
+    if (oficial(this.servidor)) this.servidor = SERVIDOR_PADRAO;      // quem estava no Render passa pro servidor novo
     this.usuario = d.usuario || '';
     this.token = d.token || '';
     this.ultimoEnvio = d.ultimo_envio || '';
@@ -150,4 +182,4 @@ function descreverAtividade(a, status) {
   return txt;
 }
 
-module.exports = { Api, Conta, ErroApi, SERVIDOR_PADRAO, descreverAtividade };
+module.exports = { Api, Conta, ErroApi, SERVIDOR_PADRAO, OFICIAIS, servidorAtual, escolherOficial, descreverAtividade };

@@ -44,7 +44,7 @@ function cfgAtualizacao() {
     path.join(RAIZ, '..', 'legacy', 'atualizacao.json')]) {
     try { return JSON.parse(fs.readFileSync(p, 'utf-8')); } catch (_) { /* proximo */ }
   }
-  return { servidor: 'https://radeon-ranking.onrender.com', discord_app_id: '1579534725070987444', verificar_a_cada_min: 30 };
+  return { servidor: 'https://vertexinc.fly.dev', discord_app_id: '1579534725070987444', verificar_a_cada_min: 30 };
 }
 const ATT = cfgAtualizacao();
 
@@ -533,7 +533,7 @@ const ABRIU_EM = Date.now();
 // horario, e cada app que ve um horario mais novo do que o ultimo que aplicou reinicia sozinho.
 async function conferirComandoAdmin() {
   try {
-    const r = await fetch(`${ATT.servidor}/api/v1/app/comando`, { signal: AbortSignal.timeout(10000) });
+    const r = await fetch(`${require('./conta').servidorAtual(ATT.servidor)}/api/v1/app/comando`, { signal: AbortSignal.timeout(10000) });
     if (!r.ok) return;
     const d = await r.json();
     if (!d.reiniciar_apos || d.reiniciar_apos === motor.cfg.reiniciar_aplicado) return;
@@ -574,8 +574,9 @@ async function conferirAtualizacao(manual = false) {
       mini.popup('Atualização do Vertex', 'Saiu uma versão nova e ela já foi baixada. Reinicie para usar: seus dados continuam iguais.', 'info',
         { seg: 0, tag: 'att', botoes: [['Reiniciar agora', 'reiniciar', [], true], ['Depois', null, [], false]] });
     } else if (r.instalador) {
-      mini.popup('Atualização do Vertex', `${r.msg} Baixe em ${ATT.servidor}/baixar`, 'aviso',
-        { seg: 0, tag: 'att', botoes: [['Baixar', 'abrirLink', [`${ATT.servidor}/baixar`], true]] });
+      const sv = require('./conta').servidorAtual(ATT.servidor);
+      mini.popup('Atualização do Vertex', `${r.msg} Baixe em ${sv}/baixar`, 'aviso',
+        { seg: 0, tag: 'att', botoes: [['Baixar', 'abrirLink', [`${sv}/baixar`], true]] });
     }
     return r;
   } catch (e) {
@@ -773,14 +774,16 @@ app.whenReady().then(() => {
   social.iniciar();
   registrarApp();
   iniciarDiscord();
-  atualizador = app.isPackaged ? criarAtualizador({ pastaApp: app.getAppPath(), pastaAddon: PASTA_ADDON, servidor: () => ATT.servidor, log: (m) => motor.log(m) }) : null;
+  atualizador = app.isPackaged ? criarAtualizador({ pastaApp: app.getAppPath(), pastaAddon: PASTA_ADDON, servidor: () => require('./conta').servidorAtual(ATT.servidor), log: (m) => motor.log(m) }) : null;
   setTimeout(conferirAddon, 2500);
   setTimeout(() => steamEnviar().catch(() => {}), 15000);
   setTimeout(conferirElo, 4000);
   setInterval(() => steamEnviar().catch(() => {}), 5 * 60 * 1000);     // ranking da Steam acompanha (Blender aberto conta ao vivo)
   // toda vez que abre, ja confere e baixa sozinho; se o servidor estiver acordando (Render), tenta de novo
   const tentarAtt = async (n = 0) => { if ((await conferirAtualizacao(false)) === null && n < 4) setTimeout(() => tentarAtt(n + 1), 20000); };
-  setTimeout(() => tentarAtt(), 1500);
+  // primeiro descobre qual servidor oficial esta de pe (se um cair, o app usa o outro)
+  require('./conta').escolherOficial().catch(() => {}).finally(() => setTimeout(() => tentarAtt(), 500));
+  loops.push(setInterval(() => { require('./conta').escolherOficial().catch(() => {}); }, 15 * 60000));
   loops.push(setInterval(() => conferirAtualizacao(false), Math.max(5, Math.min(10, Number(ATT.verificar_a_cada_min) || 10)) * 60000));
   // o admin pode escolher o tempo de ocio de cada pessoa (vem no /eu); sem isso vale o fixo do sistema
   const aplicarOcio = (p) => {

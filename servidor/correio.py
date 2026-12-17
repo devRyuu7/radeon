@@ -48,7 +48,7 @@ def smtp_gmail(usuario, senha, msg, timeout=20):
 
 # O Render gratis bloqueia SMTP (portas 25/465/587). La o e-mail vai por HTTPS pro Worker do Cloudflare
 # (cloudflare/correio), que entrega no Gmail. O pedido vai assinado com a senha de app (o Worker tem a mesma).
-TOPO_EMAIL = "https://radeon-ranking.onrender.com/email-topo.png"
+TOPO_EMAIL = "https://vertexinc.fly.dev/email-topo.png"
 CARTEIRO_PADRAO = "https://vertex-correio.bjtwoxxx24.workers.dev"
 
 

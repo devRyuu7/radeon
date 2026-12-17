@@ -14,7 +14,7 @@ const RAIZ = path.join(__dirname, '..', '..');
 const PASTA_TELA = path.join(RAIZ, 'src', 'renderer', 'tela');
 const PRELOAD = path.join(__dirname, 'preload_tela.js');
 const PARTICAO = 'radeon-tela';
-const ESPERA_S = 20;              // long-poll
+const ESPERA_S = 25;              // long-poll (o maximo que o servidor segura: menos pedidos)
 const ICE_CACHE_MS = 5 * 60 * 1000;
 const MAX_DADOS = 60 * 1024;
 const ESCOLHA_SEG = 30;          // painel "qual tela mostrar?": some sozinho (= sem resposta)
