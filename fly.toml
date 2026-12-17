@@ -1,0 +1,28 @@
+# Servidor do Vertex no Fly.io (https://vertexinc.fly.dev). A receita esta no Dockerfile.
+app = "vertexinc"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "8080"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # fica sempre ligado: o bot do Discord, o backup e a presenca dos amigos precisam do servidor acordado
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "20s"
+    interval = "30s"
+    method = "GET"
+    path = "/api/v1"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
