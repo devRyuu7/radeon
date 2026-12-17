@@ -1,6 +1,6 @@
 {
  "v": 1,
- "em": "2026-12-13T20:39:52.594Z",
+ "em": "2026-12-17T21:34:40.547Z",
  "arquivos": [
   [
    "comissoes_addon.py",
@@ -44,7 +44,7 @@
   ],
   [
    "electron/src/main/conta.js",
-   "b6361c18d81d82d96e3dd6756ef7dd8da8bc2eae37e5feb9e0df9a2501829810"
+   "75ebf4e30197d1ecce0d43e04c3fa9368aff5e75cf1d707dbb77776de65fb927"
   ],
   [
    "electron/src/main/core/analisadores.js",
@@ -144,7 +144,7 @@
   ],
   [
    "electron/src/main/main.js",
-   "2501a8b047db13bb14bcf888d64bd91952540c99d5f8ee2039a5d1c8c67d3321"
+   "de0696933c05a0d2c3a0e9df6f80d406ea3eb564166fbf7d380caa469db490b0"
   ],
   [
    "electron/src/main/mini.js",
@@ -180,7 +180,7 @@
   ],
   [
    "electron/src/main/social.js",
-   "f7660920ae878f7936717a27a00eb2427cd9cb5b8ae92464462fd933b02ac62d"
+   "afd737f80295714cee00acb220f1be26e510d2c6f2532644e0fb61ce5fe05526"
   ],
   [
    "electron/src/main/som_sem.js",
@@ -192,7 +192,7 @@
   ],
   [
    "electron/src/main/tela.js",
-   "21094e27daf6410991ffa54f6db492b260caa3e681791df538b3894976ed3676"
+   "4fbc39623bf14e070ea6243929bdd0e0186fa96eea7ce44a9196978494ebc33e"
   ],
   [
    "electron/src/main/tela_logica.js",
@@ -324,7 +324,7 @@
   ],
   [
    "electron/src/renderer/js/comunidade.js",
-   "ab552ae524205319553b3cfbe8aa01296cd947df1a171aa6d6b2ca3644ce0a31"
+   "252fbbb03ec5b8d094d0af16ab83564fad7ba5e490fd32299d0e3e8efded11e7"
   ],
   [
    "electron/src/renderer/js/conversa.js",
@@ -535,5 +535,5 @@
    "a139966a0d025626e7b21268fec9295e9bbaff7ca5d6dbc7342018e95d381420"
   ]
  ],
- "assinatura": "/02vnZzZXFB08TKUcIzC4NPD4nARTOIReuSquI2uBS7t5+msYxTsDJqMPKi3Y19KDZYwSJvWuracTAiN0lVBDw=="
+ "assinatura": "ZkFKbfIMNKrXw9zH3vZfzurt/kVTMpAPoBx+a3fTAj87Zh1fPAGOAcgtYdxnP1U+Tob/O0YWXU5hdJC+UEamBA=="
 }
