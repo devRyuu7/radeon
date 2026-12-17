@@ -1,0 +1,10 @@
+.git
+**/node_modules
+**/__pycache__
+**/*.pyc
+electron/dist
+servidor/dados
+.env
+**/.env*
+*.pem
+*.key

@@ -32,7 +32,7 @@ _cache = {}
 
 
 def versao(raiz=RAIZ):
-    sha = (os.environ.get("RENDER_GIT_COMMIT") or "").strip()
+    sha = (os.environ.get("RENDER_GIT_COMMIT") or os.environ.get("VERTEX_COMMIT") or "").strip()
     if sha:
         return sha
     try:
@@ -41,7 +41,33 @@ def versao(raiz=RAIZ):
             return r.stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
         pass
-    return ""
+    return _versao_do_conteudo(raiz)
+
+
+def _versao_do_conteudo(raiz):
+    """Sem git nem RENDER_GIT_COMMIT (ex.: Fly.io): a versao vira o hash dos arquivos que vao no pacote.
+    Muda so quando o pacote muda, entao o app atualiza na hora certa do mesmo jeito."""
+    if "conteudo" in _cache:
+        return _cache["conteudo"]
+    import hashlib
+    h = hashlib.sha1()
+    for topo in PASTAS_DENTRO:
+        base = os.path.join(raiz, topo)
+        for pasta, subs, arqs in os.walk(base):
+            subs.sort()
+            for nome in sorted(arqs):
+                cam = os.path.join(pasta, nome)
+                rel = os.path.relpath(cam, raiz).replace("\\", "/")
+                if fora(rel):
+                    continue
+                try:
+                    with open(cam, "rb") as f:
+                        h.update(rel.encode() + b"\0" + f.read() + b"\0")
+                except OSError:
+                    continue
+    v = h.hexdigest() if h.digest() != hashlib.sha1().digest() else ""
+    _cache["conteudo"] = v
+    return v
 
 
 # so o que o app precisa vai no pacote publico (antes ia o repositorio inteiro: servidor, cloudflare, n8n, docs...)

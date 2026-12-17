@@ -64,6 +64,11 @@ class Handler(BaseHTTPRequestHandler):
                 return str(ipaddress.ip_address(self.headers.get("X-Vertex-IP", "").strip()))
             except ValueError:
                 pass
+        # no Fly.io o proxy deles poe o IP real no Fly-Client-IP (e apaga o que o cliente mandar nesse nome)
+        if os.environ.get("FLY_APP_NAME"):
+            fly = self.headers.get("Fly-Client-IP", "").strip()
+            if fly:
+                return fly
         # atras do proxy do Render (ou outro com CONFIAR_PROXY=1) o IP real vem no X-Forwarded-For
         if os.environ.get("RENDER") or os.environ.get("CONFIAR_PROXY"):
             cf = self.headers.get("CF-Connecting-IP", "").strip()     # o Cloudflare na frente do Render: nao da pra forjar
@@ -123,7 +128,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.escudo:
             return False
         ip = self.ip()
-        if ip in ("127.0.0.1", "::1") and not os.environ.get("RENDER"):
+        if ip in ("127.0.0.1", "::1") and not (os.environ.get("RENDER") or os.environ.get("FLY_APP_NAME")):
             return False                     # rodando local (testes, app no mesmo PC)
         r = self.escudo.entrar(ip)
         if r:
