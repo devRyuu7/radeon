@@ -1,10 +1,10 @@
 {
  "v": 1,
- "em": "2026-12-17T21:34:40.547Z",
+ "em": "2026-12-20T16:30:36.448Z",
  "arquivos": [
   [
    "comissoes_addon.py",
-   "23fd6e8cb85704235c4fb6d20023f88d576ebcde56ca7e6a44b83bcf39827e67"
+   "bfe63d9f2a233384c788dd37b9c158411e4dc8b1a2926daf84c2fa9f18bd02eb"
   ],
   [
    "electron/package.json",
@@ -535,5 +535,5 @@
    "a139966a0d025626e7b21268fec9295e9bbaff7ca5d6dbc7342018e95d381420"
   ]
  ],
- "assinatura": "ZkFKbfIMNKrXw9zH3vZfzurt/kVTMpAPoBx+a3fTAj87Zh1fPAGOAcgtYdxnP1U+Tob/O0YWXU5hdJC+UEamBA=="
+ "assinatura": "wVWjXEgehghAH/SP7oSts1lYOsL25dkM8+Azp/xmc+lYzi8n1zZCXY5cjrH6UyTTSD0+X0gVTdRsm9DMTuDgBg=="
 }
