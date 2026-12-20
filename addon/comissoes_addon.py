@@ -15,7 +15,7 @@ Instalar: Edit > Preferences > Add-ons > (seta no canto) > Install from Disk... 
 bl_info = {
     "name": "RADEON (conector)",
     "author": "RADEON",
-    "version": (1, 3, 0),
+    "version": (1, 3, 1),
     "blender": (3, 0, 0),
     "location": "Vista 3D > barra lateral (N) > aba RADEON",
     "description": "Avisa o app RADEON quando um render termina, quando algo é exportado "
@@ -271,13 +271,48 @@ def _timer():
     return 2.0
 
 
+# ---- carregamento de arquivo: scene.statistics() le a malha de edicao, que ainda nao existe dentro do load_post.
+# Num arquivo salvo em Edit Mode isso fechava o Blender (access violation, que o try/except nao pega).
+ESPERA_CARREGAR = 0.65             # s depois do load_post ate poder usar scene.statistics()
+ESPERA_FALHOU = 10.0               # se a abertura falhar (sem load_post), libera sozinho depois disso
+_pronto_em = [0.0]                 # time.monotonic() a partir do qual a cena pode ser lida
+
+
+def _carregando():
+    return time.monotonic() < _pronto_em[0]
+
+
+def _cancelar_status_adiado():
+    if bpy.app.timers.is_registered(_status_apos_carregar):
+        bpy.app.timers.unregister(_status_apos_carregar)
+
+
+def _status_apos_carregar():
+    """Roda uma vez, com a cena ja pronta. O timer e unico: abrir outro arquivo recomeca a espera."""
+    try:
+        _pronto_em[0] = 0.0
+        if getattr(bpy.context, "scene", None) is not None:
+            escrever_status(forcar=True)
+    except Exception as e:
+        print("[RADEON] nao consegui atualizar o status:", e)
+    return None
+
+
+@persistent
+def on_load_pre(*args):
+    _pronto_em[0] = time.monotonic() + ESPERA_FALHOU
+    _cancelar_status_adiado()
+
+
 @persistent
 def on_load_post(*args):
+    _pronto_em[0] = time.monotonic() + ESPERA_CARREGAR
     _seen_ops.clear()
     _mark_history_seen()
     snapshot_c_exports()
     if not bpy.app.background:
-        escrever_status(forcar=True)
+        _cancelar_status_adiado()
+        bpy.app.timers.register(_status_apos_carregar, first_interval=ESPERA_CARREGAR)
 
 
 @persistent
@@ -450,6 +485,16 @@ def _tris_por_poligonos(scene, view_layer):
     return total_tris
 
 
+def _pode_usar_statistics(scene):
+    """False enquanto o arquivo carrega ou se algum objeto esta em Edit Mode sem a malha de edicao pronta."""
+    if _carregando():
+        return False
+    for obj in scene.objects:
+        if obj.mode == "EDIT" and not getattr(obj.data, "is_editmode", True):
+            return False
+    return True
+
+
 def contar_tris(context=None):
     ctx = context or bpy.context
     scene = getattr(ctx, "scene", None)
@@ -458,9 +503,10 @@ def contar_tris(context=None):
         return None
     if view_layer is not None:
         try:
-            tris = tris_do_texto(scene.statistics(view_layer))
-            if tris is not None:
-                return tris
+            if _pode_usar_statistics(scene):
+                tris = tris_do_texto(scene.statistics(view_layer))
+                if tris is not None:
+                    return tris
         except Exception:
             pass
     try:
@@ -535,7 +581,7 @@ def escrever_status(destino=None, forcar=False):
 
 def _timer_status():
     try:
-        if not bpy.app.background:
+        if not bpy.app.background and not _carregando():     # carregando: o _status_apos_carregar cuida
             escrever_status()
     except Exception:
         pass
@@ -585,6 +631,8 @@ def register():
         bpy.utils.register_class(c)
     if on_render_complete not in bpy.app.handlers.render_complete:
         bpy.app.handlers.render_complete.append(on_render_complete)
+    if on_load_pre not in bpy.app.handlers.load_pre:
+        bpy.app.handlers.load_pre.append(on_load_pre)
     if on_load_post not in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.append(on_load_post)
     if on_save_post not in bpy.app.handlers.save_post:
@@ -602,10 +650,11 @@ def register():
 
 def unregister():
     # o blender_status.json fica: o app considera velho depois de 60 s
-    for t in (_timer, _abrir_ao_iniciar, _timer_status):
+    for t in (_timer, _abrir_ao_iniciar, _timer_status, _status_apos_carregar):
         if bpy.app.timers.is_registered(t):
             bpy.app.timers.unregister(t)
     for lst, fn in ((bpy.app.handlers.render_complete, on_render_complete),
+                    (bpy.app.handlers.load_pre, on_load_pre),
                     (bpy.app.handlers.load_post, on_load_post),
                     (bpy.app.handlers.save_post, on_save_post)):
         if fn in lst:
